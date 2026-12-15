@@ -1,0 +1,15 @@
+{
+  "name": "pixelrush-arcade",
+  "version": "3.1.0",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "start": "python3 -m http.server 3000 --directory site",
+    "art": "node scripts/art.cjs",
+    "test": "node tests/site.cjs",
+    "test:browser": "node tests/browser.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.52.0"
+  }
+}

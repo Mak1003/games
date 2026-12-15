@@ -1,0 +1,144 @@
+{
+  "source": "https://www.chiark.greenend.org.uk/~sgtatham/puzzles/",
+  "sourceVersion": "puzzles-20261129.8291b01",
+  "archiveSHA256": "6692bd2f089c92a7fa912c5c6de32a595d20eafe422cc130f027c0349192b7e1",
+  "sharedLoaderSHA256": "2d2fe238d208d5bd12adc42399729c6dff159c08bdd9041b5a02b3bc7fc523fe",
+  "games": {
+    "bridges": {
+      "sha256": "8a5d3e28380c906d51c7f8ad3f080bfb09ec5f42f34660d6458a6fbd180d5bcf",
+      "loaderSHA256": "752025539b27477afc332fc718f2bfb624e78a7b1b72747706301bfbf8460f03"
+    },
+    "net": {
+      "sha256": "bfcdbb7aaceb9e3844973c302bcb95446e3317a9c8a1213a79d235343f25b04b",
+      "loaderSHA256": "951681694f911fc40f803366f079716116cc848b322e983a2b06fe653dc78181"
+    },
+    "tracks": {
+      "sha256": "a3981dbaaae694155466e25903611ce5b865c04d6c9ca17a9ac009067fcf8037",
+      "loaderSHA256": "328c64826c8bbc556c18eef09bb102661ae71e0809305a924757b2f2dec59709"
+    },
+    "untangle": {
+      "sha256": "96d3a22e27f8c1c36b638878f78b0b2e0ef75798eefd2f802ab96c31d8ed9e7f",
+      "loaderSHA256": "e2ece631a2d7aa5458b874c7b4fdd8a066c0d33cc2522104d56dbf53a934625d"
+    },
+    "signpost": {
+      "sha256": "c153e390133ff3cfd3ac80a2e793620d75dcd4afdfe129d5fad09b9a070dbac5",
+      "loaderSHA256": "10d4bdf0c5216a013b9dd0038916381b33491de24e654ffca1a9e182d02c33c5"
+    },
+    "loopy": {
+      "sha256": "b10ac216b4789e6c7cd6c9276f8576a05e089762ba64ccd82609dbadef471e1d",
+      "loaderSHA256": "e2c00519cd1da465fc072529fae3f5671db127a512012c021456e1f7ab3ddffa"
+    },
+    "pearl": {
+      "sha256": "7e260944c4f457dac1e90d927344b7d62e7018c406fee4ed60cffef6eab3ba00",
+      "loaderSHA256": "00847d00be7c84b94da771a16b22bd1908d7c3bc2a5b6fd04a17a680148ad25e"
+    },
+    "slant": {
+      "sha256": "1b42d3c32c63da95dd64fed7ad201eb2a2831e57e64607fbb87a5028308efa37",
+      "loaderSHA256": "043e3acc4c9ec79f7fa9ec729531fc26706e1cd2f5c527cdebb3c3f9244332b6"
+    },
+    "flood": {
+      "sha256": "f45ce5868279adff92e692f566f787c26fdc15699d9e326c534fc76ceef54a15",
+      "loaderSHA256": "84bd975b1a51fdeee2861292f7ab9bc95bf84092bdcb60940c84a5042a8e1d80"
+    },
+    "guess": {
+      "sha256": "6493676ffa1822b3be8629b2f909f520ba1b457fd031789aa20e2c584088f019",
+      "loaderSHA256": "c463ad5c1a145c2b52acac3d0f2788decfad4802add890623d57d4ceaa8740c1"
+    },
+    "samegame": {
+      "sha256": "dc5df1b6ee3592b1e03673d8ddd9fcda1b5158bd49a4b67c644cc6bf425017ef",
+      "loaderSHA256": "250b2d3c7f0ecdc0276dbb52cf0a96ced662054dfd04fce4e342c4b0e7d65d1b"
+    },
+    "map": {
+      "sha256": "1f392dee17ee7edd9d4656fa2fe2ca4f9972c047bf670e397397c4a3907e5256",
+      "loaderSHA256": "4ac94e7dfb29a6f4aae4612eded867e24d778ff5b8dd33f23d7811f9e54f834e"
+    },
+    "pattern": {
+      "sha256": "cd9208d52e92a37fbff8e8ae0e4af49eaf4a0fbedbce03844567d5e9df534c21",
+      "loaderSHA256": "a6196a52bed20f6352de126dba87b0f39814ef4bd338f78fc147eb2becc5be83"
+    },
+    "mosaic": {
+      "sha256": "91426aaf5d55266bbc0c5c1585466a2fe93358a1219c1095ac9e4e2186eeb257",
+      "loaderSHA256": "c5435ae6d7d7bef06d801a682d8c10fd52376e130b3895d8b92c05a047b77c8b"
+    },
+    "unruly": {
+      "sha256": "3ec2ca2a6f5c01e392e722cf3523ae697755cb4d02cb9303e0811c197571b8c9",
+      "loaderSHA256": "8035394c5d7f4e2d26dc90f60af490b60ff2171e01879ca017eddf58abf59c63"
+    },
+    "flip": {
+      "sha256": "b4e01e8e77da8a6c61d2c1a7e6f001363a10bf1546b929a775a403041324c5e1",
+      "loaderSHA256": "83fb0feb0ae01b41a4caed12e3263ca2b9ceec5e02eb25149ad42c513424fb43"
+    },
+    "tents": {
+      "sha256": "efd375ac6930f449e2e41a4d151beacc94c1307f40734edc29afa6dae58fc017",
+      "loaderSHA256": "74a1153479b4a20f8adb7d9319f80338020971e867adba9f25ec18b7f51773a0"
+    },
+    "lightup": {
+      "sha256": "513ef9db91bf31747be4d522dfed938783e546ed9b6dda54104af82ff8fc516d",
+      "loaderSHA256": "f58f11e86e08fb1d813b9e6ff092c73be8901a629a611ef0c544f948fe7400d6"
+    },
+    "galaxies": {
+      "sha256": "0ccf20067ba3a9db9708a91e6fd2976f09619b2d3eb6cd4503b0a66df07f9850",
+      "loaderSHA256": "5f197e29d1a84685b90c5ea96ae36ac859927eb9f40ac99a7700b9f87ed17a5d"
+    },
+    "magnets": {
+      "sha256": "4dd396ac8b4698bc0ed26882a5e2c776c9d8dd1a3b42daa24595968b248f3cd9",
+      "loaderSHA256": "5a5c55a778c8224636c41de6dda99831829b18d5cd18dfcb15a40229ebc62e4e"
+    },
+    "palisade": {
+      "sha256": "93dc81d1fda557c8127c522b773ac489798641dde3ccad7cea8ddc4c8e45efba",
+      "loaderSHA256": "e24dc5978e43038d5f5ff228f059bf441028374f933504c6734a368079eaf6a4"
+    },
+    "range": {
+      "sha256": "4dfc4ff2c54ffea1864c9aacfbb3c9e8da16123f2beac2ab614d206635ea2d75",
+      "loaderSHA256": "431118eae7f40339245fa634cade1fdb1779a5e8db33a647ddb056ea2272d4ce"
+    },
+    "rect": {
+      "sha256": "c3e61d0f1adb1dbc510909214897151e3dde1fba07fe09cedc065b6198a8c0a3",
+      "loaderSHA256": "2fbe82da2530d573e285fe0fab6b00ffb7a7c6853fda75c49a49223a909f6952"
+    },
+    "dominosa": {
+      "sha256": "bc2ba89f16aaf35611d257d47c3687f333e340b6ac06590160a69e63c5c829a6",
+      "loaderSHA256": "e32ab41e1546e8ef4aa9ab1df0a1c5d9a1287b1493e9ef053b4776a058b2fbba"
+    },
+    "towers": {
+      "sha256": "ffa4eac13dd9ce66a65d054beef6658a36d9d402763ae75a73461706790fcc18",
+      "loaderSHA256": "77444b28501e4314ee0e45b7222dee5dc1e3d59ac7ed25b2b12f7a08c18a7b6f"
+    },
+    "keen": {
+      "sha256": "50005ebdf3fb16b239a7d22ea612f8d84709793cbcba46b36c448790c2dc88de",
+      "loaderSHA256": "9b918b7abdb9b6de2ab169bad96917173263830e0351be4ee81ee67a0ba8e871"
+    },
+    "filling": {
+      "sha256": "53d4608ccc99ee6a1d52a98b067c06096fcb325501500b40b06f718b6074523f",
+      "loaderSHA256": "1316eedcd03079f1e08b024cab1b33ddc913e59b921dc40f0b7ba31609b9b9f9"
+    },
+    "unequal": {
+      "sha256": "4a7c5c9bca6a16f665c1bf9686b0078b612a80565c2990bf4c2db97b10e9a766",
+      "loaderSHA256": "55a35de000c49037b64e728d2aade5fc54a02bd3bdab79dcbaa2a1b161d47613"
+    },
+    "singles": {
+      "sha256": "622c99df43cdf2a3f5112d6ae985d7a41b874f013091c74ef6456cec9d0345d1",
+      "loaderSHA256": "4399ecc7f932564a5771c532c72509f84f77b35d410bcc348ef3eb565b36e407"
+    },
+    "pegs": {
+      "sha256": "d9b942ebfd8b0bec7d0dd429c689d604d454a75613bd8da38d9db8c1ecc71e38",
+      "loaderSHA256": "899ad8de1a3718d644b0e38a55ce8d81221d87f16a1af50085cb4c1b121bdf55"
+    },
+    "cube": {
+      "sha256": "9f40d61f12b1012b3c418b3ec598ff89c4e684a198b6c52c1a59419e1f96ecd7",
+      "loaderSHA256": "cdc6414bf48dc5a38706838a35e3cb632bae1fbf4038c610f45de9a39e098514"
+    },
+    "inertia": {
+      "sha256": "a4a7ad350e537ceeb96ef92cc466e9d8d43900f11189bf80385485ad9b5de37a",
+      "loaderSHA256": "3b03dfefeda6afbee1aad4d2f9e1925fdcaf44fe0b7b1d3d44501c7ce8cd4f20"
+    },
+    "fifteen": {
+      "sha256": "2a21f7ee97a650206cad76169eb4c138f5e9998c65c05dc1479583f688ad2919",
+      "loaderSHA256": "57e67af10c346848502a3e276b6e5c8ad165f036e137446355e7121ccc4c5e60"
+    },
+    "twiddle": {
+      "sha256": "5789dd37331496f48e9e734b8706cb7775bebe7abe400ec99dc7a57d7220da57",
+      "loaderSHA256": "7dda5c93f3e446f7918801134df0576dc915ee08000fc3db4d417118bf906490"
+    }
+  }
+}

@@ -1,0 +1,147 @@
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const {library, catalog, classics, puzzles, categories, card, fav, ico} = require('./site/catalog');
+const sources = require('./site/vendor/sources.json');
+const collection = require('./site/vendor/sgt/sources.json');
+const esc = s => s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function write(path, contents) {
+  const file = 'site'+path;
+  fs.mkdirSync(require('node:path').dirname(file),{recursive:true});
+  fs.writeFileSync(file,contents.trim()+'\n');
+}
+function verify() {
+  const check=(path,digest) => {
+    const data=fs.readFileSync('site/vendor/sgt/'+path);
+    if(crypto.createHash('sha256').update(data).digest('hex')!==digest) throw Error('Verify '+path);
+  };
+  check('puzzles.js',collection.sharedLoaderSHA256);
+  for(const g of puzzles)check(g.id+'.wasm',collection.games[g.id].sha256);
+  for(const file of ['LICENSE.txt','EMSCRIPTEN-LICENSE.txt','MUSL-COPYRIGHT.txt'])
+    if(!fs.readFileSync('site/vendor/sgt/'+file,'utf8').includes('Permission is hereby granted'))throw Error('Missing license in '+file);
+  for(const g of classics){
+    const path='site/vendor/'+g.engine+'/';
+    const notice=fs.readFileSync(path+'LICENSE.txt','utf8');
+    if(!notice.includes(g.author))throw Error('Check credits for '+g.name);
+    for(const f of sources[g.engine].files)
+      if(!fs.readFileSync(path+f.split('/').pop().replace('.mjs','.js'),'utf8').includes(notice))throw Error('Missing license in '+f);
+  }
+  if(library.length!==50 || new Set(library.map(g=>g.id)).size!==50)throw Error('Invalid catalog');
+  library.forEach((g,i)=>{if(g.i!==i)throw Error('Unexpected game id '+g.id)});
+}
+verify();
+const {SITE_URL, ADSENSE_CLIENT:pub, ADSENSE_SLOT:slot, SPONSOR_NAME:sponsor, SPONSOR_URL:landing}=process.env;
+const domain=SITE_URL || (process.env.NETLIFY==='true' && process.env.URL);
+const origin=domain?new URL(domain).origin:'';
+if(domain && (!origin.startsWith('https://')||origin!==domain.replace(/\/$/,'')))throw Error('Use the HTTPS origin without a path');
+const advertising=!!(origin && /^ca-pub-\d{16}$/.test(pub)&&/^\d+$/.test(slot));
+if ((pub||slot)&&!advertising) throw Error('Set the site URL, publisher ID and numeric slot together');
+if((sponsor||landing)&&(!sponsor||!landing||new URL(landing).protocol!=='https:'||advertising))throw Error('Provide one sponsor name and HTTPS link, or AdSense');
+const partner=sponsor?`<aside class="ad">Advertisement <a rel="sponsored noreferrer" target="_blank" href="${esc(landing)}">${esc(sponsor)} ↗</a></aside>`:advertising?`<aside class="ad" hidden id="ad">Advertisement<ins class="adsbygoogle" style="display:block" data-ad-client="${pub}" data-ad-slot="${slot}" data-ad-format="auto" data-full-width-responsive="true"></ins></aside><script defer src="/consent.js"></script>`:'';
+const urls=[];
+const brand=`<a href="/" class="brand"><img width="38" height="32" src="/assets/logo.svg" alt="">PixelRush</a>`;
+const navigation=[['/','compass','Discover'],['/daily-run/','bolt','Daily Run'],['/favorites/','heart','Favorites']];
+function page(path,title,description,body,g){
+  const image=origin+(g?g.pic:'/assets/neon-drift.webp');
+  const schema={'@context':'https://schema.org','@type':g?'VideoGame':'WebPage',name:g?g.name:title,url:origin+path,image,description,isAccessibleForFree:true,
+    ...(g?{genre:g.cat,gamePlatform:'Web browser',operatingSystem:'Any',applicationCategory:'Game',playMode:g.duel?['SinglePlayer','MultiPlayer']:'SinglePlayer'}:{})};
+  const scripts=g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['runner','levels','engine']:[];
+  const css=g?.group||g?.engine?`<link rel="stylesheet" href="/${scripts[0]}.css">`:'';
+  write(path+'index.html',`<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} | PixelRush</title><meta name="description" content="${esc(description)}"><meta name="theme-color" content="#0e0f12">
+${origin?`<link rel="canonical" href="${origin+path}">`:''}${path==='/favorites/'?'<meta name="robots" content="noindex">':''}
+${advertising?`<meta name="google-adsense-account" content="${pub}">`:''}
+<meta property="og:title" content="${esc(title)} | PixelRush"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${image}"><meta property="og:url" content="${origin+path}"><meta property="og:type" content="website">
+<link rel="icon" href="/assets/logo.svg"><link rel="preload" as="font" href="/assets/dm-sans.woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">${css}
+<script type="application/ld+json">${JSON.stringify(schema)}</script>
+${['catalog','app',...scripts].map(file=>`<script defer src="/${file}.js"></script>`).join('')}
+</head><body>
+<header><div class="shell top">${brand}<nav>${navigation.map(([link,icon,text])=>`<a href="${link}" ${link===path?'aria-current="page"':''}>${ico(icon,19)}${text}</a>`).join('')}</nav>
+<div class="tools"><label class="search">${ico('search')}<input type="search" id="search" placeholder="Search games..." aria-label="Search games" maxlength="70" autocomplete="off"><kbd>/</kbd></label><button id="searchBtn" aria-label="Search games">${ico('search')}</button><button id="sound" aria-label="Mute sound">${ico('sound',22)}</button><button id="profile" aria-label="Player stats"><img width="40" height="40" src="/assets/avatar.webp" alt=""></button></div>
+</div></header>
+<main class="shell"><section id="results" hidden><h2>Search games</h2><div class="grid"></div></section>
+<div id="content">${body}</div>
+${g||path==='/'?partner:''}</main>
+<footer class="shell">${brand}<a href="/games/">All games</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="https://github.com/Mak1003/games/archive/refs/heads/main.zip">Download source</a></footer>
+<dialog id="modal"><button class="circle close" aria-label="Close">${ico('close')}</button><div id="modalBody"></div></dialog><div id="toast" role="status" hidden></div>
+</body></html>`);
+  if(path!=='/favorites/')urls.push(origin+path);
+}
+function section(title,list,icon='Puzzle',id='',extra=''){
+  return `<section class="collection" ${id?'id="'+id+'"':''}><div class="heading"><h2>${ico(icon,27)}<span>${title}</span></h2>${extra}</div><div class="grid">${list.map(card).join('')}</div></section>`;
+}
+const filters=`<div class="filters"><div class="chips">${categories.map((c,i)=>`<button class="chip ${i?'':'selected'}" data-cat="${i}" aria-pressed="${!i}">${ico(i?c:'grid',18)}${c}</button>`).join('')}</div><button id="surprise">${ico('dice',21)}Surprise me</button></div>`;
+const hero=`<section id="hero" aria-label="Featured games"><img id="banner" fetchpriority="high" src="/assets/neon-drift.webp" alt="">
+<div class="intro"><div class="eyebrow"><i></i>Featured game</div><h1>Neon Drift</h1><p>${catalog[11].desc}</p>
+<div class="actions"><a class="primary" href="/games/neon-drift/?play">${ico('play',17)} Play now</a>${fav(catalog[11])}</div></div>
+<div class="dots">${[0,1,2,3].map(i=>`<button class="${i?'':'on'}" aria-label="Featured game ${i+1}"></button>`).join('')}</div>
+<div class="arrows"><button class="circle" aria-label="Previous game">${ico('left')}</button><button class="circle" aria-label="Next game">${ico('right')}</button></div></section>`;
+page('/','Free Online Games & Daily Challenges','Play 50 free games on your phone or computer. Race through neon streets, challenge friends to a daily run and solve logic puzzles.',
+ hero+filters+section('Top Picks',catalog.slice(0,4),'fire','picks','<a href="/games/">View all 50 '+ico('arrow',17)+'</a>')+
+ `<a class="promo" href="/daily-run/"><div><h2>${ico('bolt',28)} Daily Run</h2><p>Three games, one minute. Beat today’s trio or build your own.</p></div><span class="primary">Play Daily Run ${ico('arrow')}</span></a>`+
+ section('Board classics',classics,'Strategy','classics','<a href="/about/#licenses">Game credits '+ico('arrow',17)+'</a>')+
+ section('More to play',catalog.slice(4),'Casual','more')+
+ '<div id="collections">'+[...new Set(puzzles.map(g=>g.group))].map(name=>section(name,puzzles.filter(g=>g.group===name))).join('')+'</div>');
+page('/games/','All 50 Browser Games','Browse free arcade, racing, sports and puzzle games by category. Play instantly in your browser.','<h1>All games</h1>'+filters+section('All Games',library,'grid','picks'));
+page('/favorites/','Favorites','Return to your favorite games saved in this browser.',section('Favorites',[],'heart','saved'));
+const stage=`<div id="stage" hidden><div class="hud"><strong id="points"></strong><span hidden id="pace"></span><span id="remain"></span><button id="pause" aria-label="Pause">${ico('pause')}</button><button id="full" aria-label="Full screen">${ico('expand')}</button></div>
+<div id="objective"><b></b><span></span><em></em><i></i></div><canvas width="720" height="400" tabindex="0" aria-label="Game area"></canvas><div id="overlay" hidden></div>
+<div id="runButtons" hidden><button id="duck">↓ Hold to duck</button><button id="jump">↑ Jump</button></div><div id="hint"></div></div>`;
+const share=`<button class="circle share" aria-label="Share challenge">${ico('share')}</button>`;
+const heading=g=>`<div class="heading"><h1>${g.name}</h1>${fav(g)}${g.i<12?share:''}</div>`;
+page('/daily-run/','Daily Run – Three Games in One Minute','Play three 20-second arcade rounds. Share your score or pick your own games for a custom challenge.',
+ `<div class="game"><div class="heading"><h1>Daily Run</h1>${share}</div><section id="mix"><p></p><div id="lineup"></div><div class="actions"><button id="go" class="primary">Start run</button><button class="secondary" id="edit">Build your own</button></div></section>${stage}
+ <div class="copy"><h2>How the run works</h2><p>Everyone gets the same trio until midnight UTC. Each round lasts up to 20 seconds. Lose all your hearts and the next game starts early. Your points carry over.</p><h2>Race a friend</h2><p>Pick three games with Build your own. Share the lineup or finish a run and copy your challenge. A positive pace means you’re ahead of the other player.</p></div></div>`);
+function next(g,pool){
+ const list=pool.filter(x=>x!==g).sort((a,b)=>Number(b.cat===g.cat)+Number(b.group===g.group)-Number(a.cat===g.cat)-Number(a.group===g.group)).slice(0,4);
+ return section('Play next',list,'Casual');
+}
+for(const g of catalog)page(g.url,g.name+' – Free '+g.cat+' Game',g.desc+' '+g.controls,`<div class="game" data-game="${g.i}">${heading(g)}
+${g.i===0?'<nav class="skyTabs" aria-label="Sky Hop modes"><a href="/games/sky-hop/">Endless run</a><a href="/games/sky-hop/?mode=climb">Vertical climb</a></nav>':''}
+<div id="solo"><div class="splash" style="--art:url('${g.pic}')"><div class="eyebrow">${g.cat} · Continuous play</div><h2>${g.desc}</h2><div id="mission"></div><div id="target"></div><button id="go" class="primary">Play now</button></div><div id="levels" aria-label="Level select"></div></div>
+${stage}<div class="copy"><h2>How to play ${g.name}</h2><p id="how">${g.controls}</p><h2>Scoring tips</h2><p id="strategy">${g.tips}</p>
+<h2>Keep the run going</h2><p>Each checkpoint increases the difficulty without stopping play. Clear five stages to reach endless play. Press P to pause or R to restart the selected level. Records and unlocked levels stay in this browser.</p>
+<h2>Challenge a friend</h2><p>Copy your challenge after a round. Friends get the same course and can compare their pace with yours.</p><a href="/daily-run/">Try a Daily Run →</a></div></div>`+next(g,catalog),g);
+function credit(g){
+ const r=sources[g.engine];
+ return `<p>${g.name} uses <a href="https://www.npmjs.com/package/${g.engine}/v/${r.version}">${g.engine} ${r.version}</a> by ${g.author}. <a href="/vendor/${g.engine}/LICENSE.txt">${r.license} license</a></p>`;
+}
+const puzzleCredit=`<p>From <a href="https://www.chiark.greenend.org.uk/~sgtatham/puzzles/">Simon Tatham’s Portable Puzzle Collection</a>. <a href="/vendor/sgt/LICENSE.txt">MIT license and contributors</a> · <a href="/vendor/sgt/EMSCRIPTEN-LICENSE.txt">Emscripten</a> · <a href="/vendor/sgt/MUSL-COPYRIGHT.txt">musl</a></p>`;
+for(const g of [...classics,...puzzles]){
+ if(g.group)write(g.url+'board.html',`<!doctype html>
+<html lang="en" data-binary="${g.id}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${g.name} board</title>
+<link rel="license" href="/vendor/sgt/LICENSE.txt"><link rel="stylesheet" href="/boards/frame.css"><script defer src="/vendor/sgt/puzzles.js"></script></head>
+<body><main id="puzzle" style="display:none"><form id="gamemenu" hidden>
+<ul><li><ul id="gametype"></ul></li></ul>
+<button type="button" id="new">New</button><button type="button" id="restart">Restart</button>
+<button type="button" id="undo">Undo</button><button type="button" id="redo">Redo</button>
+</form><div id="puzzlecanvascontain"><canvas tabindex="0" id="puzzlecanvas" aria-label="${g.name} puzzle"></canvas></div>
+<div hidden id="statusbar"></div><a hidden id="permalink-desc"></a></main></body></html>`);
+ const board=g.group?`<div class="boardArea"><iframe title="${g.name} game" src="board.html"></iframe><div id="loader" role="status">Preparing board…</div><div id="progress" role="status"></div></div>`:`<div id="board" role="group" aria-label="${g.name} board"></div>`;
+ const tools=g.group?`<div class="instructions"><h2>${g.group}</h2><p>${g.controls}</p></div><fieldset disabled>
+${g.modes.length>1?`<div class="modes">${g.modes.map((m,i)=>`<button data-mode="${[0,2,1][i]}" aria-pressed="${!i}">${m}</button>`).join('')}</div>`:''}
+${g.keypad?`<div class="pad">${[1,2,3,4,5,6,7,8,9,'Erase'].map(n=>`<button data-key="${n==='Erase'?'Backspace':n}">${n}</button>`).join('')}</div>`:''}
+<div class="history"><button data-command="undo">↶ Undo</button><button data-command="redo">↷ Redo</button><button data-command="restart">Restart</button></div>
+<select id="preset" aria-label="Board size and difficulty" hidden></select><button class="primary" data-command="new">New game</button></fieldset>`:
+ `<div class="readout"><strong id="turn" role="status">Loading…</strong><span id="detail"></span></div><div id="tools"></div><button id="reset" class="primary" disabled>New game</button>`;
+ page(g.url,g.name+' – Play Free Online',g.desc+' '+g.controls,`<div class="game">${heading(g)}
+<section id="table" data-title="${g.id}">${board}<div class="panel"><img src="${g.pic}" alt="">${tools}</div></section>
+<div class="copy"><h2>How to play ${g.name}</h2><p>${g.desc} ${g.controls}</p><p>${g.tips}</p>
+${g.group?'<p>Restart restores the starting position. Press N for a new board or U to undo a move. Use the board picker to try other variations where available.</p>':''}
+<h2>Game credits</h2>${g.group?puzzleCredit:credit(g)}</div></div>`+next(g,g.group?puzzles:[...classics,catalog[2]]),g);
+}
+page('/about/','About PixelRush','Learn about our games, daily challenges, credits and licenses.',`<article class="game copy"><h1>About PixelRush</h1><p>Choose from 50 free games with no account or download. Try a quick arcade run, share a challenge or take your time with a puzzle.</p>
+<h2>Daily challenges</h2><p>Daily Run combines three of our 12 arcade games. Pick a custom lineup and race your friends on the same course. Scores are self-reported and saved in your browser.</p>
+<h2 id="licenses">Board classics and licenses</h2><p>These four games use open-source rules libraries with PixelRush artwork and controls. Two players can share a device for Chess and Four in a Row.</p>${classics.map(credit).join('')}
+<h2>34 portable puzzles</h2>${puzzleCredit}
+<h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
+page('/privacy/','Privacy','How PixelRush handles scores, settings and shared challenges.',`<article class="game copy"><h1>Privacy</h1><p>PixelRush stores favorites, scores, unlocked levels, completed rounds and sound settings in your browser. Clear site data to remove them. Anyone sharing the browser profile can see those records.</p><h2>Shared links</h2><p>Challenges can include your selected games, level, seed, score and a second-by-second pace history. Anyone with the link can view those values. Your host may log requests, including your IP address and browser information.</p>
+<h2>Advertising</h2><p>${advertising?'With permission Google may use cookies and device information to provide and measure ads. See <a href="https://policies.google.com/technologies/partner-sites">Google’s data practices</a>.':sponsor?'This site has a paid sponsor link. When you visit the sponsor their privacy policy applies.':'This version loads no third-party ads or tracking scripts. Games, artwork and fonts are served locally.'}</p></article>`);
+write('/robots.txt','User-agent: *\nAllow: /\n'+(origin?'Sitemap: '+origin+'/sitemap.xml':''));
+if(origin)write('/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(u=>'<url><loc>'+u+'</loc></url>').join('\n')+'</urlset>');
+else fs.rmSync('site/sitemap.xml',{force:true});
+if(advertising)write('/ads.txt','google.com, '+pub.slice(3)+', DIRECT, f08c47fec0942fa0');
+else fs.rmSync('site/ads.txt',{force:true});
+console.log('Built '+library.length+' games and '+urls.length+' indexable pages.');
