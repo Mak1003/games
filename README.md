@@ -11,10 +11,10 @@ PixelRush is a static browser arcade with **50 games**. The checked-in `site/` d
 Download and extract the ZIP or clone this repository. In the folder containing `package.json`, run the following with Python 3.
 
 ```sh
-python3 -m http.server 3000 --directory site
+python3 scripts/serve.py
 ```
 
-Open [localhost on port 3000](http://localhost:3000/). A web server is needed for the module imports, root-relative URLs and WebAssembly. Installing npm packages is optional for playing.
+Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on another port. A web server is needed for the module imports, root-relative URLs and WebAssembly. Installing npm packages is optional for playing.
 
 ## What's included
 
@@ -31,13 +31,14 @@ Use Node.js 20 or newer. Run commands from the repository root.
 | --- | --- |
 | [site/catalog.js](site/catalog.js) | Game IDs, categories, tips, rules and credits. Preserve numeric IDs for existing saves. |
 | [build.js](build.js) | Page templates, metadata, credits, optional ads, integrity checks and sitemap generation. |
+| [scripts/info.cjs](scripts/info.cjs) | Contact, terms, privacy and 404 templates. |
 | [site/app.js](site/app.js) and [site/style.css](site/style.css) | Discovery, search, favorites, player stats and shared interface. |
 | [site/engine.js](site/engine.js), [site/levels.js](site/levels.js), [site/runner.js](site/runner.js) | Arcade simulation, level rules and Endless Run. |
 | [site/classics](site/classics) and [site/boards](site/boards) | Board interfaces and puzzle controls. |
 | [site/vendor](site/vendor) | Self-hosted third-party libraries, puzzle modules and license notices. |
 | [scripts/art.cjs](scripts/art.cjs) | Generates the artwork under [site/assets](site/assets). |
 
-Run `npm run build` after editing templates or the catalog. This regenerates the HTML in `site/`, so make page changes in the generator. Run `npm test` to check internal links, artwork, game rules and the five-stage Shadow Dash simulation on ten seeded courses. Neither command requires npm dependencies.
+Run `npm run build` after editing templates or the catalog. This regenerates the HTML in `site/`, so make page changes in the generator. Run `npm test` to check internal links, artwork, game rules and the five-stage Shadow Dash simulation on ten seeded courses. The same test command builds temporary release copies to verify canonical URLs, the sitemap, support settings, privacy disclosures and advertising options. Neither command requires npm dependencies.
 
 ### Browser checks
 
@@ -45,11 +46,18 @@ With the local server running, open another terminal in the repository root.
 
 ```sh
 npm ci
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run test:browser
+BROWSER=firefox npm run test:browser
+BROWSER=webkit npm run test:browser
+npm run test:performance
 ```
 
-The suite uses Chromium at 1366 × 900 and emulated touch at 390 × 844. It checks discovery, the 13 arcade modes, Daily Run transitions, four board game finishes and interactions with each puzzle. It does not solve every puzzle or test physical phones. Set `BASE_URL` to change the local server address or `CHROMIUM_PATH` to choose an installed Chromium executable. If present, `/usr/bin/chromium` is used by default.
+The browser suite runs at 1366 × 900 and with touch enabled at 390 × 844. Firefox uses a narrow desktop viewport with touch. The Pegs drag uses Chromium’s touch protocol on mobile and mouse input elsewhere. Tests cover browsing, support pages, 404 recovery, 13 arcade modes, Daily Run transitions, all four classic game finishes and interactions with every puzzle. They do not solve each puzzle or replace testing on physical phones. Linux WebKit and Firefox may also need Playwright’s system dependencies.
+
+Set `BASE_URL` to test another server. Set `CHROMIUM_PATH`, `FIREFOX_PATH` or `WEBKIT_PATH` to select a compatible browser binary. If present, `/usr/bin/chromium` is preferred over Playwright’s Chromium.
+
+Run the performance check by itself on an idle machine. It loads five routes in separate Chromium contexts at both sizes. It records transferred bytes before clicking, largest contentful paint (LCP), cumulative layout shift (CLS), and interaction to next paint (INP) for opening and closing player stats. The test injects the web-vitals library locally. No metrics script ships with the site. These are lab samples. Field performance depends on actual users, devices, network conditions and hosting.
 
 Run `npm run art` with the same browser dependencies to regenerate the 64 WebP images. Use `ART_ONLY=hero,sky-hop npm run art` in a POSIX shell to regenerate selected images.
 
@@ -63,7 +71,13 @@ Set `SITE_URL` to the public HTTPS origin without a path. On Netlify the build c
 SITE_URL=https://example.com npm run build
 ```
 
-This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 55 public pages. Favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
+This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 57 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
+
+### Support and launch review
+
+The default [Contact page](site/contact/index.html) links to the public GitHub issue tracker for bug reports. It warns players to keep private details out of reports. There is no private contact channel configured. When a monitored mailbox is available, set the public `SUPPORT_EMAIL` build variable and rebuild. Contact and Privacy will show the email address. Don’t put a password, token or other secret in that setting.
+
+Before public launch, review the [terms](site/terms/index.html) and [privacy text](site/privacy/index.html) for the actual operator, jurisdiction, audience, hosting logs and contact arrangements. Keep all credit files in the deployment. Check the [release checklist](LAUNCH.md) for remaining live and physical-device checks.
 
 ### Advertising
 

@@ -1,4 +1,5 @@
-const { chromium } = require('playwright');
+const playwright = require('playwright');
+const engine = process.env.BROWSER || 'chromium';
 const assert = require('node:assert/strict');
 const { existsSync } = require('node:fs');
 const {catalog,library,puzzles}=require('../site/catalog');
@@ -7,14 +8,14 @@ const errors=[];
 async function suite(browser,phone,set){
   const label=phone?'phone':'desktop';
   const viewport=phone?{width:390,height:844}:{width:1366,height:900};
-  const page=await browser.newPage({viewport,hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1});
+  const page=await browser.newPage({viewport,hasTouch:phone,isMobile:phone && engine!=='firefox',deviceScaleFactor:phone?2:1});
   const loc=q=>page.locator(q);
   const press=k=>page.keyboard.press(k);
   const use=b=>phone?b.tap():b.press('Enter');
   const hit=s=>use(loc(s));
   const choose=name=>use(page.getByRole('button',{name,exact:true}));
   const requests=[];
-  page.setDefaultTimeout(9500);
+  page.setDefaultTimeout(15000);
   page.on('pageerror',e=>errors.push([label,page.url(),e.message]));
   page.on('request',r=>{
     if(new URL(r.url()).origin!==new URL(base).origin)errors.push(['external',r.url()]);
@@ -28,6 +29,25 @@ async function suite(browser,phone,set){
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path+' overflow');
   };
   const cell=i=>loc('#board button').nth(i);
+  async function information(){
+    await go('/');
+    for (const [path,name] of [['contact','Contact us'],['privacy','Privacy'],['terms','Terms and conditions']]) {
+      await hit('footer a[href="/'+path+'/"]');
+      await page.waitForURL(base+'/'+path+'/');
+      assert.equal(await loc('h1').innerText(),name);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path);
+      if(path==='contact'){
+        assert.match(await loc('.support').innerText(),/reports are public/);
+        assert.equal(await loc('.support .primary').getAttribute('href'),'https://github.com/Mak1003/games/issues/new');
+      }
+    }
+    await go('/404.html');
+    assert.equal(await loc('meta[name=robots]').getAttribute('content'),'noindex');
+    await hit('.lost .primary');
+    await page.waitForURL(base+'/games/');
+    assert.equal(await loc('#picks .card').count(),50);
+    console.log(label,'support, privacy, terms and 404 recovery passed');
+  }
   async function classics(){
     await go('/');
     assert.equal(await loc('#content .card').count(),50);
@@ -155,7 +175,8 @@ async function suite(browser,phone,set){
     });
     if(g.id==='pegs'){
       const x=b.x+b.width/2,y=b.y+b.height/2;
-      if(phone){
+      // Only Chromium exposes the touch drag protocol. Use a mouse for this one gesture elsewhere.
+      if(phone && engine==='chromium'){
         const cdp=await page.context().newCDPSession(page);
         const send=(type,Y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:Y?[{x,y:Y}]:[]});
         await send('touchStart',y-b.height/4);await send('touchMove',y);await send('touchEnd');await cdp.detach();
@@ -181,12 +202,12 @@ async function suite(browser,phone,set){
     for(const type of ['mousedown','mouseup'])assert.equal(input.filter(([k])=>k===type).length,g.modes.length>1?2:1);
     if(g.modes.length>1)assert.ok(input.some(([k,v])=>k==='mousedown'&&v===2));
     if(g.keypad)assert.ok(input.some(([k,v])=>k==='keydown'&&v==='1'));
-    await c.focus();
-    await press('ArrowRight');
+    await c.press('ArrowRight');
     const before=await f.locator('#permalink-desc').getAttribute('href');
-    await press('n');
-    const after=await f.locator('#permalink-desc').getAttribute('href');
-    if(g.id!=='pegs')assert.notEqual(before,after);
+    await c.press('n');
+    assert.ok(await f.evaluate(()=>window.inputs.some(([type,key])=>type==='keydown' && key==='n')));
+    if(g.id!=='pegs')await f.waitForFunction(previous=>
+      document.querySelector('#permalink-desc').getAttribute('href')!==previous,before,{timeout:5000});
     await hit('[data-command=restart]');
     await hit('[data-command=new]');
     if(await loc('#preset').isVisible()){
@@ -206,13 +227,18 @@ async function suite(browser,phone,set){
   try{
     if(set===0){
       for(const g of [...catalog,{url:'/games/sky-hop/?mode=climb',i:12}])await check(g.id||'climb',()=>arcade(g));
+      await check('info',information);
       await check('daily',daily);
       await check('classics',classics);
     }else for(const g of puzzles)await check(g.id,()=>puzzle(g));
   }finally{await page.close()}
 }
 (async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),args:['--disable-gpu']});
+  assert.ok(['chromium','firefox','webkit'].includes(engine));
+  const executablePath=process.env[engine.toUpperCase()+'_PATH'] ||
+    (engine==='chromium' && existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
+  const browser=await playwright[engine].launch({executablePath,args:engine==='chromium'?['--disable-gpu']:[]});
+  console.log(engine,browser.version());
   try{
     await Promise.all([0,1].flatMap(set=>[true,false].map(phone=>suite(browser,phone,set))));
     assert.deepEqual(errors,[]);

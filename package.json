@@ -4,12 +4,14 @@
   "private": true,
   "scripts": {
     "build": "node build.js",
-    "start": "python3 -m http.server 3000 --directory site",
+    "start": "python3 scripts/serve.py",
     "art": "node scripts/art.cjs",
-    "test": "node tests/site.cjs",
-    "test:browser": "node tests/browser.cjs"
+    "test": "node tests/site.cjs && node tests/production.cjs",
+    "test:browser": "node tests/browser.cjs",
+    "test:performance": "node tests/performance.cjs"
   },
   "devDependencies": {
-    "playwright": "^1.52.0"
+    "playwright": "^1.52.0",
+    "web-vitals": "^6.2.3"
   }
 }

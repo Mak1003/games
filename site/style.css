@@ -191,3 +191,29 @@ dialog input,select{padding:10px;width:100%;border:1px solid #484961;border-radi
  #overlay button{font-size:13px;height:38px;padding-inline:11px}.copy h2{font-size:21px}.copy p{font-size:15px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Help, legal and error pages */
+.guide{max-width:740px;margin-top:clamp(36px,5vw,64px)}
+.guide h1,.lost h1{font-family:Russo,DM,sans-serif;font-weight:400;margin:10px 0 20px}
+.guide h2{margin-top:32px;font-size:21px}
+.guide p{line-height:1.75}
+.guide p a{display:inline;overflow-wrap:anywhere;text-underline-offset:3px;text-decoration:underline}
+.guide p strong{color:white}
+.support{margin-top:24px;border:1px solid #45415b;border-radius:20px;padding:clamp(20px,4vw,32px);background:linear-gradient(135deg,#27213d,#191a24 75%)}
+.support h2{margin:0}
+.support .actions,.lost .actions{margin-top:22px;gap:18px}
+.lost{background:linear-gradient(90deg,#110e23 5%,#110e23da 39%,#110e2330 100%),url(/assets/hero.webp) 75% center/cover;border-radius:22px;padding:clamp(30px,7vw,90px)}
+.lost p{line-height:1.6;color:#dddce8;max-width:390px}
+footer.shell{gap:12px 22px}
+footer a{min-height:36px}
+@media(max-width:720px){
+  .lost{background-image:linear-gradient(0deg,#110e23 6%,#110e23ed 55%,#110e2340),url(/assets/hero.webp);padding:140px 20px 28px}
+  .lost .actions{gap:8px}
+  .support .actions{font-size:14px}
+  footer.shell{gap:4px 18px}
+}
+
+/* The five level buttons are filled in after saved progress is read. */
+#mission:empty{min-height:1.55em}
+#levels:empty{min-height:103px}
+@media(max-width:700px){#levels:empty{min-height:76px}}

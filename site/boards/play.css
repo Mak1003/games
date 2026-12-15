@@ -15,3 +15,10 @@
  .panel fieldset .primary{padding:0 15px;font-size:14px;height:43px}
  .panel .instructions{order:2}.panel p{font-size:14px}#progress{padding-top:8px;font-size:13px}
 }
+
+/* Keep the loading and playable layouts aligned. */
+#progress:empty{display:none}
+.panel fieldset:disabled #preset[hidden]{display:block!important;visibility:hidden}
+@media(max-width:800px){
+ .panel fieldset:disabled #preset[hidden]+.primary{grid-column:auto}
+}

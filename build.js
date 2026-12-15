@@ -1,4 +1,6 @@
 const fs = require('node:fs');
+const {supportAddress,informationPages} = require('./scripts/info.cjs');
+const email = supportAddress(process.env.SUPPORT_EMAIL);
 const crypto = require('node:crypto');
 const {library, catalog, classics, puzzles, categories, card, fav, ico} = require('./site/catalog');
 const sources = require('./site/vendor/sources.json');
@@ -18,6 +20,11 @@ function verify() {
   for(const g of puzzles)check(g.id+'.wasm',collection.games[g.id].sha256);
   for(const file of ['LICENSE.txt','EMSCRIPTEN-LICENSE.txt','MUSL-COPYRIGHT.txt'])
     if(!fs.readFileSync('site/vendor/sgt/'+file,'utf8').includes('Permission is hereby granted'))throw Error('Missing license in '+file);
+  for(const font of ['dm-sans','russo-one']){
+    const terms=fs.readFileSync('site/assets/'+font+'-LICENSE.txt','utf8');
+    if(!terms.includes('SIL OPEN FONT LICENSE Version 1.1')||!terms.includes('Copyright'))
+      throw Error('Check license for '+font);
+  }
   for(const g of classics){
     const path='site/vendor/'+g.engine+'/';
     const notice=fs.readFileSync(path+'LICENSE.txt','utf8');
@@ -46,14 +53,17 @@ function page(path,title,description,body,g){
     ...(g?{genre:g.cat,gamePlatform:'Web browser',operatingSystem:'Any',applicationCategory:'Game',playMode:g.duel?['SinglePlayer','MultiPlayer']:'SinglePlayer'}:{})};
   const scripts=g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['runner','levels','engine']:[];
   const css=g?.group||g?.engine?`<link rel="stylesheet" href="/${scripts[0]}.css">`:'';
-  write(path+'index.html',`<!doctype html>
+  const missing=path==='/404.html';
+  const indexable=!missing && path!=='/favorites/';
+  write(missing?path:path+'index.html',`<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} | PixelRush</title><meta name="description" content="${esc(description)}"><meta name="theme-color" content="#0e0f12">
-${origin?`<link rel="canonical" href="${origin+path}">`:''}${path==='/favorites/'?'<meta name="robots" content="noindex">':''}
+${origin && indexable?`<link rel="canonical" href="${origin+path}">`:''}${!indexable?'<meta name="robots" content="noindex">':''}
 ${advertising?`<meta name="google-adsense-account" content="${pub}">`:''}
 <meta property="og:title" content="${esc(title)} | PixelRush"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${image}"><meta property="og:url" content="${origin+path}"><meta property="og:type" content="website">
 <link rel="icon" href="/assets/logo.svg"><link rel="preload" as="font" href="/assets/dm-sans.woff2" crossorigin>
+<link rel="preload" as="font" href="/assets/russo-one.woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">${css}
 <script type="application/ld+json">${JSON.stringify(schema)}</script>
 ${['catalog','app',...scripts].map(file=>`<script defer src="/${file}.js"></script>`).join('')}
@@ -64,10 +74,10 @@ ${['catalog','app',...scripts].map(file=>`<script defer src="/${file}.js"></scri
 <main class="shell"><section id="results" hidden><h2>Search games</h2><div class="grid"></div></section>
 <div id="content">${body}</div>
 ${g||path==='/'?partner:''}</main>
-<footer class="shell">${brand}<a href="/games/">All games</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="https://github.com/Mak1003/games/archive/refs/heads/main.zip">Download source</a></footer>
+<footer class="shell">${brand}<a href="/games/">All games</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="https://github.com/Mak1003/games/archive/refs/heads/main.zip">Download source</a></footer>
 <dialog id="modal"><button class="circle close" aria-label="Close">${ico('close')}</button><div id="modalBody"></div></dialog><div id="toast" role="status" hidden></div>
 </body></html>`);
-  if(path!=='/favorites/')urls.push(origin+path);
+  if(indexable)urls.push(origin+path);
 }
 function section(title,list,icon='Puzzle',id='',extra=''){
   return `<section class="collection" ${id?'id="'+id+'"':''}><div class="heading"><h2>${ico(icon,27)}<span>${title}</span></h2>${extra}</div><div class="grid">${list.map(card).join('')}</div></section>`;
@@ -137,8 +147,7 @@ page('/about/','About PixelRush','Learn about our games, daily challenges, credi
 <h2 id="licenses">Board classics and licenses</h2><p>These four games use open-source rules libraries with PixelRush artwork and controls. Two players can share a device for Chess and Four in a Row.</p>${classics.map(credit).join('')}
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
-page('/privacy/','Privacy','How PixelRush handles scores, settings and shared challenges.',`<article class="game copy"><h1>Privacy</h1><p>PixelRush stores favorites, scores, unlocked levels, completed rounds and sound settings in your browser. Clear site data to remove them. Anyone sharing the browser profile can see those records.</p><h2>Shared links</h2><p>Challenges can include your selected games, level, seed, score and a second-by-second pace history. Anyone with the link can view those values. Your host may log requests, including your IP address and browser information.</p>
-<h2>Advertising</h2><p>${advertising?'With permission Google may use cookies and device information to provide and measure ads. See <a href="https://policies.google.com/technologies/partner-sites">Google’s data practices</a>.':sponsor?'This site has a paid sponsor link. When you visit the sponsor their privacy policy applies.':'This version loads no third-party ads or tracking scripts. Games, artwork and fonts are served locally.'}</p></article>`);
+informationPages(page,{email, advertising, sponsor});
 write('/robots.txt','User-agent: *\nAllow: /\n'+(origin?'Sitemap: '+origin+'/sitemap.xml':''));
 if(origin)write('/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(u=>'<url><loc>'+u+'</loc></url>').join('\n')+'</urlset>');
 else fs.rmSync('site/sitemap.xml',{force:true});
