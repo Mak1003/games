@@ -1,0 +1,7 @@
+:root{color-scheme:dark}
+html,body,#puzzle,#puzzlecanvascontain{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+/* Measure the board even while the parent shows a loading screen. */
+#puzzle{display:block!important}
+#puzzlecanvascontain{display:grid;place-items:center;min-width:220px;min-height:220px}
+canvas{display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline:none;border-radius:8px;box-shadow:0 3px 14px #0003}
+canvas:focus-visible{outline:2px solid #baff55;outline-offset:-2px}

@@ -1,0 +1,17 @@
+.boardArea{position:relative;min-width:0;text-align:center}
+.boardArea iframe{display:block;width:100%;height:clamp(390px,43vw,515px);border:none;border-radius:12px}
+#loader{position:absolute;inset:0;background:#20212e;display:grid;place-content:center;border-radius:12px}
+#progress{padding-top:12px;font-weight:bold;color:var(--lime);overflow-wrap:anywhere}
+.panel h2{font:17px Russo,DM,sans-serif;color:var(--lime);letter-spacing:0}
+.panel p{font-size:15px;line-height:1.42;margin-top:6px;color:#e3e3ee}
+.panel :is(.modes,.history,.pad){display:flex;gap:5px}
+.panel button{flex:1}
+.panel .modes{padding:4px;background:#101119;border-radius:14px}
+.panel .pad{display:grid;grid-template-columns:repeat(5,1fr)}
+@media(max-width:800px){
+ .boardArea iframe{height:min(88vw,490px)}.panel h2{display:none}
+ .panel fieldset{grid-template-columns:minmax(0,1fr) minmax(106px,auto)}
+ .panel fieldset>div,.panel fieldset select[hidden]+.primary{grid-column:1/-1}
+ .panel fieldset .primary{padding:0 15px;font-size:14px;height:43px}
+ .panel .instructions{order:2}.panel p{font-size:14px}#progress{padding-top:8px;font-size:13px}
+}

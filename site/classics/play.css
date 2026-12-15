@@ -1,0 +1,53 @@
+.readout{display:grid;gap:5px;margin:5px 0}
+#turn{font:24px Russo,DM,sans-serif}
+.finished #turn{color:var(--lime)}
+#detail{font-size:15px;color:#c9cada}
+.choices,.promote{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;background:#10111a;border-radius:13px}
+#tools .digits{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#tools .digits button{font-size:20px}
+#board{width:100%;max-width:496px;margin:auto;display:grid;grid-template-columns:repeat(var(--cols),1fr);border-radius:12px;overflow:hidden;box-shadow:0 10px 30px #0005,0 0 0 5px #10101c;user-select:none;container-type:inline-size}
+#board button{position:relative;aspect-ratio:1;min-width:0;font:bold 6cqw DM,sans-serif;transition:background .12s}
+#board button:focus-visible{outline:3px solid #fc3;outline-offset:-4px;z-index:1}
+@media (hover:hover){#board button:hover{box-shadow:inset 0 0 0 100px #fff2}}
+[data-title=chess] #board button{background:#f4e4c6}
+[data-title=chess] #board .dark{background:#9484be}
+[data-title=chess] #board .last{background:#eeca71}
+[data-title=chess] #board .picked{background:#bcff71}
+[data-title=chess] #board .check{background:#ff8678}
+#board .legal:after{content:"";position:absolute;width:30%;aspect-ratio:1;border-radius:50%;background:#30235380}
+#board .legal:has(svg):after{width:84%;border:3px solid #9f2638;background:none}
+#board svg{width:96%;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 0 #16112938)}
+#board svg.w{fill:#fffff5;stroke:#332946}
+#board svg.b{fill:#282442;stroke:#100c1e}
+[data-title=sudoku] #board{gap:1px;background:#a1a8c5}
+[data-title=sudoku] #board button{color:#1057c3;background:#fafaff}
+[data-title=sudoku] #board .given{color:#23213c}
+[data-title=sudoku] #board .peer{background:#e1e6ff}
+[data-title=sudoku] #board .same{background:#b4c6ff}
+[data-title=sudoku] #board .picked{background:#cafa85;box-shadow:inset 0 0 0 3px #71b23a}
+[data-title=sudoku] #board .conflict{color:#be1545;background:#ffd8df}
+[data-title=sudoku] #board :is(:nth-child(9n+4),:nth-child(9n+7)){border-left:2px solid #34334d}
+[data-title=sudoku] #board :is(:nth-child(n+28):nth-child(-n+36),:nth-child(n+55):nth-child(-n+63)){border-top:2px solid #34334d}
+[data-title=minesweeper] #board{background:#102033;gap:3px}
+[data-title=minesweeper] #board button{background:linear-gradient(#28bfae,#179185);border-radius:6px;box-shadow:inset 0 3px #95ffda88,inset 0 -5px #12635f;color:#fff}
+[data-title=minesweeper] #board .open{background:#dae2f6;box-shadow:none;color:#512048}
+[data-title=minesweeper] #board .n1{color:#274ecc}
+[data-title=minesweeper] #board .n2{color:#007453}
+[data-title=minesweeper] #board .n3{color:#c42443}
+[data-title=minesweeper] #board .mine{background:#dd3156;box-shadow:none}
+[data-title=minesweeper] #board .marked{background:#454183;color:#fff19b;box-shadow:inset 0 -4px #302b63}
+[data-title=four-in-a-row] #board{padding:10px;background:linear-gradient(#4b7fff,#3540ae);box-shadow:0 9px #222175,0 -4px #87baff}
+[data-title=four-in-a-row] #board button{display:grid;grid-template-columns:100%;gap:1.5cqw;padding:.75cqw;border-radius:10px;aspect-ratio:auto;color:white;font-size:4cqw}
+#board i{display:block;width:100%;aspect-ratio:1;border-radius:50%;background:#13152d;box-shadow:inset 0 5px #111526,0 2px #8a9fff}
+#board i.gold{background:radial-gradient(circle at 35% 25%,#fffbba,transparent 17%),linear-gradient(#ffe674,#ffb320);box-shadow:inset 0 -1cqw #dd740e,inset 0 3px #fff7}
+#board i.coral{background:radial-gradient(circle at 35% 25%,#fff7,transparent 17%),linear-gradient(#ff8884,#fa335b);box-shadow:inset 0 -1cqw #b71e49,inset 0 3px #fff6}
+#board i.line{outline:4px solid white;outline-offset:-6px}
+#board .drop{animation:drop .3s ease-in}
+@keyframes drop{0%{transform:translateY(var(--fall))}80%{transform:none}90%{transform:translateY(-12%)}}
+@media(max-width:800px){
+ .panel{grid-template-columns:1fr auto;align-items:center}
+ #turn{font-size:19px}#detail{font-size:13px}
+ #tools{grid-column:1/-1;grid-row:2}
+ #reset{font-size:14px;padding:0 14px}
+ #tools .digits{grid-template-columns:repeat(9,1fr);gap:3px}
+}
