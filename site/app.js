@@ -146,7 +146,7 @@ if ($('#hero')) {
     current = (i + games.length) % games.length;
     let g = games[current];
     $('#hero').classList.toggle('alt', !!current);
-    $('#banner').src = current ? g.pic : '/assets/neon-drift.webp';
+    $('#banner').src = current ? g.pic : '/assets/hero.webp';
     $('.intro h1').textContent = g.name;
     $('.intro p').textContent = g.desc;
     $('.intro a').href = g.url + '?play';

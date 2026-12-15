@@ -41,7 +41,7 @@ const urls=[];
 const brand=`<a href="/" class="brand"><img width="38" height="32" src="/assets/logo.svg" alt="">PixelRush</a>`;
 const navigation=[['/','compass','Discover'],['/daily-run/','bolt','Daily Run'],['/favorites/','heart','Favorites']];
 function page(path,title,description,body,g){
-  const image=origin+(g?g.pic:'/assets/neon-drift.webp');
+  const image=origin+(g?g.pic:'/assets/hero.webp');
   const schema={'@context':'https://schema.org','@type':g?'VideoGame':'WebPage',name:g?g.name:title,url:origin+path,image,description,isAccessibleForFree:true,
     ...(g?{genre:g.cat,gamePlatform:'Web browser',operatingSystem:'Any',applicationCategory:'Game',playMode:g.duel?['SinglePlayer','MultiPlayer']:'SinglePlayer'}:{})};
   const scripts=g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['runner','levels','engine']:[];
@@ -73,7 +73,7 @@ function section(title,list,icon='Puzzle',id='',extra=''){
   return `<section class="collection" ${id?'id="'+id+'"':''}><div class="heading"><h2>${ico(icon,27)}<span>${title}</span></h2>${extra}</div><div class="grid">${list.map(card).join('')}</div></section>`;
 }
 const filters=`<div class="filters"><div class="chips">${categories.map((c,i)=>`<button class="chip ${i?'':'selected'}" data-cat="${i}" aria-pressed="${!i}">${ico(i?c:'grid',18)}${c}</button>`).join('')}</div><button id="surprise">${ico('dice',21)}Surprise me</button></div>`;
-const hero=`<section id="hero" aria-label="Featured games"><img id="banner" fetchpriority="high" src="/assets/neon-drift.webp" alt="">
+const hero=`<section id="hero" aria-label="Featured games"><img id="banner" fetchpriority="high" src="/assets/hero.webp" alt="">
 <div class="intro"><div class="eyebrow"><i></i>Featured game</div><h1>Neon Drift</h1><p>${catalog[11].desc}</p>
 <div class="actions"><a class="primary" href="/games/neon-drift/?play">${ico('play',17)} Play now</a>${fav(catalog[11])}</div></div>
 <div class="dots">${[0,1,2,3].map(i=>`<button class="${i?'':'on'}" aria-label="Featured game ${i+1}"></button>`).join('')}</div>

@@ -1,0 +1,96 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const {catalog, classics, puzzles, library} = require('../site/catalog');
+const root = path.resolve(__dirname, '../site');
+function read(name) { return fs.readFileSync(path.join(root, name), 'utf8'); }
+assert.deepEqual([catalog.length, classics.length, puzzles.length, library.length], [12,4,34,50]);
+assert.equal(new Set(library.map(g=>g.url)).size,50);
+for (const [i,g] of library.entries()) {
+  assert.equal(i, g.i);
+  const page = read(g.url+'index.html');
+  for (const part of ['How to play '+g.name, g.controls, g.tips, '"@type":"VideoGame"'])
+    assert.ok(page.includes(part), g.id+' missing '+part);
+  assert.equal(fs.readFileSync(path.join(root,g.pic)).toString('ascii',8,12), 'WEBP');
+}
+for (const entry of fs.readdirSync(root,{recursive:true})) {
+  if (!entry.endsWith('.html')) continue;
+  const page = read(entry);
+  for (const [,link] of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    const url = new URL(link, 'http://localhost/'+entry);
+    if (url.origin !== 'http://localhost') continue;
+    const file = path.join(root, url.pathname, url.pathname.endsWith('/') ? 'index.html' : '');
+    assert.ok(fs.existsSync(file), entry+' missing '+link);
+  }
+  assert.doesNotMatch(page, /<(?:iframe|script|img)\b[^>]*src="https?:/i);
+}
+assert.match(read('favorites/index.html'), /noindex/);
+for (const g of catalog) assert.ok(fs.existsSync(path.join(root,'assets/scene-'+g.i+'.webp')));
+for (const g of puzzles)
+  assert.ok(WebAssembly.validate(fs.readFileSync(path.join(root,'vendor/sgt/'+g.id+'.wasm'))),g.id);
+console.log('Verified catalog, local links, artwork, player instructions and WebAssembly.');
+
+// Evaluate the same mission code loaded by the game pages.
+const levels = read('levels.js');
+function environment() {
+  const ctx = vm.createContext({matchMedia:()=>({matches:true}), state:{best:{}}, game:{i:0},
+    runner:false, hp:0, mix:false, climb:false});
+  vm.runInContext(levels,ctx);
+  return ctx;
+}
+const rules=environment();
+function bounds(i,field,expected,runner=false) {
+  rules.game.i=i;
+  rules.runner=runner;
+  const result=expected.map((_,level)=>vm.runInContext('tier='+level+';setBounds();'+field,rules));
+  assert.deepEqual(result,expected);
+}
+bounds(0,'goal',[300,300,300,300,300],true);
+bounds(1,'goal',[1150,1400,1700,2050,2450]);
+bounds(1,'remaining',[19,20,21,22,23]);
+bounds(7,'hp',[3,3,3,2,2]);
+bounds(9,'hp',[9,10,11,12,10]);
+console.log('Mission targets, moves, hearts and misses passed.');
+
+// Run real fixed steps and stage transitions. Expose gate positions only in this
+// test context. The pilot can only press jump. It cannot set velocity or height.
+const engine=read('engine.js');
+function block(start,end) {
+  const a=engine.indexOf(start), b=engine.indexOf(end,a);
+  assert.ok(a>=0 && b>a,start);
+  return engine.slice(a,b);
+}
+const pilot = new vm.Script([
+  block('function randomGenerator(', 'const validSeed'),
+  block('function simulationStep()', 'function loop('),
+  block('// Shadow Dash', '// Canyon Loop').replace('return {','return { observe:()=>({jumps, obstacles}),'),
+  `const clamp=(x,min,max)=>Math.min(max,Math.max(x,min));
+  const rnd=randomGenerator(seed), int=n=>Math.floor(rnd()*n);
+  const logic=games[2](), track=[], round=0, total=0, encodedLimit=600;
+  let points=0, time=0, hurt=0, chain=0, followUp=-1;
+  function score(n){points+=n}
+  function hit(){throw Error('Collision on course '+seed+' stage '+(tier+1)+' at '+time)}
+  stageRecord=recordFor(game.i);
+  setBounds();
+  for(let frame=0;frame<18000 && !lap;frame++) {
+    const {jumps,obstacles}=logic.observe();
+    const [first,second]=obstacles.filter(p=>!p.done);
+    const speed=368+tempo*58;
+    if(frame===followUp) logic.press();
+    if(!jumps && first && (first.x-124)/speed <= (first.h>=130 ? .47 : .35)) {
+      logic.press();
+      if(first.h>=130)followUp=frame+11;
+      else if(second && (second.x-first.x)/speed < .6)followUp=frame+25;
+    }
+    simulationStep();
+  }
+  stageRecord.cleared;`
+].join('\n'));
+for (let seed=1;seed<=10;seed++) {
+  const ctx=environment();
+  Object.assign(ctx,{game:{i:2},seed,games:[],save(){},beep(){}});
+  assert.equal(pilot.runInContext(ctx,{timeout:5000}),5);
+}
+console.log('Shadow Dash pilot cleared five stages without collisions on 10 seeded courses.');

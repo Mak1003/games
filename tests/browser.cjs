@@ -1,0 +1,221 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const { existsSync } = require('node:fs');
+const {catalog,library,puzzles}=require('../site/catalog');
+const base=process.env.BASE_URL||'http://127.0.0.1:3000';
+const errors=[];
+async function suite(browser,phone,set){
+  const label=phone?'phone':'desktop';
+  const viewport=phone?{width:390,height:844}:{width:1366,height:900};
+  const page=await browser.newPage({viewport,hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1});
+  const loc=q=>page.locator(q);
+  const press=k=>page.keyboard.press(k);
+  const use=b=>phone?b.tap():b.press('Enter');
+  const hit=s=>use(loc(s));
+  const choose=name=>use(page.getByRole('button',{name,exact:true}));
+  const requests=[];
+  page.setDefaultTimeout(9500);
+  page.on('pageerror',e=>errors.push([label,page.url(),e.message]));
+  page.on('request',r=>{
+    if(new URL(r.url()).origin!==new URL(base).origin)errors.push(['external',r.url()]);
+    if(r.url().endsWith('.wasm'))requests.push(new URL(r.url()).pathname);
+  });
+  page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])});
+  page.on('dialog',async d=>{errors.push([label,d.message()]);await d.dismiss()});
+  const go=async path=>{
+    requests.length=0;
+    await page.goto(base+path);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path+' overflow');
+  };
+  const cell=i=>loc('#board button').nth(i);
+  async function classics(){
+    await go('/');
+    assert.equal(await loc('#content .card').count(),50);
+    await use(loc('#classics .favorite').first());
+    await choose('Strategy');
+    assert.equal(await loc('#content .card:visible').count(),2);
+    await choose('Puzzle');
+    assert.equal(await loc('#content .card:visible').count(),library.filter(g=>g.cat==='Puzzle').length);
+    await choose('All Games');
+    assert.equal(await loc('#content .card:visible').count(),50);
+    await press('/');
+    await loc('#search').fill('untangle');
+    assert.equal(await loc('#results h3').innerText(),'Untangle');
+    await go('/favorites/');
+    assert.equal(await loc('#saved h3').innerText(),'Chess');
+    await go('/games/');
+    assert.equal(await loc('#picks .card').count(),50);
+    assert.deepEqual(requests,[]);
+    const visit=async id=>{
+      await go('/games/'+id+'/');
+      await loc('#reset:enabled').waitFor();
+      assert.equal(await loc('#board button').count(),id==='chess'?64:id==='four-in-a-row'?7:81);
+    };
+    const turn=()=>loc('#turn').innerText();
+    await visit('chess');
+    const square=s=>hit('[data-square='+s+']');
+    await square('e2');
+    assert.equal(await loc('.legal').count(),2);
+    await square('e4');
+    await page.waitForFunction(()=>document.querySelector('#turn').textContent==='White to move');
+    await choose('2 players');
+    for(const s of ['f2','f3','e7','e5','g2','g4','d8','h4'])await square(s);
+    assert.equal(await turn(),'Black wins');
+    assert.equal(await loc('#detail').innerText(),'Checkmate');
+    await choose('New game');
+    assert.equal(await turn(),'White to move');
+    await visit('four-in-a-row');
+    const drop=n=>phone?use(cell(n-1)):press(String(n));
+    await drop(4);
+    await loc('.coral').first().waitFor();
+    await choose('2 players');
+    for(const n of [1,2,1,2,1,2,1])await drop(n);
+    assert.equal(await turn(),'Gold wins');
+    assert.equal(await loc('.line').count(),4);
+    await visit('sudoku');
+    const {given,solution}=await page.evaluate(async()=>{
+      const {solve}=await import('/vendor/sudoku-core/index.js');
+      const given=[...document.querySelectorAll('#board button')].map(b=>+b.textContent||null);
+      return {given,solution:solve(given).board};
+    });
+    const digit=n=>phone?choose(String(n)):press(String(n));
+    for(let i=0;i<81;i++)if(!given[i]){
+      await use(cell(i));await digit(solution[i]);
+    }
+    assert.equal(await turn(),'Puzzle solved!');
+    await visit('minesweeper');
+    const layout=await page.evaluate(()=>{
+      let seed=17;
+      Math.random=()=>(seed=seed*16807%2147483647)/2147483647;
+      let map;
+      do{map=window.minesweeper.generateMineArray({rows:9,cols:9,mines:10})}while(map[0][0]);
+      seed=17;
+      return map.flat();
+    });
+    await use(cell(0));
+    if(phone)await choose('Flag');
+    for(let i=0;i<81;i++)if(layout[i]){
+      if(phone)await use(cell(i));else await cell(i).press('f');
+    }
+    if(phone)await choose('Reveal');
+    for(let i=0;i<81;i++)if(!layout[i]&&!(await cell(i).getAttribute('class')))await use(cell(i));
+    assert.equal(await turn(),'Field cleared!');
+    console.log(label,'discovery and 4 classics passed');
+  }
+  async function arcade(g){
+    await go(g.url);
+    assert.equal(await loc('.level').count(),5);
+    await hit('#go');
+    if(!await page.evaluate(()=>mode==='playing'))await use(loc('#overlay button').first());
+    const canvas=loc('canvas');
+    if(phone)await canvas.tap();else await press(g.i===7?'1':'Space');
+    await page.waitForFunction(()=>mode==='playing'&&time>0);
+    if(phone)await hit('#pause');else await press('p');
+    assert.equal(await page.evaluate(()=>mode),'paused');
+    await choose('Resume');
+    await press('r');
+    assert.equal(await page.evaluate(()=>mode),'playing');
+    if(g.i===0)assert.equal(await page.evaluate(()=>goal),300);
+    console.log(label,g.id||'climb','OK');
+  }
+  async function daily(){
+    await go('/daily-run/');
+    await hit('#edit');
+    assert.equal(await loc('#lineup select').count(),3);
+    await hit('#go');
+    await choose('Start');
+    await page.waitForFunction(()=>time>0);
+    const end=await page.evaluate(()=>{
+      // Bypass idle time but use the normal round transitions and score record.
+      for(let i=0;i<3;i++){cancelAnimationFrame(frameId);time=20;finish()}
+      return [mode,round,track.length];
+    });
+    assert.deepEqual(end,['ended',2,60]);
+    console.log(label,'Daily Run OK');
+  }
+  async function puzzle(g){
+    await go(g.url);
+    await loc('.panel fieldset:enabled').waitFor({state:'attached'});
+    const f=page.frames().find(frame=>frame.url().endsWith('board.html'));
+    const c=f.locator('canvas');
+    const b=await c.boundingBox();
+    assert.ok(b.width>125&&b.height>125&&b.x>=0&&b.x+b.width<viewport.width+2);
+    assert.deepEqual(requests,['/vendor/sgt/'+g.id+'.wasm']);
+    assert.ok(await c.evaluate(canvas=>{
+      const pixels=new Uint32Array(canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.buffer);
+      return pixels.some(p=>p!==pixels[0]);
+    }));
+    if(g.id==='net'){
+      await c.focus();await press('/');await loc('#search').fill('cube');
+      await loc('#results h3').first().waitFor();await press('Escape');await c.waitFor();
+    }
+    await c.evaluate(canvas=>{
+      window.inputs=[];
+      for(const name of ['mousedown','mouseup','keydown'])canvas.addEventListener(name,e=>window.inputs.push([name,e.button??e.key]));
+    });
+    if(g.id==='pegs'){
+      const x=b.x+b.width/2,y=b.y+b.height/2;
+      if(phone){
+        const cdp=await page.context().newCDPSession(page);
+        const send=(type,Y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:Y?[{x,y:Y}]:[]});
+        await send('touchStart',y-b.height/4);await send('touchMove',y);await send('touchEnd');await cdp.detach();
+      }else{
+        await page.mouse.move(x,y-b.height/4);await page.mouse.down();await page.mouse.move(x,y,{steps:4});await page.mouse.up();
+      }
+      assert.ok(await loc('[data-command=undo]').isEnabled());
+    }else if(phone)await c.tap();else await c.click();
+    if(g.keypad)await hit('[data-key="1"]');
+    if(g.modes.length>1){
+      await hit('[data-mode="2"]');
+      if(phone)await c.tap();else await c.click();
+      await hit('[data-mode="0"]');
+    }
+    if(g.id==='flip'){
+      assert.match(await loc('#progress').innerText(),/1/);
+      await hit('[data-command=undo]');
+      assert.match(await loc('#progress').innerText(),/0/);
+      await hit('[data-command=redo]');
+      assert.match(await loc('#progress').innerText(),/1/);
+    }
+    const input=await f.evaluate(()=>window.inputs);
+    for(const type of ['mousedown','mouseup'])assert.equal(input.filter(([k])=>k===type).length,g.modes.length>1?2:1);
+    if(g.modes.length>1)assert.ok(input.some(([k,v])=>k==='mousedown'&&v===2));
+    if(g.keypad)assert.ok(input.some(([k,v])=>k==='keydown'&&v==='1'));
+    await c.focus();
+    await press('ArrowRight');
+    const before=await f.locator('#permalink-desc').getAttribute('href');
+    await press('n');
+    const after=await f.locator('#permalink-desc').getAttribute('href');
+    if(g.id!=='pegs')assert.notEqual(before,after);
+    await hit('[data-command=restart]');
+    await hit('[data-command=new]');
+    if(await loc('#preset').isVisible()){
+      const idx=await loc('#preset').evaluate(s=>s.selectedIndex===0?1:0);
+      await loc('#preset').selectOption({index:idx});
+      assert.equal(await f.locator('input[name=preset]:checked').inputValue(),await loc('#preset').inputValue());
+    }
+    console.log(label,g.id,'OK');
+  }
+  async function check(title,action){
+    if(process.env.ONLY&&!process.env.ONLY.split(',').includes(title))return;
+    try{await action()}catch(e){
+      console.error('FAIL',label,title,page.url(),e.message.slice(0,165));
+      errors.push([label,title,e.message.slice(0,190)]);
+    }
+  }
+  try{
+    if(set===0){
+      for(const g of [...catalog,{url:'/games/sky-hop/?mode=climb',i:12}])await check(g.id||'climb',()=>arcade(g));
+      await check('daily',daily);
+      await check('classics',classics);
+    }else for(const g of puzzles)await check(g.id,()=>puzzle(g));
+  }finally{await page.close()}
+}
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),args:['--disable-gpu']});
+  try{
+    await Promise.all([0,1].flatMap(set=>[true,false].map(phone=>suite(browser,phone,set))));
+    assert.deepEqual(errors,[]);
+    console.log('Browser checks passed.');
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
