@@ -73,6 +73,20 @@ SITE_URL=https://example.com npm run build
 
 This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 57 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
 
+### Netlify
+
+When connecting the existing GitHub repository, use the repository root as the base directory. [netlify.toml](netlify.toml) selects Node.js 22, runs `node build.js && npm test` and publishes `site/`. The build uses Netlify’s primary HTTPS address for canonical links and the sitemap unless you supply a different `SITE_URL`. Keep the build command enabled so that Netlify generates these files for the assigned address. Ads and analytics are off by default.
+
+The generated [site/_headers](site/_headers) applies security headers and the WebAssembly content type. Netlify branch deploys and deploy previews add an HTTP noindex directive and omit advertising, even if production ad variables are available. The preview URL is still reachable by anyone allowed by your Netlify access settings.
+
+After a production deploy, use the exact public origin to check all 57 pages, sitemap links, response headers, the error page and game resources. Replace the example address with the assigned Netlify hostname or verified custom domain.
+
+```sh
+SITE_URL=https://example.com npm run test:hosted
+```
+
+The check sends read-only HTTP requests. For a local rehearsal, run a build with the same `SITE_URL`, serve it with `npm start`, and add `BASE_URL=http://127.0.0.1:3000` to the test command. Local checks skip the Netlify-specific response headers. Verify those and the live TLS certificate again on the public origin.
+
 ### Support and launch review
 
 The default [Contact page](site/contact/index.html) links to the public GitHub issue tracker for bug reports. It warns players to keep private details out of reports. There is no private contact channel configured. When a monitored mailbox is available, set the public `SUPPORT_EMAIL` build variable and rebuild. Contact and Privacy will show the email address. Don’t put a password, token or other secret in that setting.

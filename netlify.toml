@@ -1,17 +1,5 @@
 [build]
-  command = "node build.js"
+  command = "node build.js && npm test"
   publish = "site"
 [build.environment]
   NODE_VERSION = "22"
-
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
-
-[[headers]]
-  for = "/vendor/sgt/*.wasm"
-  [headers.values]
-    Content-Type = "application/wasm"

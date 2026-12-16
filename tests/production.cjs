@@ -57,6 +57,21 @@ try {
   assert.match(read('index.html'),/Example &amp; Co/);
   assert.match(read('privacy/index.html'),/paid sponsor/);
   assert.equal(fs.existsSync(path.join(site,'ads.txt')),false);
+  const netlify={NETLIFY:'true',SITE_URL:'',URL:'https://pixelrush-test.netlify.app'};
+  build({...netlify,CONTEXT:'production',URL:''},/need URL or SITE_URL/);
+  for(const context of ['deploy-preview','branch-deploy']){
+    build({...netlify,CONTEXT:context,ADSENSE_CLIENT:'ca-pub-1234567890123456',ADSENSE_SLOT:'123'});
+    assert.match(read('_headers'),/X-Robots-Tag: noindex/);
+    assert.doesNotMatch(read('index.html'),/adsbygoogle|consent\.js|google-adsense-account/);
+    assert.equal(fs.existsSync(path.join(site,'ads.txt')),false);
+  }
+  build({...netlify,CONTEXT:'production'});
+  assert.doesNotMatch(read('_headers'),/noindex/);
+  assert.match(read('_headers'),/Content-Type: application\/wasm/);
+  assert.ok(read('robots.txt').includes(netlify.URL+'/sitemap.xml'));
+  assert.ok(read('games/sky-hop/index.html').includes('rel="canonical" href="'+netlify.URL+'/games/sky-hop/"'));
+  build({...netlify,CONTEXT:'production',SITE_URL:origin});
+  assert.ok(read('robots.txt').includes(origin+'/sitemap.xml'));
   build({SITE_URL:''});
   assert.equal(fs.existsSync(path.join(site,'sitemap.xml')),false);
   assert.doesNotMatch(read('index.html'),/rel="canonical"|rel="sponsored/);

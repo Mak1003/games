@@ -36,12 +36,17 @@ function verify() {
   library.forEach((g,i)=>{if(g.i!==i)throw Error('Unexpected game id '+g.id)});
 }
 verify();
-const {SITE_URL, ADSENSE_CLIENT:pub, ADSENSE_SLOT:slot, SPONSOR_NAME:sponsor, SPONSOR_URL:landing}=process.env;
-const domain=SITE_URL || (process.env.NETLIFY==='true' && process.env.URL);
+const {SITE_URL, ADSENSE_CLIENT:pub, ADSENSE_SLOT:slot}=process.env;
+const netlify=process.env.NETLIFY==='true';
+const preview=netlify && ['branch-deploy','deploy-preview'].includes(process.env.CONTEXT);
+const {SPONSOR_NAME:sponsor, SPONSOR_URL:landing}=preview ? {} : process.env;
+const domain=SITE_URL || (netlify && process.env.URL);
+if(netlify && process.env.CONTEXT==='production' && !domain)
+  throw Error('Netlify production builds need URL or SITE_URL');
 const origin=domain?new URL(domain).origin:'';
 if(domain && (!origin.startsWith('https://')||origin!==domain.replace(/\/$/,'')))throw Error('Use the HTTPS origin without a path');
-const advertising=!!(origin && /^ca-pub-\d{16}$/.test(pub)&&/^\d+$/.test(slot));
-if ((pub||slot)&&!advertising) throw Error('Set the site URL, publisher ID and numeric slot together');
+const advertising=!preview && !!(origin && /^ca-pub-\d{16}$/.test(pub)&&/^\d+$/.test(slot));
+if (!preview&&(pub||slot)&&!advertising) throw Error('Set the site URL, publisher ID and numeric slot together');
 if((sponsor||landing)&&(!sponsor||!landing||new URL(landing).protocol!=='https:'||advertising))throw Error('Provide one sponsor name and HTTPS link, or AdSense');
 const partner=sponsor?`<aside class="ad">Advertisement <a rel="sponsored noreferrer" target="_blank" href="${esc(landing)}">${esc(sponsor)} ↗</a></aside>`:advertising?`<aside class="ad" hidden id="ad">Advertisement<ins class="adsbygoogle" style="display:block" data-ad-client="${pub}" data-ad-slot="${slot}" data-ad-format="auto" data-full-width-responsive="true"></ins></aside><script defer src="/consent.js"></script>`:'';
 const urls=[];
@@ -148,6 +153,14 @@ page('/about/','About PixelRush','Learn about our games, daily challenges, credi
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
 informationPages(page,{email, advertising, sponsor});
+// Include Netlify headers in the publish directory for both Git and manual deploys.
+write('/_headers',`/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+${preview?'  X-Robots-Tag: noindex':''}
+/vendor/sgt/*.wasm
+  Content-Type: application/wasm`);
 write('/robots.txt','User-agent: *\nAllow: /\n'+(origin?'Sitemap: '+origin+'/sitemap.xml':''));
 if(origin)write('/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(u=>'<url><loc>'+u+'</loc></url>').join('\n')+'</urlset>');
 else fs.rmSync('site/sitemap.xml',{force:true});

@@ -8,7 +8,8 @@
     "art": "node scripts/art.cjs",
     "test": "node tests/site.cjs && node tests/production.cjs",
     "test:browser": "node tests/browser.cjs",
-    "test:performance": "node tests/performance.cjs"
+    "test:performance": "node tests/performance.cjs",
+    "test:hosted": "node tests/hosted.cjs"
   },
   "devDependencies": {
     "playwright": "^1.52.0",
