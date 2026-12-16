@@ -16,7 +16,15 @@
 </div></header>
 <main class="shell"><section id="results" hidden><h2>Search games</h2><div class="grid"></div></section>
 <div id="content"><div class="game"><div class="heading"><h1>Flip</h1><button class="circle favorite" aria-label="Save Flip" data-fav="31"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></div>
-<section id="table" data-title="flip"><div class="boardArea"><iframe title="Flip game" src="board.html"></iframe><div id="loader" role="status">Preparing board…</div><div id="progress" role="status"></div></div><div class="panel"><img src="/assets/flip.webp" alt=""><div class="instructions"><h2>Color and pattern</h2><p>Tap a tile to flip the squares indicated by its tiny diagram.</p></div><fieldset disabled>
+<section id="table" data-title="flip"><div class="boardArea"><iframe title="Flip game" srcdoc="&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot; data-binary=&quot;flip&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;title&gt;Flip board&lt;/title&gt;
+&lt;link rel=&quot;license&quot; href=&quot;/vendor/sgt/LICENSE.txt&quot;&gt;&lt;link rel=&quot;stylesheet&quot; href=&quot;/boards/frame.css&quot;&gt;&lt;script defer src=&quot;/vendor/sgt/puzzles.js&quot;&gt;&lt;/script&gt;&lt;/head&gt;
+&lt;body&gt;&lt;main id=&quot;puzzle&quot; style=&quot;display:none&quot;&gt;&lt;form id=&quot;gamemenu&quot; hidden&gt;
+&lt;ul&gt;&lt;li&gt;&lt;ul id=&quot;gametype&quot;&gt;&lt;/ul&gt;&lt;/li&gt;&lt;/ul&gt;
+&lt;button type=&quot;button&quot; id=&quot;new&quot;&gt;New&lt;/button&gt;&lt;button type=&quot;button&quot; id=&quot;restart&quot;&gt;Restart&lt;/button&gt;
+&lt;button type=&quot;button&quot; id=&quot;undo&quot;&gt;Undo&lt;/button&gt;&lt;button type=&quot;button&quot; id=&quot;redo&quot;&gt;Redo&lt;/button&gt;
+&lt;/form&gt;&lt;div id=&quot;puzzlecanvascontain&quot;&gt;&lt;canvas tabindex=&quot;0&quot; id=&quot;puzzlecanvas&quot; aria-label=&quot;Flip puzzle&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;
+&lt;div hidden id=&quot;statusbar&quot;&gt;&lt;/div&gt;&lt;a hidden id=&quot;permalink-desc&quot;&gt;&lt;/a&gt;&lt;/main&gt;&lt;/body&gt;&lt;/html&gt;"></iframe><div id="loader" role="status">Preparing board…</div><div id="progress" role="status"></div></div><div class="panel"><img src="/assets/flip.webp" alt=""><div class="instructions"><h2>Color and pattern</h2><p>Tap a tile to flip the squares indicated by its tiny diagram.</p></div><fieldset disabled>
 
 
 <div class="history"><button data-command="undo">↶ Undo</button><button data-command="redo">↷ Redo</button><button data-command="restart">Restart</button></div>

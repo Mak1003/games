@@ -2180,6 +2180,10 @@ function _js_get_selected_preset() {
 function _js_init_puzzle() {
   initPuzzle();
 }
+// Preserve per-game saves when the board is an inline document (about:srcdoc).
+function puzzlePreferencesKey() {
+  return "/games/" + document.documentElement.dataset.binary + "/board.html preferences";
+}
 function _js_load_prefs(me) {
   function load_prefs_from_string(prefsdata) {
     if (prefsdata !== undefined && prefsdata !== null) {
@@ -2196,7 +2200,7 @@ function _js_load_prefs(me) {
   for (var prefsscript of document.querySelectorAll("script.preferences")) load_prefs_from_string(prefsscript.textContent);
   // Load saved preferences if they exist.
   try {
-    load_prefs_from_string(localStorage.getItem(location.pathname + " preferences"));
+    load_prefs_from_string(localStorage.getItem(puzzlePreferencesKey()));
   } catch (error) {
     // Log the error but otherwise pretend the settings were
     // absent.
@@ -2223,7 +2227,7 @@ function _js_remove_type_dropdown() {
 function _js_save_prefs(buf) {
   var prefsdata = UTF8ToString(buf);
   try {
-    localStorage.setItem(location.pathname + " preferences", prefsdata);
+    localStorage.setItem(puzzlePreferencesKey(), prefsdata);
   } catch (error) {
     // Tell the user their preferences have not been saved.
     console.error(error);

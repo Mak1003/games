@@ -1,7 +1,7 @@
 'use strict';
 // Run after publishing or against a local copy of the production build.
 const assert = require('node:assert/strict');
-const {library} = require('../site/catalog');
+const {library, puzzles} = require('../site/catalog');
 const {SITE_URL, BASE_URL=SITE_URL} = process.env;
 if (!SITE_URL) throw Error('Set SITE_URL to the public HTTPS origin');
 const origin = new URL(SITE_URL).origin;
@@ -32,6 +32,9 @@ async function verify() {
       const page=await response.text();
       assert.ok(page.includes('rel="canonical" href="'+origin+path+'"'),path);
       assert.doesNotMatch(page,/name="robots" content="noindex"/);
+      if(puzzles.some(game=>game.url===path)){
+        assert.match(page, /<iframe[^>]+srcdoc="/,path+' must embed the board directly');
+      }
       if(path==='/' && !local){
         assert.equal(response.headers.get('x-content-type-options'),'nosniff');
         assert.equal(response.headers.get('referrer-policy'),'strict-origin-when-cross-origin');

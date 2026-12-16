@@ -125,16 +125,18 @@ function credit(g){
 }
 const puzzleCredit=`<p>From <a href="https://www.chiark.greenend.org.uk/~sgtatham/puzzles/">Simon Tatham’s Portable Puzzle Collection</a>. <a href="/vendor/sgt/LICENSE.txt">MIT license and contributors</a> · <a href="/vendor/sgt/EMSCRIPTEN-LICENSE.txt">Emscripten</a> · <a href="/vendor/sgt/MUSL-COPYRIGHT.txt">musl</a></p>`;
 for(const g of [...classics,...puzzles]){
- if(g.group)write(g.url+'board.html',`<!doctype html>
-<html lang="en" data-binary="${g.id}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${g.name} board</title>
+ // Isolate each puzzle's globals without loading a second hosted page with its own toolbar.
+ const frame=g.group?`<!doctype html>
+<html lang="en" data-binary="${g.id}"><head><meta charset="utf-8"><title>${g.name} board</title>
 <link rel="license" href="/vendor/sgt/LICENSE.txt"><link rel="stylesheet" href="/boards/frame.css"><script defer src="/vendor/sgt/puzzles.js"></script></head>
 <body><main id="puzzle" style="display:none"><form id="gamemenu" hidden>
 <ul><li><ul id="gametype"></ul></li></ul>
 <button type="button" id="new">New</button><button type="button" id="restart">Restart</button>
 <button type="button" id="undo">Undo</button><button type="button" id="redo">Redo</button>
 </form><div id="puzzlecanvascontain"><canvas tabindex="0" id="puzzlecanvas" aria-label="${g.name} puzzle"></canvas></div>
-<div hidden id="statusbar"></div><a hidden id="permalink-desc"></a></main></body></html>`);
- const board=g.group?`<div class="boardArea"><iframe title="${g.name} game" src="board.html"></iframe><div id="loader" role="status">Preparing board…</div><div id="progress" role="status"></div></div>`:`<div id="board" role="group" aria-label="${g.name} board"></div>`;
+<div hidden id="statusbar"></div><a hidden id="permalink-desc"></a></main></body></html>`:'';
+ if(frame)write(g.url+'board.html',frame.replace('<title>', '<meta name="robots" content="noindex"><title>'));
+ const board=g.group?`<div class="boardArea"><iframe title="${g.name} game" srcdoc="${esc(frame)}"></iframe><div id="loader" role="status">Preparing board…</div><div id="progress" role="status"></div></div>`:`<div id="board" role="group" aria-label="${g.name} board"></div>`;
  const tools=g.group?`<div class="instructions"><h2>${g.group}</h2><p>${g.controls}</p></div><fieldset disabled>
 ${g.modes.length>1?`<div class="modes">${g.modes.map((m,i)=>`<button data-mode="${[0,2,1][i]}" aria-pressed="${!i}">${m}</button>`).join('')}</div>`:''}
 ${g.keypad?`<div class="pad">${[1,2,3,4,5,6,7,8,9,'Erase'].map(n=>`<button data-key="${n==='Erase'?'Backspace':n}">${n}</button>`).join('')}</div>`:''}

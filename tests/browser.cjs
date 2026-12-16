@@ -156,11 +156,17 @@ async function suite(browser,phone,set){
   async function puzzle(g){
     await go(g.url);
     await loc('.panel fieldset:enabled').waitFor({state:'attached'});
-    const f=page.frames().find(frame=>frame.url().endsWith('board.html'));
+    const f=await (await loc('.boardArea iframe').elementHandle()).contentFrame();
+    assert.equal(f.url(),'about:srcdoc');
+    assert.equal(await f.evaluate(()=>puzzlePreferencesKey()),g.url+'board.html preferences');
     const c=f.locator('canvas');
     const b=await c.boundingBox();
     assert.ok(b.width>125&&b.height>125&&b.x>=0&&b.x+b.width<viewport.width+2);
     assert.deepEqual(requests,['/vendor/sgt/'+g.id+'.wasm']);
+    assert.ok(await c.evaluate(canvas=>{
+      const b=canvas.getBoundingClientRect();
+      return [0.1,0.5,0.9].every(x=>document.elementFromPoint(b.x+b.width*x,b.y+0.92*b.height)===canvas);
+    }),'Bottom row of '+g.id+' covered by another element');
     assert.ok(await c.evaluate(canvas=>{
       const pixels=new Uint32Array(canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.buffer);
       return pixels.some(p=>p!==pixels[0]);

@@ -2,7 +2,7 @@
   "source": "https://www.chiark.greenend.org.uk/~sgtatham/puzzles/",
   "sourceVersion": "puzzles-20261129.8291b01",
   "archiveSHA256": "6692bd2f089c92a7fa912c5c6de32a595d20eafe422cc130f027c0349192b7e1",
-  "sharedLoaderSHA256": "2d2fe238d208d5bd12adc42399729c6dff159c08bdd9041b5a02b3bc7fc523fe",
+  "sharedLoaderSHA256": "fff4c07da0d6b7985f03059e56ae0c34c00951394b4c8c07523ba0450c79b1b3",
   "games": {
     "bridges": {
       "sha256": "8a5d3e28380c906d51c7f8ad3f080bfb09ec5f42f34660d6458a6fbd180d5bcf",
