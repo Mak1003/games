@@ -36,7 +36,7 @@ Use Node.js 20 or newer. Run commands from the repository root.
 | [site/engine.js](site/engine.js), [site/levels.js](site/levels.js), [site/runner.js](site/runner.js) | Arcade simulation, level rules and Endless Run. |
 | [site/classics](site/classics) and [site/boards](site/boards) | Board interfaces and puzzle controls. |
 | [site/vendor](site/vendor) | Self-hosted third-party libraries, puzzle modules and license notices. |
-| [scripts/art.cjs](scripts/art.cjs) | Generates the artwork under [site/assets](site/assets). |
+| [scripts/art.cjs](scripts/art.cjs) | Generates pixel artwork and compact arcade thumbnails in [site/assets](site/assets). |
 
 Run `npm run build` after editing templates or the catalog. This regenerates the HTML in `site/`, so make page changes in the generator. Run `npm test` to check internal links, artwork, game rules and the five-stage Shadow Dash simulation on ten seeded courses. The same test command builds temporary release copies to verify canonical URLs, the sitemap, support settings, privacy disclosures and advertising options. Neither command requires npm dependencies.
 
@@ -59,7 +59,7 @@ Set `BASE_URL` to test another server. Set `CHROMIUM_PATH`, `FIREFOX_PATH` or `W
 
 Run the performance check by itself on an idle machine. It loads five routes in separate Chromium contexts at both sizes. It records transferred bytes before clicking, largest contentful paint (LCP), cumulative layout shift (CLS), and interaction to next paint (INP) for opening and closing player stats. The test injects the web-vitals library locally. No metrics script ships with the site. These are lab samples. Field performance depends on actual users, devices, network conditions and hosting.
 
-Run `npm run art` with the same browser dependencies to regenerate the 64 WebP images. Use `ART_ONLY=hero,sky-hop npm run art` in a POSIX shell to regenerate selected images.
+The 12 illustrated arcade covers (760 × 504 WebP) and the Neon Drift banner are source assets in `site/assets/`. Running `npm run art` keeps these originals intact. It creates 380 × 252 card thumbnails in `site/assets/thumbs/` and regenerates pixel-art scenery, board game covers and the avatar. Use `ART_ONLY=sky-hop npm run art` to refresh one thumbnail after replacing its original.
 
 ## Publish
 

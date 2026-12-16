@@ -168,7 +168,9 @@ dialog input,select{padding:10px;width:100%;border:1px solid #484961;border-radi
  .tools{gap:18px}.tools img{width:34px;height:34px}.searching .search{top:12px}
  main.shell{margin-top:19px}h1{font-size:30px}h2{font-size:22px}.heading{margin-bottom:14px;gap:7px}.heading h2{gap:7px}.heading a{font-size:13px;gap:4px}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 13px}
- #hero{height:350px;border-radius:19px}#hero #banner,#hero.alt #banner{height:74%;width:100%;object-position:79% 50%}
+ #hero{height:350px;border-radius:19px}
+ #hero #banner{height:min(74%,63vw);object-position:90% 50%;mask-image:linear-gradient(#000 76%,transparent)}
+ #hero.alt #banner{height:74%;width:100%;object-position:79% 50%;mask-image:none}
  #hero:before,#hero.alt:before{background:linear-gradient(0deg,#0e0e20 26%,#121024da 40%,transparent 74%),linear-gradient(90deg,#14092788,transparent 75%)}
  .intro{padding:20px 20px 42px;gap:8px;justify-content:flex-end}
  .intro h1{font-size:40px;letter-spacing:-1.4px}.intro p{font-size:14px;line-height:1.35;width:100%;max-width:380px}

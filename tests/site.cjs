@@ -8,6 +8,13 @@ const root = path.resolve(__dirname, '../site');
 function read(name) { return fs.readFileSync(path.join(root, name), 'utf8'); }
 assert.deepEqual([catalog.length, classics.length, puzzles.length, library.length], [12,4,34,50]);
 assert.equal(new Set(library.map(g=>g.url)).size,50);
+const gameGrid = read('games/index.html');
+for (const g of catalog) {
+  const thumb = fs.readFileSync(path.join(root,g.thumb));
+  assert.equal(thumb.toString('ascii',8,12), 'WEBP', g.id);
+  assert.ok(thumb.length < fs.statSync(path.join(root,g.pic)).size, g.id+' thumbnail should be smaller');
+  assert.ok(gameGrid.includes(g.thumb+' 380w, '+g.pic+' 760w'), g.id+' missing responsive cover');
+}
 for (const [i,g] of library.entries()) {
   assert.equal(i, g.i);
   const page = read(g.url+'index.html');

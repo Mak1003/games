@@ -50,7 +50,7 @@ const library = [
   {"i":47,"id":"inertia","name":"Inertia","cat":"Puzzle","desc":"Glide across a slippery field and collect every gem.","controls":"Tap toward your next destination, including diagonals.","tips":"You slide until a wall or broken circle stops you. Avoid mines. Plan each move from the next stopping point.","group":"Movement and elimination","modes":["Glide"],"keypad":false},
   {"i":48,"id":"fifteen","name":"Fifteen","cat":"Puzzle","desc":"Slide the tiles into reading order.","controls":"Tap a tile aligned with the blank or use the arrow keys.","tips":"Arrange the top row first and then the left column. Leave the gap in the bottom right at the end.","group":"Movement and elimination","modes":["Slide"],"keypad":false},
   {"i":49,"id":"twiddle","name":"Twiddle","cat":"Puzzle","desc":"Sort a scrambled grid by rotating groups of tiles.","controls":"Tap the meeting point of four tiles to rotate the block left. Clockwise turns it right.","tips":"Work toward reading order. Finish one corner at a time and keep your final rotations away from completed rows.","group":"Movement and elimination","modes":["Turn left","Clockwise"],"keypad":false},
-].map(g => ({...g, url:'/games/'+g.id+'/', pic:'/assets/'+g.id+'.webp'}));
+].map(g => ({...g, url:'/games/'+g.id+'/', pic:'/assets/'+g.id+'.webp', thumb:g.i<12?'/assets/thumbs/'+g.id+'.webp':null}));
 const catalog = library.slice(0,12), classics = library.filter(g=>g.engine), puzzles = library.filter(g=>g.group);
 const categories = ['All Games','Arcade','Action','Puzzle','Racing','Sports','Casual','Strategy'];
 const glyphs={
@@ -81,7 +81,8 @@ function ico(k,size=20) {
 }
 function fav(g){return `<button class="circle favorite" aria-label="Save ${g.name}" data-fav="${g.i}">${ico('heart')}</button>`}
 function card(g){
+ const variants=g.thumb ? ` srcset="${g.thumb} 380w, ${g.pic} 760w" sizes="auto, (max-width:700px) 45vw, (max-width:800px) 30vw, (max-width:1320px) 22vw, 280px"` : '';
  const tag=({0:'Hot',2:'Hot',5:'New',9:'New',12:'New',13:'New',14:'New',15:'New'})[g.i];
- return `<article class="card"><a href="${g.url}"><div class="cover"><img width="760" height="504" loading="lazy" src="${g.pic}" alt="">${tag?'<span class="badge '+tag+'">'+tag+'</span>':''}</div><div class="card-info"><div><h3>${g.name}</h3><small>${g.cat}</small></div><span class="time">${g.i<12?ico('bolt',15)+' Endless':g.duel?'1–2 players':'Solo'}</span></div></a>${fav(g)}</article>`;
+ return `<article class="card"><a href="${g.url}"><div class="cover"><img width="760" height="504" loading="lazy"${variants} src="${g.pic}" alt="">${tag?'<span class="badge '+tag+'">'+tag+'</span>':''}</div><div class="card-info"><div><h3>${g.name}</h3><small>${g.cat}</small></div><span class="time">${g.i<12?ico('bolt',15)+' Endless':g.duel?'1–2 players':'Solo'}</span></div></a>${fav(g)}</article>`;
 }
 if(typeof module!=='undefined')module.exports={catalog,library,puzzles,classics,ico,fav,card,categories};
