@@ -83,6 +83,7 @@ h2 svg{color:var(--lime)}
 .time{font-size:13px;gap:3px}
 .promo{padding:26px 32px;background:radial-gradient(ellipse at 8% 70%,#37364788,transparent 65%),linear-gradient(120deg,#231c34,#191c27);border:1px solid #393649;justify-content:space-between;margin:36px 0;border-radius:20px;gap:18px;color:white!important}
 .promo p{color:#d1cede;margin-top:6px}
+.promo .primary{display:flex;align-items:center;gap:9px}
 #more,#collections .collection{margin-top:40px}
 .empty{grid-column:1/-1;line-height:1.7;color:var(--muted);padding:34px 0}
 .empty a{color:var(--lime)}

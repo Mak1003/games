@@ -139,7 +139,21 @@ async function suite(browser,phone,set){
     console.log(label,g.id||'climb','OK');
   }
   async function daily(){
-    await go('/daily-run/');
+    await go('/');
+    const centered=await loc('.promo .primary').evaluate(async button=>{
+      await document.fonts.ready;
+      const box=button.getBoundingClientRect();
+      const arrow=button.querySelector('svg').getBoundingClientRect();
+      const label=document.createRange();
+      label.selectNodeContents(button.firstChild);
+      const text=label.getBoundingClientRect();
+      const midY=r=>r.top+r.height/2;
+      return Math.abs(midY(arrow)-midY(box))<1 && Math.abs(midY(text)-midY(box))<3
+        && Math.abs((text.left-box.left)-(box.right-arrow.right))<2;
+    });
+    assert.ok(centered,'Daily Run text and arrow should be centered');
+    await hit('.promo');
+    await page.waitForURL(base+'/daily-run/');
     await hit('#edit');
     assert.equal(await loc('#lineup select').count(),3);
     await hit('#go');
