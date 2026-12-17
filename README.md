@@ -71,7 +71,13 @@ Set `SITE_URL` to the public HTTPS origin without a path. On Netlify the build c
 SITE_URL=https://example.com npm run build
 ```
 
-This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 57 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
+This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 64 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
+
+### Search and sharing
+
+The library links to seven static category pages. Edit the titles, examples and category descriptions in [scripts/guides.cjs](scripts/guides.cjs). Run `npm run social` with the Playwright dependencies after updating artwork or game names. This generates 59 share cards at 1200 × 630 in [site/assets/share](site/assets/share). The images are referenced in social metadata and do not load with the game grid.
+
+See [Phase 1C setup](LAUNCH.md#phase-1c-search-and-measurement) for Search Console and Bing verification, sitemap submission, optional GA4 consent and domain changes. The optional public build variables are `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` and `GA4_ID`. Never use private keys as build identifiers.
 
 ### Netlify
 
@@ -79,7 +85,7 @@ When connecting the existing GitHub repository, use the repository root as the b
 
 The generated [site/_headers](site/_headers) applies security headers and the WebAssembly content type. Netlify branch deploys and deploy previews add an HTTP noindex directive and omit advertising, even if production ad variables are available. The preview URL is still reachable by anyone allowed by your Netlify access settings.
 
-After a production deploy, use the exact public origin to check all 57 pages, sitemap links, response headers, the error page and game resources. Replace the example address with the assigned Netlify hostname or verified custom domain.
+After a production deploy, use the exact public origin to check all 64 pages, sitemap links, response headers, the error page and game resources. Replace the example address with the assigned Netlify hostname or verified custom domain.
 
 ```sh
 SITE_URL=https://example.com npm run test:hosted

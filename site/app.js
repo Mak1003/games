@@ -165,8 +165,11 @@ if ($('#hero')) {
 }
 if ($('#picks')) {
   const home = !!$('#hero');
-  let pool = library;
-  all('.chip').forEach(
+  const category = $('.categoryIntro')?.dataset.category;
+  let pool = category ? library.filter(g=>g.cat === category) : library;
+  const active = $('.chips a[aria-current]');
+  if (active) active.parentElement.scrollLeft = active.offsetLeft - active.parentElement.offsetLeft - 12;
+  all('button.chip').forEach(
     (b, i) =>
       (b.onclick = () => {
         all('.chip').forEach((t) => {

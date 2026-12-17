@@ -29,6 +29,23 @@ async function suite(browser,phone,set){
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path+' overflow');
   };
   const cell=i=>loc('#board button').nth(i);
+  async function categories(){
+    await go('/games/');
+    for(const cat of new Set(library.map(g=>g.cat))){
+      const path='/games/'+cat.toLowerCase()+'/';
+      await hit('.chips a[href="'+path+'"]');
+      await page.waitForURL(base+path);
+      assert.equal(await loc('.chips [aria-current]').textContent(),cat);
+      const games=library.filter(g=>g.cat===cat);
+      assert.deepEqual(await loc('#picks h3').allTextContents(),games.map(g=>g.name));
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path);
+    }
+    await hit('#surprise');
+    await page.waitForURL(/\/games\/(chess|four-in-a-row)\/\?play/);
+    await hit('.browseLinks a:last-child');
+    await page.waitForURL(base+'/games/strategy/');
+    console.log(label,'category navigation passed');
+  }
   async function information(){
     await go('/');
     for (const [path,name] of [['contact','Contact us'],['privacy','Privacy'],['terms','Terms and conditions']]) {
@@ -248,6 +265,7 @@ async function suite(browser,phone,set){
     if(set===0){
       for(const g of [...catalog,{url:'/games/sky-hop/?mode=climb',i:12}])await check(g.id||'climb',()=>arcade(g));
       await check('info',information);
+      await check('categories',categories);
       await check('daily',daily);
       await check('classics',classics);
     }else for(const g of puzzles)await check(g.id,()=>puzzle(g));

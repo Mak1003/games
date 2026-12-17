@@ -1,7 +1,8 @@
 'use strict';
 // Run after publishing or against a local copy of the production build.
 const assert = require('node:assert/strict');
-const {library, puzzles} = require('../site/catalog');
+const {categoryUrl}=require('../scripts/guides.cjs');
+const {categories,library, puzzles} = require('../site/catalog');
 const {SITE_URL, BASE_URL=SITE_URL} = process.env;
 if (!SITE_URL) throw Error('Set SITE_URL to the public HTTPS origin');
 const origin = new URL(SITE_URL).origin;
@@ -17,7 +18,8 @@ async function request(path,status=200) {
   return response;
 }
 async function verify() {
-  const routes=['/','/about/','/contact/','/games/','/privacy/','/terms/','/daily-run/',...library.map(game=>game.url)];
+  const routes=['/','/about/','/contact/','/games/','/privacy/','/terms/','/daily-run/',...categories.slice(1).map(categoryUrl),...library.map(game=>game.url)];
+  const images=new Set();
   const robots=await (await request('/robots.txt')).text();
   assert.ok(robots.includes('Sitemap: '+origin+'/sitemap.xml'));
   const xml=await (await request('/sitemap.xml')).text();
@@ -31,6 +33,11 @@ async function verify() {
       assert.doesNotMatch(response.headers.get('x-robots-tag')||'',/noindex/i);
       const page=await response.text();
       assert.ok(page.includes('rel="canonical" href="'+origin+path+'"'),path);
+      assert.ok(page.includes('property="og:url" content="'+origin+path+'"'),path);
+      const image=page.match(/property="og:image" content="([^"]+)"/)?.[1];
+      assert.ok(image?.startsWith(origin+'/assets/share/'),path);
+      assert.ok(page.includes('name="twitter:image" content="'+image+'"'),path);
+      images.add(new URL(image).pathname);
       assert.doesNotMatch(page,/name="robots" content="noindex"/);
       if(puzzles.some(game=>game.url===path)){
         assert.match(page, /<iframe[^>]+srcdoc="/,path+' must embed the board directly');
@@ -39,6 +46,17 @@ async function verify() {
         assert.equal(response.headers.get('x-content-type-options'),'nosniff');
         assert.equal(response.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
       }
+    }));
+  }
+  assert.equal(images.size,59);
+  const files=[...images];
+  for(let i=0;i<files.length;i+=4){
+    await Promise.all(files.slice(i,i+4).map(async path=>{
+      const response=await request(path);
+      assert.match(response.headers.get('content-type'),/^image\/jpeg/);
+      const jpg=Buffer.from(await response.arrayBuffer());
+      assert.equal(jpg.readUInt16BE(0),0xffd8,path);
+      assert.equal(jpg.readUInt16BE(jpg.length-2),0xffd9,path);
     }));
   }
   assert.match(await (await request('/games/pixelrush-missing/level/',404)).text(),/Page not found/);
@@ -51,6 +69,6 @@ async function verify() {
     assert.match(response.headers.get('content-type'),/javascript/);
     await response.arrayBuffer();
   }
-  console.log('Verified '+routes.length+' routes, canonical links, robots, sitemap, custom 404, JavaScript and WebAssembly on '+host.origin);
+  console.log('Verified '+routes.length+' routes, '+images.size+' sharing images, canonical links, robots, sitemap, custom 404, JavaScript and WebAssembly on '+host.origin);
 }
 verify().catch(error=>{console.error(error);process.exitCode=1});

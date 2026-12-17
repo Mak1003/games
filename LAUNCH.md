@@ -1,4 +1,4 @@
-# Phase 1A release checklist
+# PixelRush release checklist
 
 PixelRush is a static site with 50 game pages. Publishing, connecting a domain, enabling tracking and requesting ads are separate steps. The default build keeps ads and analytics off.
 
@@ -36,6 +36,30 @@ One local Chromium run with fresh contexts and an idle host produced the followi
 
 - [ ] Serve `site/` from the root over HTTPS. Check a direct game link and refresh a puzzle board. Verify that the WASM response is `application/wasm`.
 - [ ] Request a nonexistent nested path. Verify HTTP 404, the branded error page and working links to the game library and Daily Run. Netlify serves the top-level `404.html` automatically.
-- [ ] Check `robots.txt` and all 57 sitemap URLs against the chosen domain. Keep favorites, puzzle frames and the error page out of the index. Confirm that challenge links use the clean game URL as canonical.
+- [ ] Check `robots.txt` and all 64 sitemap URLs against the chosen domain. Keep favorites, puzzle frames and the error page out of the index. Confirm that challenge links use the clean game URL as canonical.
 - [ ] Test real devices again on the public domain. Check slow connections, saved scores and whether the launch host adds any cookies, analytics or external requests. Align the privacy notice with what is actually served.
 - [ ] Keep advertising off until account approval and the required consent flow are in place. Recheck privacy, consent withdrawal, ad placement and page performance whenever advertising changes.
+
+## Phase 1C search and measurement
+
+The search setup works on the current Netlify address. A custom domain is optional. Use the same HTTPS hostname throughout these steps.
+
+### Connect the site
+
+1. Open [Google Search Console](https://search.google.com/search-console/welcome), add a **URL prefix** property and enter `https://pixelrush-u1ni.netlify.app/`. Choose **HTML tag**. The public token is the text between the quotes in the tag’s `content` attribute.
+2. In the Netlify project’s environment variables, set `GOOGLE_SITE_VERIFICATION` to the token for production builds. Publish a fresh build and check the home page source for the matching tag. Select **Verify** in Search Console. Leave the tag in place for future ownership checks.
+3. Open **Sitemaps** and submit [sitemap.xml](https://pixelrush-u1ni.netlify.app/sitemap.xml). Check the status and inspect the homepage and a game URL. Discovery and indexing can take time. A successful submission does not guarantee inclusion or rankings.
+4. In [Bing Webmaster Tools](https://www.bing.com/webmasters/), import the verified Google property or add the URL manually. For manual verification, set `BING_SITE_VERIFICATION` to the public value from the `msvalidate.01` tag, then rebuild and verify. Check the sitemap in Bing and submit it if missing.
+5. Review the indexing report, clicks, search terms and impressions weekly. Look for game pages with many impressions and few clicks before rewriting titles. Check that individual game URLs appear under the selected canonical host.
+
+### Optional GA4
+
+In [Google Analytics](https://analytics.google.com/), create or select a property, then open **Admin → Data streams → Web**. Enter the site URL, choose a stream name and copy the public measurement ID beginning with `G-`. Never share passwords, private API keys or login codes. Review privacy disclosures, data retention, consent requirements and the audience before enabling measurement. Disable enhanced measurement in the stream if only measuring page visits.
+
+Set `GA4_ID` in production and rebuild. Without this variable the analytics script and consent UI are absent. With it, a visitor can choose **Analytics choices** in the footer, opt in, and withdraw on the same page. Global Privacy Control blocks analytics. Check Realtime after opting in on a test device. This setting is separate from advertising consent. Preview builds exclude both analytics and verification tags.
+
+### Moving to a custom domain
+
+Attach the domain to the existing Netlify project, configure DNS and wait for HTTPS. Make the chosen hostname primary. Update any explicit `SITE_URL` or use Netlify’s primary URL and rebuild. Keep every existing path. Configure permanent redirects from the former hostname to the matching path on the new host and check that query strings survive. Keep the old address working for at least a year.
+
+Verify both properties, use Search Console’s Change of Address tool when eligible, update Bing, and submit the new sitemap. Update the existing GA4 stream URL. Check the old and new URLs for redirect loops, then run `SITE_URL=https://example.com npm run test:hosted` with the new hostname. Keep monitoring both properties. Favorites and progress in local storage stay on the old origin and do not automatically transfer.

@@ -5,6 +5,7 @@
   "scripts": {
     "build": "node build.js",
     "start": "python3 scripts/serve.py",
+    "social": "node scripts/social.cjs",
     "art": "node scripts/art.cjs",
     "test": "node tests/site.cjs && node tests/production.cjs",
     "test:browser": "node tests/browser.cjs",

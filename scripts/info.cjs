@@ -7,14 +7,14 @@ function supportAddress(email) {
   return email;
 }
 
-function informationPages(page, {email, advertising, sponsor}) {
+function informationPages(page, {email, advertising, sponsor, analytics}) {
   const issues='https://github.com/Mak1003/games/issues';
   const inbox=email ? `<a href="mailto:${email.replaceAll('+','%2B')}">${email}</a>` : '';
   const intro=(label,title)=>`<article class="copy guide"><div class="eyebrow"><i></i>${label}</div><h1>${title}</h1>`;
   const ads=advertising
     ? 'With your consent, Google may use cookies and device information to deliver and measure ads. PixelRush also checks the Global Privacy Control signal before requesting ads. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses data on partner sites</a>.'
     : sponsor ? 'A paid sponsor link appears on the site. If you visit the sponsor, its own privacy policy applies.'
-      : 'This version serves games, artwork and fonts locally. It loads no third-party advertising or analytics scripts.';
+      : analytics ? 'This version shows no ads.' : 'This version serves games, artwork and fonts locally. It loads no third-party advertising or analytics scripts.';
 
   page('/contact/', 'Contact us', 'Report a game problem, find help with saved progress or check how to send a privacy request.',
     intro('Player support','Contact us')+`
@@ -44,6 +44,11 @@ function informationPages(page, {email, advertising, sponsor}) {
     <h2>Hosting and support</h2>
     <p>The hosting provider receives requests to load pages and games. It may log your IP address, browser details, request time and URL for delivery and security. Its settings determine how long logs are kept.</p>
     <p>Reports on GitHub are public and subject to <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">GitHub’s privacy statement</a>. Keep personal information out of reports.${inbox ? ' We use your email address and message to handle your request.' : ''}</p>
+${analytics?`<section id="analytics"><h2>Optional analytics</h2>
+    <p>If you allow Google Analytics, Google receives page visits and browser and device information to measure which games people visit. Google may process your IP address to estimate your region. Analytics cookies last up to 90 days from your latest visit. Advertising features are disabled.</p>
+    <p>Your choice stays in this browser. You can turn analytics off here at any time. This stops future measurement and removes the site’s GA4 cookies. It does not delete data already sent. <a href="https://policies.google.com/technologies/partner-sites">How Google uses data</a></p>
+    <p id="analyticsStatus" role="status">Analytics is off.</p>
+    <div class="actions"><button class="secondary" id="analyticsAllow">Allow analytics</button><button class="secondary" id="analyticsStop">Turn off</button></div></section>`:''}
     <h2>Advertising</h2><p>${ads}</p>
     <h2>Privacy questions</h2><p>${inbox ? 'Send private requests to '+inbox+'.' : 'There is currently no private support inbox. Check <a href="/contact/">Contact us</a> for available support options.'}</p>
     </article>`);

@@ -6,7 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {tmpdir} = require('node:os');
 const {spawnSync} = require('node:child_process');
-const {library} = require('../site/catalog');
+const {categoryUrl}=require('../scripts/guides.cjs');
+const {categories,library} = require('../site/catalog');
 const root=fs.mkdtempSync(path.join(tmpdir(),'pixelrush-release-'));
 const site=path.join(root,'site');
 const origin='https://pixelrush.example';
@@ -24,8 +25,9 @@ try {
   for (const file of ['build.js','scripts','site'])
     fs.cpSync(path.join(__dirname,'..',file),path.join(root,file),{recursive:true});
   build();
-  const routes=['/','/games/','/daily-run/','/about/','/contact/','/privacy/','/terms/',...library.map(g=>g.url)];
+  const routes=['/','/games/','/daily-run/','/about/','/contact/','/privacy/','/terms/',...categories.slice(1).map(categoryUrl),...library.map(g=>g.url)];
   const urls=[...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
+  const images=new Set(),titles=new Set(),descriptions=new Set();
   assert.deepEqual(urls.sort(),routes.map(r=>origin+r).sort());
   assert.ok(read('robots.txt').includes(origin+'/sitemap.xml'));
   for(const route of routes) {
@@ -34,8 +36,43 @@ try {
     assert.doesNotMatch(page,/noindex|adsbygoogle|consent\.js/);
     const schema=JSON.parse(page.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1]);
     assert.equal(schema.url,origin+route);
+    titles.add(page.match(/<title>([^<]+)<\/title>/)[1]);
+    descriptions.add(schema.description);
+    images.add(schema.image);
+    assert.ok(page.includes('property="og:image" content="'+schema.image+'"'),route);
+    assert.ok(page.includes('name="twitter:image" content="'+schema.image+'"'),route);
+    assert.ok(page.includes('property="og:url" content="'+schema.url+'"'),route);
+    assert.match(schema.image,/^https:\/\/pixelrush\.example\/assets\/share\/[\w-]+\.jpg$/);
+    const jpg=fs.readFileSync(path.join(site,new URL(schema.image).pathname));
+    assert.equal(jpg.readUInt16BE(0),0xffd8);
+    assert.doesNotMatch(page,/google-site-verification|msvalidate\.01|analytics\.js/);
+    const name=categories.slice(1).find(c=>categoryUrl(c)===route);
+    if(name){
+      const games=library.filter(g=>g.cat===name);
+      assert.equal(schema['@type'],'CollectionPage');
+      assert.deepEqual(schema.mainEntity.itemListElement.map(item=>item.url),games.map(g=>origin+g.url));
+      for(const g of games){
+        assert.ok(page.includes('href="'+g.url+'"'),g.id);
+        assert.ok(read(g.url+'index.html').includes('href="'+route+'"'),g.id);
+      }
+    }
     for(const item of ['privacy','terms','contact'])assert.ok(page.includes('href="/'+item+'/"'));
   }
+  assert.equal(titles.size,routes.length);
+  assert.equal(descriptions.size,routes.length);
+  assert.equal(images.size,59);
+  const search={GOOGLE_SITE_VERIFICATION:'mock_1234-5678',BING_SITE_VERIFICATION:'a'.repeat(32),GA4_ID:'G-123ABC1234'};
+  build({GA4_ID:'<script>'},/GA4_ID/);
+  build({GOOGLE_SITE_VERIFICATION:'bad" onclick="bad'},/GOOGLE_SITE_VERIFICATION/);
+  build({BING_SITE_VERIFICATION:'<b>'},/BING_SITE_VERIFICATION/);
+  build(search);
+  assert.match(read('index.html'),/google-site-verification" content="mock_1234-5678"/);
+  assert.match(read('index.html'),/msvalidate\.01" content="a{32}"/);
+  assert.match(read('privacy/index.html'),/id="analyticsAllow"/);
+  assert.doesNotMatch(read('privacy/index.html'),/no third-party advertising or analytics/);
+  assert.match(read('games/net/index.html'),/analytics\.js" data-id="G-123ABC1234"/);
+  assert.doesNotMatch(read('games/net/index.html'),/google-site-verification|msvalidate\.01|googletagmanager/);
+  build();
   for(const name of ['404.html','favorites/index.html']) {
     assert.match(read(name),/noindex/);
     assert.doesNotMatch(read(name),/rel="canonical"/);
@@ -60,7 +97,8 @@ try {
   const netlify={NETLIFY:'true',SITE_URL:'',URL:'https://pixelrush-test.netlify.app'};
   build({...netlify,CONTEXT:'production',URL:''},/need URL or SITE_URL/);
   for(const context of ['deploy-preview','branch-deploy']){
-    build({...netlify,CONTEXT:context,ADSENSE_CLIENT:'ca-pub-1234567890123456',ADSENSE_SLOT:'123'});
+    build({...netlify,...search,CONTEXT:context,ADSENSE_CLIENT:'ca-pub-1234567890123456',ADSENSE_SLOT:'123'});
+    assert.doesNotMatch(read('index.html'),/google-site-verification|msvalidate\.01|analytics\.js/);
     assert.match(read('_headers'),/X-Robots-Tag: noindex/);
     assert.doesNotMatch(read('index.html'),/adsbygoogle|consent\.js|google-adsense-account/);
     assert.equal(fs.existsSync(path.join(site,'ads.txt')),false);

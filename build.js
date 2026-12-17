@@ -3,6 +3,7 @@ const {supportAddress,informationPages} = require('./scripts/info.cjs');
 const email = supportAddress(process.env.SUPPORT_EMAIL);
 const crypto = require('node:crypto');
 const {library, catalog, classics, puzzles, categories, card, fav, ico} = require('./site/catalog');
+const {guides,groups,categoryUrl}=require('./scripts/guides.cjs');
 const sources = require('./site/vendor/sources.json');
 const collection = require('./site/vendor/sgt/sources.json');
 const esc = s => s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -45,6 +46,15 @@ if(netlify && process.env.CONTEXT==='production' && !domain)
   throw Error('Netlify production builds need URL or SITE_URL');
 const origin=domain?new URL(domain).origin:'';
 if(domain && (!origin.startsWith('https://')||origin!==domain.replace(/\/$/,'')))throw Error('Use the HTTPS origin without a path');
+// Only public identifiers are allowed. Never put account credentials into HTML.
+function identifier(key, pattern) {
+  const value = preview ? '' : (process.env[key]||'').trim();
+  if(value && (!origin || !pattern.test(value)))throw Error('Check '+key+' and HTTPS site URL');
+  return value;
+}
+const google=identifier('GOOGLE_SITE_VERIFICATION',/^[a-zA-Z0-9_-]{10,200}$/);
+const bing=identifier('BING_SITE_VERIFICATION',/^[a-f0-9]{32}$/i);
+const analytics=identifier('GA4_ID',/^G-[A-Z0-9]{6,16}$/);
 const advertising=!preview && !!(origin && /^ca-pub-\d{16}$/.test(pub)&&/^\d+$/.test(slot));
 if (!preview&&(pub||slot)&&!advertising) throw Error('Set the site URL, publisher ID and numeric slot together');
 if((sponsor||landing)&&(!sponsor||!landing||new URL(landing).protocol!=='https:'||advertising))throw Error('Provide one sponsor name and HTTPS link, or AdSense');
@@ -53,9 +63,15 @@ const urls=[];
 const brand=`<a href="/" class="brand"><img width="38" height="32" src="/assets/logo.svg" alt="">PixelRush</a>`;
 const navigation=[['/','compass','Discover'],['/daily-run/','bolt','Daily Run'],['/favorites/','heart','Favorites']];
 function page(path,title,description,body,g){
-  const image=origin+(g?g.pic:'/assets/hero.webp');
-  const schema={'@context':'https://schema.org','@type':g?'VideoGame':'WebPage',name:g?g.name:title,url:origin+path,image,description,isAccessibleForFree:true,
+  const category=categories.slice(1).find(name=>categoryUrl(name)===path);
+  const list=category?library.filter(game=>game.cat===category):path==='/games/'?library:null;
+  const cardId=g?.id || category?.toLowerCase() || (path==='/daily-run/'?'daily-run':'home');
+  const image=origin+'/assets/share/'+cardId+'.jpg';
+  const imageAlt=esc((g?.name || (category && category+' games') || (path==='/daily-run/'?'Daily Run':'Free browser games'))+' on PixelRush');
+  const schema={'@context':'https://schema.org','@type':g?'VideoGame':list?'CollectionPage':'WebPage',name:g?g.name:title,url:origin+path,image,description,isAccessibleForFree:true,
     ...(g?{genre:g.cat,gamePlatform:'Web browser',operatingSystem:'Any',applicationCategory:'Game',playMode:g.duel?['SinglePlayer','MultiPlayer']:'SinglePlayer'}:{})};
+  if(list) schema.mainEntity={'@type':'ItemList',numberOfItems:list.length,
+    itemListElement:list.map((game,i)=>({'@type':'ListItem',position:i+1,name:game.name,url:origin+game.url}))};
   const scripts=g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['runner','levels','engine']:[];
   const css=g?.group||g?.engine?`<link rel="stylesheet" href="/${scripts[0]}.css">`:'';
   const missing=path==='/404.html';
@@ -65,8 +81,14 @@ function page(path,title,description,body,g){
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} | PixelRush</title><meta name="description" content="${esc(description)}"><meta name="theme-color" content="#0e0f12">
 ${origin && indexable?`<link rel="canonical" href="${origin+path}">`:''}${!indexable?'<meta name="robots" content="noindex">':''}
+${path==='/' && google?`<meta name="google-site-verification" content="${google}">`:''}
+${path==='/' && bing?`<meta name="msvalidate.01" content="${bing}">`:''}
 ${advertising?`<meta name="google-adsense-account" content="${pub}">`:''}
 <meta property="og:title" content="${esc(title)} | PixelRush"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${image}"><meta property="og:url" content="${origin+path}"><meta property="og:type" content="website">
+<meta property="og:site_name" content="PixelRush"><meta property="og:image:alt" content="${imageAlt}">
+<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${image}"><meta name="twitter:image:alt" content="${imageAlt}">
+${analytics && indexable?`<script defer src="/analytics.js" data-id="${analytics}"></script>`:''}
 <link rel="icon" href="/assets/logo.svg"><link rel="preload" as="font" href="/assets/dm-sans.woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/russo-one.woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">${css}
@@ -79,10 +101,20 @@ ${['catalog','app',...scripts].map(file=>`<script defer src="/${file}.js"></scri
 <main class="shell"><section id="results" hidden><h2>Search games</h2><div class="grid"></div></section>
 <div id="content">${body}</div>
 ${g||path==='/'?partner:''}</main>
-<footer class="shell">${brand}<a href="/games/">All games</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="https://github.com/Mak1003/games/archive/refs/heads/main.zip">Download source</a></footer>
+<footer class="shell">${brand}<a href="/games/">All games</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a>${analytics?'<a href="/privacy/#analytics">Analytics choices</a>':''}<a href="/terms/">Terms</a><a href="https://github.com/Mak1003/games/archive/refs/heads/main.zip">Download source</a></footer>
 <dialog id="modal"><button class="circle close" aria-label="Close">${ico('close')}</button><div id="modalBody"></div></dialog><div id="toast" role="status" hidden></div>
 </body></html>`);
   if(indexable)urls.push(origin+path);
+}
+function gameGuide(g){
+ const [,question,answer]=guides[g.id];
+ return `<h2>${esc(question)}</h2><p>${esc(answer)}</p>
+ <p class="browseLinks"><a href="/games/">All games</a> / <a href="${categoryUrl(g.cat)}">${g.cat} games ${ico('arrow',17)}</a></p>`;
+}
+function gameTitle(g){return g.name+' – '+guides[g.id][0]}
+function gameDescription(g){
+ const base=g.desc+' '+g.controls;
+ return base.length<=160?base:g.desc+' Play '+g.name+' free in your browser with rules and tips.';
 }
 function section(title,list,icon='Puzzle',id='',extra=''){
   return `<section class="collection" ${id?'id="'+id+'"':''}><div class="heading"><h2>${ico(icon,27)}<span>${title}</span></h2>${extra}</div><div class="grid">${list.map(card).join('')}</div></section>`;
@@ -99,7 +131,19 @@ page('/','Free Online Games & Daily Challenges','Play 50 free games on your phon
  section('Board classics',classics,'Strategy','classics','<a href="/about/#licenses">Game credits '+ico('arrow',17)+'</a>')+
  section('More to play',catalog.slice(4),'Casual','more')+
  '<div id="collections">'+[...new Set(puzzles.map(g=>g.group))].map(name=>section(name,puzzles.filter(g=>g.group===name))).join('')+'</div>');
-page('/games/','All 50 Browser Games','Browse free arcade, racing, sports and puzzle games by category. Play instantly in your browser.','<h1>All games</h1>'+filters+section('All Games',library,'grid','picks'));
+// Keep Discover's instant filtering. Library links also work without JavaScript.
+function directory(active){
+ const links=categories.map((c,i)=>`<a href="${i?categoryUrl(c):'/games/'}" class="chip${active===c?' selected':''}" ${active===c?'aria-current="page"':''}>${ico(i?c:'grid',18)}${c}</a>`);
+ return `<div class="filters"><div class="chips" role="navigation" aria-label="Game categories">${links.join('')}</div><button id="surprise">${ico('dice',21)}Surprise me</button></div>`;
+}
+page('/games/','All 50 Browser Games','Browse free arcade, racing, sports and puzzle games by category. Play instantly in your browser.','<h1>All games</h1>'+directory('All Games')+section('All Games',library,'grid','picks'));
+for(const cat of categories.slice(1)){
+ const [title,description,question,answer]=groups[cat];
+ const list=library.filter(g=>g.cat===cat);
+ page(categoryUrl(cat),title,description,`<div class="categoryIntro" data-category="${cat}"><h1>${title}</h1><p>${esc(description)}</p></div>`+
+   directory(cat)+section(list.length+' games',list,cat,'picks')+
+   `<section class="copy categoryHelp"><h2>${esc(question)}</h2><p>${esc(answer)}</p><a href="/games/">Explore all 50 games ${ico('arrow',17)}</a></section>`);
+}
 page('/favorites/','Favorites','Return to your favorite games saved in this browser.',section('Favorites',[],'heart','saved'));
 const stage=`<div id="stage" hidden><div class="hud"><strong id="points"></strong><span hidden id="pace"></span><span id="remain"></span><button id="pause" aria-label="Pause">${ico('pause')}</button><button id="full" aria-label="Full screen">${ico('expand')}</button></div>
 <div id="objective"><b></b><span></span><em></em><i></i></div><canvas width="720" height="400" tabindex="0" aria-label="Game area"></canvas><div id="overlay" hidden></div>
@@ -113,12 +157,12 @@ function next(g,pool){
  const list=pool.filter(x=>x!==g).sort((a,b)=>Number(b.cat===g.cat)+Number(b.group===g.group)-Number(a.cat===g.cat)-Number(a.group===g.group)).slice(0,4);
  return section('Play next',list,'Casual');
 }
-for(const g of catalog)page(g.url,g.name+' – Free '+g.cat+' Game',g.desc+' '+g.controls,`<div class="game" data-game="${g.i}">${heading(g)}
+for(const g of catalog)page(g.url,gameTitle(g),gameDescription(g),`<div class="game" data-game="${g.i}">${heading(g)}
 ${g.i===0?'<nav class="skyTabs" aria-label="Sky Hop modes"><a href="/games/sky-hop/">Endless run</a><a href="/games/sky-hop/?mode=climb">Vertical climb</a></nav>':''}
 <div id="solo"><div class="splash" style="--art:url('${g.pic}')"><div class="eyebrow">${g.cat} · Continuous play</div><h2>${g.desc}</h2><div id="mission"></div><div id="target"></div><button id="go" class="primary">Play now</button></div><div id="levels" aria-label="Level select"></div></div>
 ${stage}<div class="copy"><h2>How to play ${g.name}</h2><p id="how">${g.controls}</p><h2>Scoring tips</h2><p id="strategy">${g.tips}</p>
 <h2>Keep the run going</h2><p>Each checkpoint increases the difficulty without stopping play. Clear five stages to reach endless play. Press P to pause or R to restart the selected level. Records and unlocked levels stay in this browser.</p>
-<h2>Challenge a friend</h2><p>Copy your challenge after a round. Friends get the same course and can compare their pace with yours.</p><a href="/daily-run/">Try a Daily Run →</a></div></div>`+next(g,catalog),g);
+<h2>Challenge a friend</h2><p>Copy your challenge after a round. Friends get the same course and can compare their pace with yours.</p><a href="/daily-run/">Try a Daily Run →</a>${gameGuide(g)}</div></div>`+next(g,catalog),g);
 function credit(g){
  const r=sources[g.engine];
  return `<p>${g.name} uses <a href="https://www.npmjs.com/package/${g.engine}/v/${r.version}">${g.engine} ${r.version}</a> by ${g.author}. <a href="/vendor/${g.engine}/LICENSE.txt">${r.license} license</a></p>`;
@@ -143,18 +187,18 @@ ${g.keypad?`<div class="pad">${[1,2,3,4,5,6,7,8,9,'Erase'].map(n=>`<button data-
 <div class="history"><button data-command="undo">↶ Undo</button><button data-command="redo">↷ Redo</button><button data-command="restart">Restart</button></div>
 <select id="preset" aria-label="Board size and difficulty" hidden></select><button class="primary" data-command="new">New game</button></fieldset>`:
  `<div class="readout"><strong id="turn" role="status">Loading…</strong><span id="detail"></span></div><div id="tools"></div><button id="reset" class="primary" disabled>New game</button>`;
- page(g.url,g.name+' – Play Free Online',g.desc+' '+g.controls,`<div class="game">${heading(g)}
+ page(g.url,gameTitle(g),gameDescription(g),`<div class="game">${heading(g)}
 <section id="table" data-title="${g.id}">${board}<div class="panel"><img src="${g.pic}" alt="">${tools}</div></section>
 <div class="copy"><h2>How to play ${g.name}</h2><p>${g.desc} ${g.controls}</p><p>${g.tips}</p>
 ${g.group?'<p>Restart restores the starting position. Press N for a new board or U to undo a move. Use the board picker to try other variations where available.</p>':''}
-<h2>Game credits</h2>${g.group?puzzleCredit:credit(g)}</div></div>`+next(g,g.group?puzzles:[...classics,catalog[2]]),g);
+${gameGuide(g)}<h2>Game credits</h2>${g.group?puzzleCredit:credit(g)}</div></div>`+next(g,g.group?puzzles:[...classics,catalog[2]]),g);
 }
 page('/about/','About PixelRush','Learn about our games, daily challenges, credits and licenses.',`<article class="game copy"><h1>About PixelRush</h1><p>Choose from 50 free games with no account or download. Try a quick arcade run, share a challenge or take your time with a puzzle.</p>
 <h2>Daily challenges</h2><p>Daily Run combines three of our 12 arcade games. Pick a custom lineup and race your friends on the same course. Scores are self-reported and saved in your browser.</p>
 <h2 id="licenses">Board classics and licenses</h2><p>These four games use open-source rules libraries with PixelRush artwork and controls. Two players can share a device for Chess and Four in a Row.</p>${classics.map(credit).join('')}
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
-informationPages(page,{email, advertising, sponsor});
+informationPages(page,{email, advertising, sponsor, analytics});
 // Include Netlify headers in the publish directory for both Git and manual deploys.
 write('/_headers',`/*
   X-Content-Type-Options: nosniff
