@@ -9,6 +9,8 @@ async function suite(browser,phone,set){
   const label=phone?'phone':'desktop';
   const viewport=phone?{width:390,height:844}:{width:1366,height:900};
   const page=await browser.newPage({viewport,hasTouch:phone,isMobile:phone && engine!=='firefox',deviceScaleFactor:phone?2:1});
+  // Exercise the games with a saved preference. tests/analytics.cjs covers first visits.
+  await page.addInitScript(()=>localStorage.setItem('pixelrush-analytics','no'));
   const loc=q=>page.locator(q);
   const press=k=>page.keyboard.press(k);
   const use=b=>phone?b.tap():b.press('Enter');

@@ -224,3 +224,20 @@ footer a{min-height:36px}
 .categoryIntro p{max-width:720px;color:#c1c2cd;margin-top:10px;line-height:1.6}
 .categoryHelp{margin-left:0}
 .copy .browseLinks{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px;color:var(--muted)}
+
+/* Analytics choices */
+#analyticsPrompt{padding:clamp(20px,5vw,30px);background:linear-gradient(135deg,#242537,#171820 62%);border-color:#454657;box-shadow:0 24px 80px #0008;max-height:90dvh;overscroll-behavior:contain}
+#analyticsPrompt::backdrop{background:#05060ca8;backdrop-filter:blur(3px)}
+#analyticsLater{position:absolute;top:12px;right:12px;width:42px;height:42px;background:transparent;border:0}
+#analyticsLater:hover{background:#ffffff12}
+.analyticsLabel{display:flex;align-items:center;gap:10px;color:var(--lime);font-size:12px;letter-spacing:1.3px;font-weight:850;text-transform:uppercase;padding-right:32px}
+#analyticsTitle{font:clamp(21px,5.6vw,26px)/1.25 Russo,DM,sans-serif;margin:21px 0 10px;letter-spacing:-.5px;outline:none}
+#analyticsPrompt p{font-size:15px;line-height:1.55;color:#d6d7e2}
+#analyticsPrompt #analyticsRemember{color:#b7b9ca;font-size:14px}
+.analyticsActions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.analyticsActions button{height:46px;background:#303342;border:1px solid #54586b;border-radius:12px;font-size:15px;font-weight:750}
+.analyticsActions button:is(:hover,:focus-visible){background:var(--lime);color:#171821;border-color:var(--lime)}
+#analyticsPrompt>a{width:fit-content;margin:14px auto -6px;min-height:32px;color:#cccedb;text-underline-offset:3px;text-decoration:underline;font-size:14px}
+#analyticsPrompt>a:hover{color:var(--lime)}
+#analytics .actions{margin-top:12px}
+#analytics button:disabled{opacity:.6}

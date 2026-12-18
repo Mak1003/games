@@ -56,7 +56,9 @@ The search setup works on the current Netlify address. A custom domain is option
 
 In [Google Analytics](https://analytics.google.com/), create or select a property, then open **Admin → Data streams → Web**. Enter the site URL, choose a stream name and copy the public measurement ID beginning with `G-`. Never share passwords, private API keys or login codes. Review privacy disclosures, data retention, consent requirements and the audience before enabling measurement. Disable enhanced measurement in the stream if only measuring page visits.
 
-Set `GA4_ID` in production and rebuild. Without this variable the analytics script and consent UI are absent. With it, a visitor can choose **Analytics choices** in the footer, opt in, and withdraw on the same page. Global Privacy Control blocks analytics. Check Realtime after opting in on a test device. This setting is separate from advertising consent. Preview builds exclude both analytics and verification tags.
+Set `GA4_ID` in production and rebuild. Without this variable the analytics script and consent UI are absent. Visitors can choose **Turn on** or **Keep off** on their first visit to a measured page. Closing the prompt leaves analytics off and defers the question until a refresh or a new visit. The browser remembers either choice until the visitor changes it using **Analytics choices** in the footer or clears site data. The privacy page always opens directly so the controls are accessible. Global Privacy Control blocks analytics and suppresses the prompt. Check Realtime after opting in on a test device. This setting is separate from advertising consent. Netlify preview builds exclude both analytics and verification tags.
+
+Run `BASE_URL=https://example.com npm run test:analytics` with the address of an analytics-enabled build and the browser dependencies installed. The tests use isolated browser profiles, intercept third-party requests and check consent and withdrawal on desktop and phone layouts.
 
 ### Moving to a custom domain
 

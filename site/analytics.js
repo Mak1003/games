@@ -6,6 +6,8 @@
   const status = document.querySelector('#analyticsStatus');
   const allow = document.querySelector('#analyticsAllow');
   const stop = document.querySelector('#analyticsStop');
+  const prompt = document.querySelector('#analyticsPrompt');
+  const deferred = key + '-later';
   let started = false;
 
   function measure() {
@@ -30,14 +32,18 @@
     document.head.append(tag);
   }
   function sync() {
-    let allowed = false;
+    let choice;
     const blocked = !!navigator.globalPrivacyControl;
-    try { allowed = !blocked && localStorage.getItem(key) === 'yes'; } catch {}
+    try { choice = localStorage.getItem(key); } catch { choice = 'unavailable'; }
+    const allowed = !blocked && choice === 'yes';
+    if (prompt?.open && (blocked || choice)) prompt.close();
     window[disabled] = !allowed;
     if (status) {
       status.textContent = blocked ? 'Off because Global Privacy Control is on.' : allowed ? 'Analytics is on.' : 'Analytics is off.';
-      allow.disabled = allowed || blocked;
-      stop.disabled = !allowed;
+      if (choice === 'unavailable') status.textContent = 'Analytics is off because browser storage is unavailable.';
+      allow.disabled = allowed || blocked || choice === 'unavailable';
+      stop.textContent = allowed ? 'Turn off' : 'Keep off';
+      stop.disabled = blocked || (!allowed && choice !== null);
     }
     if (allowed && !started) measure();
     if (!allowed) {
@@ -47,17 +53,42 @@
       }
       if (started) location.reload();
     }
+    return !blocked && choice === null;
   }
   function choose(value) {
     try { localStorage.setItem(key, value); }
-    catch { status.textContent = 'Unable to save this choice. Check browser storage settings.'; return; }
+    catch {
+      const message = status || prompt.querySelector('[role="status"]');
+      message.hidden = false;
+      message.textContent = 'Unable to save this choice. Check browser storage settings.';
+      return;
+    }
     sync();
   }
   if (allow) {
     allow.onclick = () => choose('yes');
     stop.onclick = () => choose('no');
   }
+  function shouldAsk() {
+    const type = performance.getEntriesByType('navigation')[0]?.type;
+    if (type === 'reload') return true;
+    if (type !== 'back_forward' && !document.referrer.startsWith(location.origin + '/')) return true;
+    try { return !sessionStorage.getItem(deferred); } catch { return false; }
+  }
   window.addEventListener('storage', e=>{ if (!e.key || e.key === key) sync(); });
   window.addEventListener('pageshow', sync);
-  sync();
+  if (sync() && prompt?.showModal && shouldAsk()) {
+    // A dismissal only defers this question during in-site navigation.
+    function later() {
+      try { sessionStorage.setItem(deferred, '1'); } catch {}
+    }
+    prompt.addEventListener('cancel', later);
+    prompt.querySelector('a').onclick = later;
+    prompt.querySelector('#analyticsLater').onclick = () => { later(); prompt.close(); };
+    prompt.querySelector('#analyticsYes').onclick = () => choose('yes');
+    prompt.querySelector('#analyticsNo').onclick = () => choose('no');
+    // Space and the search shortcut must not trigger games behind the dialog.
+    prompt.addEventListener('keydown', e=>e.stopPropagation());
+    prompt.showModal();
+  }
 })();

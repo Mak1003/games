@@ -62,6 +62,16 @@ const partner=sponsor?`<aside class="ad">Advertisement <a rel="sponsored norefer
 const urls=[];
 const brand=`<a href="/" class="brand"><img width="38" height="32" src="/assets/logo.svg" alt="">PixelRush</a>`;
 const navigation=[['/','compass','Discover'],['/daily-run/','bolt','Daily Run'],['/favorites/','heart','Favorites']];
+const analyticsPrompt=`<dialog id="analyticsPrompt" aria-labelledby="analyticsTitle" aria-describedby="analyticsInfo analyticsRemember" data-nosnippet>
+  <button class="circle" id="analyticsLater" aria-label="Ask again on refresh or next visit" title="Ask again on refresh or next visit">${ico('close')}</button>
+  <div class="analyticsLabel"><img src="/assets/logo.svg" width="30" height="25" alt="">Optional analytics</div>
+  <h2 id="analyticsTitle" tabindex="-1" autofocus>Help improve PixelRush?</h2>
+  <p id="analyticsInfo">Can we use Google Analytics cookies to monitor which game pages people visit and how long they stay?</p>
+  <p id="analyticsRemember">Choose either option and we won’t ask again in this browser. You can change your choice anytime.</p>
+  <div class="analyticsActions"><button id="analyticsYes">Turn on</button><button id="analyticsNo">Keep off</button></div>
+  <a href="/privacy/#analytics">Privacy details</a>
+  <p role="status" hidden></p>
+</dialog>`;
 function page(path,title,description,body,g){
   const category=categories.slice(1).find(name=>categoryUrl(name)===path);
   const list=category?library.filter(game=>game.cat===category):path==='/games/'?library:null;
@@ -103,7 +113,7 @@ ${['catalog','app',...scripts].map(file=>`<script defer src="/${file}.js"></scri
 ${g||path==='/'?partner:''}</main>
 <footer class="shell">${brand}<a href="/games/">All games</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a>${analytics?'<a href="/privacy/#analytics">Analytics choices</a>':''}<a href="/terms/">Terms</a></footer>
 <dialog id="modal"><button class="circle close" aria-label="Close">${ico('close')}</button><div id="modalBody"></div></dialog><div id="toast" role="status" hidden></div>
-</body></html>`);
+${analytics && indexable && path!=='/privacy/'?analyticsPrompt:''}</body></html>`);
   if(indexable)urls.push(origin+path);
 }
 function gameGuide(g){

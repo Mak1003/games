@@ -45,7 +45,7 @@ try {
     assert.match(schema.image,/^https:\/\/pixelrush\.example\/assets\/share\/[\w-]+\.jpg$/);
     const jpg=fs.readFileSync(path.join(site,new URL(schema.image).pathname));
     assert.equal(jpg.readUInt16BE(0),0xffd8);
-    assert.doesNotMatch(page,/google-site-verification|msvalidate\.01|analytics\.js/);
+    assert.doesNotMatch(page,/google-site-verification|msvalidate\.01|analytics\.js|analyticsPrompt/);
     const name=categories.slice(1).find(c=>categoryUrl(c)===route);
     if(name){
       const games=library.filter(g=>g.cat===name);
@@ -66,6 +66,11 @@ try {
   build({GOOGLE_SITE_VERIFICATION:'bad" onclick="bad'},/GOOGLE_SITE_VERIFICATION/);
   build({BING_SITE_VERIFICATION:'<b>'},/BING_SITE_VERIFICATION/);
   build(search);
+  for (const route of routes) {
+    const html=read(route+'index.html');
+    if (route==='/privacy/') assert.doesNotMatch(html,/id="analyticsPrompt"/);
+    else assert.match(html,/<dialog id="analyticsPrompt"/,route);
+  }
   assert.match(read('index.html'),/google-site-verification" content="mock_1234-5678"/);
   assert.match(read('index.html'),/msvalidate\.01" content="a{32}"/);
   assert.match(read('privacy/index.html'),/id="analyticsAllow"/);

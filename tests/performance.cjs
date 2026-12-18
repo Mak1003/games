@@ -15,6 +15,7 @@ async function measure(browser,route,phone) {
     isMobile:phone,hasTouch:phone,deviceScaleFactor:phone?2:1
   });
   try {
+    await page.addInitScript(()=>localStorage.setItem('pixelrush-analytics','no'));
     let bytes=0;
     const wasm=[];
     const client=await page.context().newCDPSession(page);
