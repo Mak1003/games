@@ -67,8 +67,11 @@ const analyticsPrompt=`<dialog id="analyticsPrompt" aria-labelledby="analyticsTi
   <div class="analyticsLabel"><img src="/assets/logo.svg" width="30" height="25" alt="">Optional analytics</div>
   <h2 id="analyticsTitle" tabindex="-1" autofocus>Help improve PixelRush?</h2>
   <p id="analyticsInfo">Can we use Google Analytics cookies to monitor which game pages people visit and how long they stay?</p>
-  <p id="analyticsRemember">Choose either option and we won’t ask again in this browser. You can change your choice anytime.</p>
-  <div class="analyticsActions"><button id="analyticsYes">Turn on</button><button id="analyticsNo">Keep off</button></div>
+  <p id="analyticsRemember">We’ll remember your choice in this browser. If you choose 24 hours, we’ll ask again later. Analytics stays off unless you turn it on.</p>
+  <div class="analyticsActions">
+    <button id="analyticsYes">Turn on</button><button id="analyticsNo">Always off</button>
+    <button id="analyticsSnooze">Keep off for 24 hours</button>
+  </div>
   <a href="/privacy/#analytics">Privacy details</a>
   <p role="status" hidden></p>
 </dialog>`;

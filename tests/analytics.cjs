@@ -41,7 +41,22 @@ async function check(browser, phone) {
   await prompt.waitFor();
   await page.keyboard.press('Space');
   assert.equal(await page.locator('#stage').isVisible(),false);
+  // Simulate a full day without creating any real traffic in Google Analytics.
+  const now = Date.now(), day = 86400000;
+  await page.clock.setFixedTime(now);
+  await use('#analyticsSnooze');
+  await prompt.waitFor({state:'hidden'});
+  assert.equal(await choice(),'later:'+(now+day));
+  await page.clock.setFixedTime(now+day-1);
+  await page.reload();
+  assert.equal(await prompt.isVisible(),false);
+  assert.equal(tags.length,0);
+  await page.clock.setFixedTime(now+day);
+  await page.reload();
+  await prompt.waitFor();
+  assert.equal(tags.length,0);
   await use('#analyticsNo');
+  await page.clock.setFixedTime(now+2*day);
   await page.reload();
   assert.equal(await choice(),'no');
   assert.equal(await prompt.isVisible(),false);
@@ -63,6 +78,7 @@ async function check(browser, phone) {
   await prompt.waitFor();
   await use('#analyticsYes');
   await prompt.waitFor({state:'hidden'});
+  await page.clock.setFixedTime(now+3*day);
   await page.reload();
   assert.equal(await choice(),'yes');
   assert.equal(await prompt.isVisible(),false);
@@ -73,7 +89,7 @@ async function check(browser, phone) {
   assert.equal(tags.length,5);
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log(engine,phone?'phone':'desktop','dismissal, reload, choice retention, withdrawal and GPC passed');
+  console.log(engine,phone?'phone':'desktop','dismissal, 24-hour reminder, saved choices, withdrawal and GPC passed');
 }
 (async()=>{
   const executablePath = process.env[engine.toUpperCase()+'_PATH'] ||

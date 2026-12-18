@@ -235,6 +235,7 @@ footer a{min-height:36px}
 #analyticsPrompt p{font-size:15px;line-height:1.55;color:#d6d7e2}
 #analyticsPrompt #analyticsRemember{color:#b7b9ca;font-size:14px}
 .analyticsActions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+#analyticsSnooze{grid-column:1/-1}
 .analyticsActions button{height:46px;background:#303342;border:1px solid #54586b;border-radius:12px;font-size:15px;font-weight:750}
 .analyticsActions button:is(:hover,:focus-visible){background:var(--lime);color:#171821;border-color:var(--lime)}
 #analyticsPrompt>a{width:fit-content;margin:14px auto -6px;min-height:32px;color:#cccedb;text-underline-offset:3px;text-decoration:underline;font-size:14px}

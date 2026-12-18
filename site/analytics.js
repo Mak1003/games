@@ -8,6 +8,7 @@
   const stop = document.querySelector('#analyticsStop');
   const prompt = document.querySelector('#analyticsPrompt');
   const deferred = key + '-later';
+  const day = 24 * 60 * 60 * 1000;
   let started = false;
 
   function measure() {
@@ -35,15 +36,23 @@
     let choice;
     const blocked = !!navigator.globalPrivacyControl;
     try { choice = localStorage.getItem(key); } catch { choice = 'unavailable'; }
+    // Keep the deadline in the same key so an explicit yes or no replaces it atomically.
+    const until = choice?.startsWith('later:') ? Number(choice.slice(6)) : 0;
+    const snoozed = until > Date.now();
+    if (choice?.startsWith('later:') && !snoozed) choice = null;
     const allowed = !blocked && choice === 'yes';
-    if (prompt?.open && (blocked || choice)) prompt.close();
+    if (prompt?.open && (blocked || choice)) {
+      try { sessionStorage.removeItem(deferred); } catch {}
+      prompt.close();
+    }
     window[disabled] = !allowed;
     if (status) {
       status.textContent = blocked ? 'Off because Global Privacy Control is on.' : allowed ? 'Analytics is on.' : 'Analytics is off.';
+      if (!blocked && snoozed) status.textContent = 'Analytics is off. We’ll ask again after ' + new Date(until).toLocaleString() + '.';
       if (choice === 'unavailable') status.textContent = 'Analytics is off because browser storage is unavailable.';
       allow.disabled = allowed || blocked || choice === 'unavailable';
-      stop.textContent = allowed ? 'Turn off' : 'Keep off';
-      stop.disabled = blocked || (!allowed && choice !== null);
+      stop.textContent = allowed ? 'Turn off' : 'Always off';
+      stop.disabled = blocked || choice === 'no' || choice === 'unavailable';
     }
     if (allowed && !started) measure();
     if (!allowed) {
@@ -71,7 +80,7 @@
   }
   function shouldAsk() {
     const type = performance.getEntriesByType('navigation')[0]?.type;
-    if (type === 'reload') return true;
+    if (!type || type === 'reload') return true;
     if (type !== 'back_forward' && !document.referrer.startsWith(location.origin + '/')) return true;
     try { return !sessionStorage.getItem(deferred); } catch { return false; }
   }
@@ -87,6 +96,7 @@
     prompt.querySelector('#analyticsLater').onclick = () => { later(); prompt.close(); };
     prompt.querySelector('#analyticsYes').onclick = () => choose('yes');
     prompt.querySelector('#analyticsNo').onclick = () => choose('no');
+    prompt.querySelector('#analyticsSnooze').onclick = () => choose('later:' + (Date.now() + day));
     // Space and the search shortcut must not trigger games behind the dialog.
     prompt.addEventListener('keydown', e=>e.stopPropagation());
     prompt.showModal();
