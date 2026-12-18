@@ -8,14 +8,14 @@ PixelRush is a browser arcade with **50 games**. The checked-in `site/` director
 
 ## Play locally
 
-Download and extract the ZIP or clone this repository. In the folder containing `package.json`, use Node.js 22.12+ to start the complete arcade with a temporary local PostgreSQL database.
+Download and extract the ZIP or clone this repository. In the folder containing `package.json`, use Node.js 22.12+ to start the complete arcade with a temporary in-memory room storage.
 
 ```sh
 npm ci
 npm start
 ```
 
-Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on another port. A web server is needed for the module imports, root-relative URLs and WebAssembly. The local database runs in memory and resets when the server stops. Use two independent browser profiles to try an invitation. The Python 3 command `python3 scripts/serve.py` serves the static files only, without online rooms.
+Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on another port. A web server is needed for the module imports, root-relative URLs and WebAssembly. The local room store runs in memory and resets when the server stops. Use two independent browser profiles to try an invitation. The Python 3 command `python3 scripts/serve.py` serves the static files only, without online rooms.
 
 ## What's included
 
@@ -28,11 +28,11 @@ Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on anoth
 
 In Chess or Four in a Row, choose **Online → Create private room**. Send the link or ten-character code to one friend. The friend opens the link and chooses **Join**, or enters the code in the same game. The host plays White or Gold. Use **Quick chat** for preset messages or emojis. A room lasts three hours. Reload in the original tab to recover a seat. Closing the tab may lose access.
 
-The [browser client](site/classics/online.js) checks for updates about every 1.5–3 seconds in active games. It backs off when idle, stops in hidden tabs and resumes on activity. [The server](server/rooms.mjs) checks a random seat credential, move number and legal moves using the bundled game libraries. PostgreSQL version checks prevent simultaneous updates from overwriting each other. The server stores hashes of seat keys, moves and up to eight quick messages. An expiry check blocks late access and a daily function deletes expired records.
+The [browser client](site/classics/online.js) checks for updates about every 1.5–3 seconds in active games. It backs off when idle, stops in hidden tabs and resumes on activity. [The server](server/rooms.mjs) checks a random seat credential, move number and legal moves using the bundled game libraries. Each move, join or chat creates a separate immutable snapshot in Netlify Blobs. A conditional create reserves the next filename. If two actions compete, the second request must pass validation against the new position. Each snapshot includes seat key hashes, moves and the last eight quick messages. Older snapshots keep earlier messages until cleanup. An expiry check blocks late access and a daily function deletes expired records.
 
 Run `npm run test:rooms` for isolated API checks. With the local server running and Chromium installed, run `npm run test:online` to exercise two independent browsers. The test creates real rooms at the configured `BASE_URL`, so use localhost by default.
 
-Deploy the entire repository to Netlify with Functions and Netlify Database available. Netlify applies the SQL migration in `netlify/database/migrations`. A static upload alone cannot serve `/api/rooms`. Keep database credentials out of the browser and Git. Monitor requests, compute and database usage in Netlify. Free allowances can run out, especially with many simultaneous rooms. Check data retention and access before sharing any preview with a database copy.
+Deploy the entire repository to Netlify with Functions and Blobs available. The Netlify runtime supplies storage access directly. No SQL database, migration or manually configured token is needed. Production uses a private site-wide store, with separate deploy-scoped storage for previews. Only the room function handles player requests. A static upload alone cannot serve `/api/rooms`. Monitor function usage and storage limits as more people play.
 
 ## Edit and rebuild
 
@@ -92,7 +92,7 @@ See [Phase 1C setup](LAUNCH.md#phase-1c-search-and-measurement) for Search Conso
 
 ### Netlify
 
-When connecting the existing GitHub repository, use the repository root as the base directory. [netlify.toml](netlify.toml) selects Node.js 22, checks that production has a database connection, runs `node build.js && npm test` and publishes `site/`. The build uses Netlify’s primary HTTPS address for canonical links and the sitemap unless you supply a different `SITE_URL`. Keep the build command enabled so that Netlify generates these files for the assigned address. Ads and analytics are off by default.
+When connecting the existing GitHub repository, use the repository root as the base directory. [netlify.toml](netlify.toml) selects Node.js 22, runs `node build.js && npm test` and publishes `site/`. The build uses Netlify’s primary HTTPS address for canonical links and the sitemap unless you supply a different `SITE_URL`. Keep the build command enabled so that Netlify generates these files for the assigned address. Ads and analytics are off by default.
 
 The generated [site/_headers](site/_headers) applies security headers and the WebAssembly content type. Netlify branch deploys and deploy previews add an HTTP noindex directive and omit advertising, even if production ad variables are available. The preview URL is still reachable by anyone allowed by your Netlify access settings.
 

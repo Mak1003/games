@@ -1,23 +1,22 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {PGlite} from '@electric-sql/pglite';
+import {memoryStore} from '../scripts/memory-store.mjs';
+import {expire,lifetime,latest} from '../server/snapshots.mjs';
 import {handleRoom} from '../server/rooms.mjs';
 
-const db=new PGlite();
-await db.exec(await readFile('netlify/database/migrations/20261218161500_private_rooms.sql','utf8'));
+const store=memoryStore();
 const host='a'.repeat(48),guest='b'.repeat(48),other='c'.repeat(48);
 let code, game='four-in-a-row';
 async function call(token,action,extra={},expect=200) {
   const req=new Request('https://pixelrush.example/api/rooms',{method:'POST',headers:{'content-type':'application/json'},
     body:JSON.stringify({token,action,code,game,...extra})});
-  const response=await handleRoom(req,()=>db);
+  const response=await handleRoom(req,()=>store);
   const result=await response.json();
   if (expect) assert.equal(response.status,expect,action+' '+JSON.stringify(result));
   assert.equal(response.headers.get('cache-control'),'private, no-store');
   assert.ok(!('players' in result) && !('token' in result));
   return {...result,status:response.status};
 }
-try {
+{
   code=(await call(host,'create')).code;
   await call(host,'move',{move:1,ply:0},409);
   await call(guest,'sync',{},403);
@@ -48,7 +47,22 @@ try {
   assert.equal((await call(guest,'sync')).done,true);
   await call(host,'leave');
   assert.equal((await call(guest,'sync')).closed,true);
-  await db.query("UPDATE pixelrush_rooms SET expires_at=now() - interval '1 second'");
-  await call(guest,'sync',{},404);
-  console.log('Room permissions, races, chat limits, legal moves, both finishes, closure and expiry passed.');
-} finally { await db.close(); }
+  const end=await latest(store,code,0);
+  assert.ok(end.room.closed);
+  assert.deepEqual((await latest(store,code,9999)),end);
+  assert.deepEqual((await latest(store,code,end.revision)),end);
+  assert.equal(end.revision,6);
+  assert.equal((await store.get(code+'/0')).players.length,1);
+  assert.equal((await store.get(code+'/1')).moves.length,0);
+  const clock=Date.now;
+  try {
+    Date.now=()=>clock()+lifetime+1000;
+    await call(guest,'sync',{},404);
+    const fresh=await call(host,'create');
+    await expire(store);
+    assert.equal((await latest(store,code)),null);
+    assert.equal((await store.list()).blobs.length,1);
+    assert.equal((await call(host,'sync',{code:fresh.code})).revision,0);
+  } finally { Date.now=clock; }
+  console.log('Room permissions, races, chat limits, legal moves, both finishes, immutable history, expiry and cleanup passed.');
+}

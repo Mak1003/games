@@ -2,11 +2,12 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
-import {PGlite} from '@electric-sql/pglite';
+import {memoryStore} from './memory-store.mjs';
+import {expire} from '../server/snapshots.mjs';
 import {handleRoom} from '../server/rooms.mjs';
 
-const db=new PGlite();
-await db.exec(await readFile('netlify/database/migrations/20261218161500_private_rooms.sql','utf8'));
+const store=memoryStore();
+setInterval(()=>expire(store),3600000).unref();
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.wasm':'application/wasm',
   '.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.woff2':'font/woff2','.json':'application/json',
   '.xml':'application/xml','.txt':'text/plain','.png':'image/png'};
@@ -18,7 +19,7 @@ createServer(async(req,res)=>{
     if(url.pathname==='/api/rooms'){
       const request=new Request(url,{method:req.method,headers:req.headers,
         ...(req.method==='POST'?{body:req,duplex:'half'}:{})});
-      const result=await handleRoom(request,()=>db);
+      const result=await handleRoom(request,()=>store);
       res.writeHead(result.status,Object.fromEntries(result.headers));
       res.end(await result.text());
       return;

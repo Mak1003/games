@@ -46,7 +46,7 @@ ${inbox ? '<p>Email '+inbox+' for game support, privacy requests or licensing qu
     <h2>Links you share</h2>
     <p>A challenge link can contain your selected games, level, course seed, score and pace. Anyone with the link can read those details. A copy can remain in your clipboard, browser history, messages or server logs after you clear your saves.</p>
     <h2>Private game rooms</h2>
-    <p>Online Chess and Four in a Row use a room code, a random seat key saved in this tab and a temporary match record on Netlify. We store a hash of each key, the moves and up to eight recent preset messages with timestamps. Both players can see the moves and messages. No profile or free-text chat is required.</p>
+    <p>Online Chess and Four in a Row use a room code, a random seat key saved in this tab and temporary match snapshots on Netlify. These include a hash of each key, the moves and timestamped quick messages. Earlier messages can remain in older snapshots until cleanup. Both players can see the moves and messages. No profile or free-text chat is required.</p>
     <p>Share an invitation only with your opponent. Anyone with it can claim an open seat. The code can remain in browser history or messages. Rooms close after three hours and expired records are scheduled for daily deletion. Closing the tab can lose your seat. Browser data deletion does not erase a server record.</p>
     <h2>Hosting and support</h2>
     <p><a href="https://www.netlify.com/privacy/">Netlify</a> hosts the public site and receives requests to load pages and games. It may log your IP address, browser details, request time and URL for delivery and security. Netlify’s settings determine how long those logs are kept.</p>

@@ -1,3 +1,4 @@
+import {append,latest,lifetime} from './snapshots.mjs';
 import {createHash, randomBytes} from 'node:crypto';
 import {Chess} from '../site/vendor/chess.js/chess.js';
 import Four from '../site/vendor/four-in-a-row/game.js';
@@ -36,29 +37,29 @@ function play(room, move) {
   return true;
 }
 
-function view(code, room, seat) {
+function view(code, room, seat, revision) {
   const {moves,done,closed,messages}=room;
-  return reply({code,seat,joined:room.players.length===2,moves,done,closed,messages});
+  return reply({code,seat,revision,joined:room.players.length===2,moves,done,closed,messages});
 }
 
-async function run(db, data) {
+async function run(store, data) {
   const {action,game,token,code}=data;
   if (!['chess','four-in-a-row'].includes(game) || typeof token!=='string' || !/^[a-f0-9]{48}$/.test(token))
     return fail(400,'Invalid player or game.');
   const key=digest(token);
   if (action==='create') {
     const id=roomCode();
-    const room={game,players:[key],moves:[],messages:[],done:false,closed:false};
-    await db.query('INSERT INTO pixelrush_rooms (code,state) VALUES ($1,$2)',[id,JSON.stringify(room)]);
-    return view(id,room,0);
+    const room={game,expires:Date.now()+lifetime,players:[key],moves:[],messages:[],done:false,closed:false};
+    if (!await append(store,id,0,room)) return fail(409,'Try creating a new room.');
+    return view(id,room,0,0);
   }
   if (typeof code!=='string'||!/^[A-HJ-NP-Z2-9]{10}$/.test(code)) return fail(400,'Check the 10-character code.');
-  // Optimistic version check serializes simultaneous guest claims, moves and reactions.
+  let hint=data.revision;
   for (let attempt=0; attempt<4; attempt++) {
-    const {rows:[row]}=await db.query(
-      'SELECT state, version FROM pixelrush_rooms WHERE code=$1 AND expires_at>now()',[code]);
-    if (!row || row.state.game!==game) return fail(404,'Room not found. Check the game and code, or create a new room.');
-    const room=row.state;
+    const entry=await latest(store,code,hint);
+    if (!entry || entry.room.game!==game || entry.room.expires<=Date.now())
+      return fail(404,'Room not found. Check the game and code, or create a new room.');
+    const {room,revision}=entry;
     let seat=room.players.indexOf(key);
     if (seat===-1) {
       if (action!=='join') return fail(403,'This seat is unavailable.');
@@ -66,7 +67,7 @@ async function run(db, data) {
       seat=1;
       room.players.push(key);
     } else if (action==='sync' || action==='join' || room.closed) {
-      return view(code,room,seat);
+      return view(code,room,seat,revision);
     } else if (action==='leave') {
       room.closed=true;
     } else if (action==='move') {
@@ -80,15 +81,14 @@ async function run(db, data) {
       room.messages.push({seat,text:chat[data.index],time:now});
       room.messages=room.messages.slice(-8);
     } else return fail(400,'Invalid room action.');
-    const saved=await db.query(
-      'UPDATE pixelrush_rooms SET state=$1, version=version+1 WHERE code=$2 AND version=$3 AND expires_at>now() RETURNING version',
-      [JSON.stringify(room),code,row.version]);
-    if (saved.rows.length) return view(code,room,seat);
+    if (await append(store,code,revision+1,room)) return view(code,room,seat,revision+1);
+    // Another request claimed that file. Validate against the winner.
+    hint=revision+1;
   }
   return fail(409,'Room busy. Try again.');
 }
 
-export async function handleRoom(request, database) {
+export async function handleRoom(request, openStore) {
   if (request.method!=='POST') return fail(405,'Use POST.');
   if (request.headers.get('content-type')?.split(';')[0]!=='application/json') return fail(415,'Use JSON.');
   const origin=request.headers.get('origin');
@@ -101,7 +101,7 @@ export async function handleRoom(request, database) {
     data=JSON.parse(body);
   } catch { return fail(400,'Invalid message.'); }
   if (!data || typeof data!=='object') return fail(400,'Invalid message.');
-  try { return await run(database(),data); }
+  try { return await run(openStore(),data); }
   catch (err) {
     console.error('Room storage unavailable',err.code || err.name);
     return fail(503,'Online play is temporarily unavailable.');

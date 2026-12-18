@@ -1,9 +1,7 @@
-import {getDatabase} from '@netlify/database';
+import {roomStore} from '../../server/store.mjs';
 import {handleRoom} from '../../server/rooms.mjs';
 
-// Reuse the pool between calls on a warm function instance.
-let pool;
-export default request=>handleRoom(request,()=>pool??=getDatabase().pool);
+export default (request,context)=>handleRoom(request,()=>roomStore(context));
 
 export const config={
   path:'/api/rooms',

@@ -1,5 +1,5 @@
 [build]
-  command = "node scripts/check-host.mjs && node build.js && npm test"
+  command = "node build.js && npm test"
   publish = "site"
 [build.environment]
   NODE_VERSION = "22"

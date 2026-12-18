@@ -105,7 +105,7 @@ export function rooms({restart,apply,toast}) {
     }
     try {
       const response=await fetch('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({game,token,action,code:room?.code,...extra}),signal:AbortSignal.timeout(12000)});
+        body:JSON.stringify({game,token,action,code:room?.code,revision:room?.revision,...extra}),signal:AbortSignal.timeout(12000)});
       const data=await response.json();
       if (ticket!==generation) return;
       if (!response.ok) {
