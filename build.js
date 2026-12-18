@@ -37,7 +37,7 @@ function verify() {
   library.forEach((g,i)=>{if(g.i!==i)throw Error('Unexpected game id '+g.id)});
 }
 verify();
-const {SITE_URL, ADSENSE_CLIENT:pub, ADSENSE_SLOT:slot}=process.env;
+const {SITE_URL}=process.env;
 const netlify=process.env.NETLIFY==='true';
 const preview=netlify && ['branch-deploy','deploy-preview'].includes(process.env.CONTEXT);
 const {SPONSOR_NAME:sponsor, SPONSOR_URL:landing}=preview ? {} : process.env;
@@ -55,10 +55,16 @@ function identifier(key, pattern) {
 const google=identifier('GOOGLE_SITE_VERIFICATION',/^[a-zA-Z0-9_-]{10,200}$/);
 const bing=identifier('BING_SITE_VERIFICATION',/^[a-f0-9]{32}$/i);
 const analytics=identifier('GA4_ID',/^G-[A-Z0-9]{6,16}$/);
-const advertising=!preview && !!(origin && /^ca-pub-\d{16}$/.test(pub)&&/^\d+$/.test(slot));
-if (!preview&&(pub||slot)&&!advertising) throw Error('Set the site URL, publisher ID and numeric slot together');
+// Verification never enables ad serving. Omit both from previews.
+const pub=identifier('ADSENSE_CLIENT',/^ca-pub-\d{16}$/);
+const slot=identifier('ADSENSE_SLOT',/^\d{1,20}$/);
+const advertising=identifier('ADSENSE_ENABLED',/^(true|false)$/)==='true';
+if((slot && !pub) || (advertising && (!slot || !pub)))
+  throw Error('Ad serving requires ADSENSE_CLIENT and ADSENSE_SLOT');
 if((sponsor||landing)&&(!sponsor||!landing||new URL(landing).protocol!=='https:'||advertising))throw Error('Provide one sponsor name and HTTPS link, or AdSense');
-const partner=sponsor?`<aside class="ad">Advertisement <a rel="sponsored noreferrer" target="_blank" href="${esc(landing)}">${esc(sponsor)} ↗</a></aside>`:advertising?`<aside class="ad" hidden id="ad">Advertisement<ins class="adsbygoogle" style="display:block" data-ad-client="${pub}" data-ad-slot="${slot}" data-ad-format="auto" data-full-width-responsive="true"></ins></aside><script defer src="/consent.js"></script>`:'';
+const partner=sponsor
+  ? `<aside class="ad">Advertisement <a rel="sponsored noreferrer" target="_blank" href="${esc(landing)}">${esc(sponsor)} ↗</a></aside>`
+  : advertising ? `<aside class="ad" hidden id="ad" data-client="${pub}" data-slot="${slot}" aria-label="Advertisement">Advertisement</aside><script defer src="/consent.js"></script>` : '';
 const urls=[];
 const brand=`<a href="/" class="brand"><img width="38" height="32" src="/assets/logo.svg" alt="">PixelRush</a>`;
 const navigation=[['/','compass','Discover'],['/daily-run/','bolt','Daily Run'],['/favorites/','heart','Favorites']];
@@ -87,6 +93,7 @@ function page(path,title,description,body,g){
     itemListElement:list.map((game,i)=>({'@type':'ListItem',position:i+1,name:game.name,url:origin+game.url}))};
   const scripts=g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['runner','levels','engine']:[];
   const css=g?.group||g?.engine?`<link rel="stylesheet" href="/${scripts[0]}.css">`:'';
+  const placement=path==='/' || path==='/games/' ? partner : '';
   const missing=path==='/404.html';
   const indexable=!missing && path!=='/favorites/';
   write(missing?path:path+'index.html',`<!doctype html>
@@ -96,7 +103,7 @@ function page(path,title,description,body,g){
 ${origin && indexable?`<link rel="canonical" href="${origin+path}">`:''}${!indexable?'<meta name="robots" content="noindex">':''}
 ${path==='/' && google?`<meta name="google-site-verification" content="${google}">`:''}
 ${path==='/' && bing?`<meta name="msvalidate.01" content="${bing}">`:''}
-${advertising?`<meta name="google-adsense-account" content="${pub}">`:''}
+${pub && indexable?`<meta name="google-adsense-account" content="${pub}">`:''}
 <meta property="og:title" content="${esc(title)} | PixelRush"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${image}"><meta property="og:url" content="${origin+path}"><meta property="og:type" content="website">
 <meta property="og:site_name" content="PixelRush"><meta property="og:image:alt" content="${imageAlt}">
 <meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -112,9 +119,9 @@ ${['catalog','app',...scripts].map(file=>`<script defer src="/${file}.js"></scri
 <div class="tools"><label class="search">${ico('search')}<input type="search" id="search" placeholder="Search games..." aria-label="Search games" maxlength="70" autocomplete="off"><kbd>/</kbd></label><button id="searchBtn" aria-label="Search games">${ico('search')}</button><button id="sound" aria-label="Mute sound">${ico('sound',22)}</button><button id="profile" aria-label="Player stats"><img width="40" height="40" src="/assets/avatar.webp" alt=""></button></div>
 </div></header>
 <main class="shell"><section id="results" hidden><h2>Search games</h2><div class="grid"></div></section>
-<div id="content">${body}</div>
-${g||path==='/'?partner:''}</main>
-<footer class="shell">${brand}<a href="/games/">All games</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a>${analytics?'<a href="/privacy/#analytics">Analytics choices</a>':''}<a href="/terms/">Terms</a></footer>
+<div id="content">${body}${placement}</div>
+</main>
+<footer class="shell">${brand}<a href="/games/">All games</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a>${analytics?'<a href="/privacy/#analytics">Analytics choices</a>':''}<a href="/terms/">Terms</a>${placement && advertising?'<button id="adChoices" hidden>Ad choices</button>':''}</footer>
 <dialog id="modal"><button class="circle close" aria-label="Close">${ico('close')}</button><div id="modalBody"></div></dialog><div id="toast" role="status" hidden></div>
 ${analytics && indexable && path!=='/privacy/'?analyticsPrompt:''}</body></html>`);
   if(indexable)urls.push(origin+path);
@@ -223,6 +230,6 @@ ${preview?'  X-Robots-Tag: noindex':''}
 write('/robots.txt','User-agent: *\nAllow: /\n'+(origin?'Sitemap: '+origin+'/sitemap.xml':''));
 if(origin)write('/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(u=>'<url><loc>'+u+'</loc></url>').join('\n')+'</urlset>');
 else fs.rmSync('site/sitemap.xml',{force:true});
-if(advertising)write('/ads.txt','google.com, '+pub.slice(3)+', DIRECT, f08c47fec0942fa0');
+if(pub)write('/ads.txt','google.com, '+pub.slice(3)+', DIRECT, f08c47fec0942fa0');
 else fs.rmSync('site/ads.txt',{force:true});
 console.log('Built '+library.length+' games and '+urls.length+' indexable pages.');

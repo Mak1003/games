@@ -5,7 +5,8 @@ PixelRush is a static site with 50 game pages. Publishing, connecting a domain, 
 ## Before publishing
 
 - [ ] Review the [terms](site/terms/index.html) and [privacy notice](site/privacy/index.html) against the actual business identity, countries served, age groups, hosting provider, log retention and contact arrangements. These are draft site policies. Get jurisdiction-specific advice where needed.
-- [ ] Decide how to receive private requests. The [support page](site/contact/index.html) currently directs only public bug reports to GitHub. A monitored public-facing address can be added with the `SUPPORT_EMAIL` build setting. Check the mailbox and update the privacy notice with the actual handling and retention policy.
+- [x] Configure the public support inbox through `SUPPORT_EMAIL` on Netlify. The operator is based in India. PixelRush is designed for teens and adults. The privacy page discloses that support emails have no fixed retention period.
+- [ ] Set a retention policy for support correspondence, ensure it works in the mailbox and update the notice when it changes.
 - [ ] Use Safari on a physical iPhone and Chrome on a physical Android device. Check portrait and landscape, input near screen edges, sound after the first tap, pause and resume after switching apps, fullscreen exit and returning from a shared link.
 - [ ] On each device, try a jump and duck in Sky Hop, hold and steer in Vertical Climb, double jump in Shadow Dash, serve a Ramen Rush order, tap a Gem Rush group, play a Daily Run, enter a Sudoku number and drag a piece in Pegs. Confirm that favorites survive reloading and that the menu stays reachable at larger text sizes.
 
@@ -65,3 +66,23 @@ Run `BASE_URL=https://example.com npm run test:analytics` with the address of an
 Attach the domain to the existing Netlify project, configure DNS and wait for HTTPS. Make the chosen hostname primary. Update any explicit `SITE_URL` or use Netlify’s primary URL and rebuild. Keep every existing path. Configure permanent redirects from the former hostname to the matching path on the new host and check that query strings survive. Keep the old address working for at least a year.
 
 Verify both properties, use Search Console’s Change of Address tool when eligible, update Bing, and submit the new sitemap. Update the existing GA4 stream URL. Check the old and new URLs for redirect loops, then run `SITE_URL=https://example.com npm run test:hosted` with the new hostname. Keep monitoring both properties. Favorites and progress in local storage stay on the old origin and do not automatically transfer.
+
+## Phase 1D AdSense
+
+### Submit the site
+
+1. Use the existing HTTPS site `pixelrush-u1ni.netlify.app`. No domain purchase is needed to deploy the verification files. The Netlify production build uses the public `ADSENSE_CLIENT` variable. Keep `ADSENSE_ENABLED` unset and Auto ads off.
+2. In [AdSense](https://www.google.com/adsense/), check **Sites → pixelrush-u1ni.netlify.app → Meta tag**. Compare the publisher ID with the homepage source and [ads.txt](https://pixelrush-u1ni.netlify.app/ads.txt). The seller ID in that file omits the leading `ca-`. Use **Verify** and **Request review** when the account and site are ready. Complete account, payment and identity steps only in Google’s interface. See [Google’s review guide](https://support.google.com/adsense/answer/7584263?hl=en).
+3. Check the policy center, [publisher policies](https://support.google.com/publisherpolicies/answer/10502938?hl=en), game descriptions, controls, credits and rights to all assets. The build checks license files and game data. Google decides eligibility and approval. Review any feedback in the account. Keep ad serving off until the site is **Ready**.
+
+### Before showing ads
+
+- Review the [privacy notice](https://pixelrush-u1ni.netlify.app/privacy/), operator disclosures, audience, age requirements and lawful processing for each market. The site collects no age declaration. All manual units request [Google teen-restricted treatment](https://support.google.com/adsense/answer/3248194?hl=en) with `data-tag-for-age-treatment="2"`. Reassess if the site’s content or marketing targets younger children. This setting does not verify age or parental permission.
+- In AdSense **Privacy & messaging**, configure and publish [Google’s certified consent solution](https://support.google.com/adsense/answer/10960768?hl=en) for the regions served. Link to the public privacy notice. Include consent, refusal and options. Configure Google consent mode for ad storage and ad user data. Review US state messages and opt-out controls where applicable. Keep GA4 consent separate. Resolve any required age or parental checks before serving.
+- Disable Auto ads, including overlays and interstitials. Create one responsive display unit. PixelRush limits it to the bottom of the homepage and game library with an Advertisement label and space from controls. Games and Daily Run have no units. See [Google’s guidance for games](https://support.google.com/adsense/answer/2768340?hl=en).
+- Test the published message with Google’s preview tools. When enabled, the Google tag loads to start Privacy & messaging. [The callback](https://developers.google.com/funding-choices/fc-api-docs) must report explicit grants for both ad storage and ad user data before a manual unit is created. Missing, unconfigured and non-applicable signals skip the unit, including in regions without a message. Global Privacy Control suppresses the tag. **Ad choices** in the footer reopens the Google message where available. Check refusal, withdrawal and any regional opt-outs with real devices. Never click your own ads.
+- Run `npm test`, `npm run test:ads` and the physical-device checks above. After approval and consent testing, configure the numeric `ADSENSE_SLOT` and `ADSENSE_ENABLED=true` in production and rebuild. Monitor layout, ad quality and invalid traffic. To pause, set `ADSENSE_ENABLED=false` and rebuild. Keep the publisher ID for verification.
+
+### Verify a release
+
+Run `SITE_URL=https://pixelrush-u1ni.netlify.app npm run test:hosted` with the same public `ADSENSE_CLIENT` and `SUPPORT_EMAIL` variables as the deployment. This checks the meta tag, seller entry, support links and ad exclusions in addition to the normal route and asset checks. Netlify previews omit publisher identifiers, ad units and analytics. Test IDs belong only in isolated builds.

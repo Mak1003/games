@@ -89,22 +89,44 @@ try {
   assert.match(read('privacy/index.html'),/no private support inbox/);
   build({SUPPORT_EMAIL:'invalid"@address.example'},/SUPPORT_EMAIL/);
   build({SITE_URL:'http://example.org'},/HTTPS origin/);
-  build({ADSENSE_CLIENT:'ca-pub-1234567890123456'},/numeric slot/);
-  build({ADSENSE_CLIENT:'ca-pub-1234567890123456',ADSENSE_SLOT:'1234',SUPPORT_EMAIL:'help+games@example.org'});
-  for(const page of ['contact','privacy'])
+  const review={ADSENSE_CLIENT:'ca-pub-1234567890123456'};
+  const enabled={...review,ADSENSE_SLOT:'1234',ADSENSE_ENABLED:'true'};
+  const sponsor={SPONSOR_NAME:'Example & Co',SPONSOR_URL:'https://example.org'};
+  build({ADSENSE_CLIENT:'ca-pub-1234'},/ADSENSE_CLIENT/);
+  build({...enabled,ADSENSE_SLOT:'x'},/ADSENSE_SLOT/);
+  build({...enabled,ADSENSE_ENABLED:'yes'},/ADSENSE_ENABLED/);
+  build({ADSENSE_SLOT:'1234'},/requires ADSENSE_CLIENT/);
+  build({...review,ADSENSE_ENABLED:'true'},/requires ADSENSE_CLIENT/);
+  build({...enabled,...sponsor},/or AdSense/);
+  for(const settings of [review,{...review,ADSENSE_SLOT:'1234'},{...enabled,ADSENSE_ENABLED:'false'}]){
+    build(settings);
+    assert.equal(read('ads.txt').trim(),'google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0');
+    assert.match(read('index.html'),/google-adsense-account" content="ca-pub-1234567890123456"/);
+    for(const route of routes)
+      assert.doesNotMatch(read(route+'index.html'),/adsbygoogle|consent\.js|id="ad"|googlesyndication|id="adChoices"/,route);
+  }
+  build({...enabled,SUPPORT_EMAIL:'help+games@example.org'});
+  for(const page of ['contact','privacy','terms'])
     assert.ok(read(page+'/index.html').includes('mailto:help%2Bgames@example.org'));
-  assert.ok(read('ads.txt').includes('google.com, pub-1234567890123456, DIRECT'));
-  assert.match(read('index.html'),/hidden id="ad"/);
-  assert.doesNotMatch(read('index.html'),/src="https:\/\/pagead/);
+  for(const route of [...routes,'/favorites/']){
+    const html=read(route+'index.html');
+    const browsing=['/','/games/'].includes(route);
+    assert.equal(html.includes('hidden id="ad"'),browsing,route);
+    assert.equal(html.includes('id="adChoices"'),browsing,route);
+    assert.equal(html.includes('src="/consent.js"'),browsing,route);
+    assert.doesNotMatch(html,/adsbygoogle|src="https:\/\/pagead/);
+  }
+  assert.doesNotMatch(read('404.html'),/consent\.js|google-adsense-account/);
   assert.match(read('privacy/index.html'),/Google may use/);
-  build({SPONSOR_NAME:'Example & Co',SPONSOR_URL:'https://example.org'});
+  build(sponsor);
+  assert.doesNotMatch(read('games/sky-hop/index.html'),/rel="sponsored/);
   assert.match(read('index.html'),/Example &amp; Co/);
   assert.match(read('privacy/index.html'),/paid sponsor/);
   assert.equal(fs.existsSync(path.join(site,'ads.txt')),false);
   const netlify={NETLIFY:'true',SITE_URL:'',URL:'https://pixelrush-test.netlify.app'};
   build({...netlify,CONTEXT:'production',URL:''},/need URL or SITE_URL/);
   for(const context of ['deploy-preview','branch-deploy']){
-    build({...netlify,...search,CONTEXT:context,ADSENSE_CLIENT:'ca-pub-1234567890123456',ADSENSE_SLOT:'123'});
+    build({...netlify,...search,...enabled,CONTEXT:context});
     assert.doesNotMatch(read('index.html'),/google-site-verification|msvalidate\.01|analytics\.js/);
     assert.match(read('_headers'),/X-Robots-Tag: noindex/);
     assert.doesNotMatch(read('index.html'),/adsbygoogle|consent\.js|google-adsense-account/);

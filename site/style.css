@@ -101,7 +101,11 @@ dialog input,select{padding:10px;width:100%;border:1px solid #484961;border-radi
 .stat{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff14}
 .stat b{color:var(--lime)}
 #toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);padding:12px 21px;background:#303142;box-shadow:0 5px 15px #0004;border-radius:14px;text-align:center;z-index:12}
-.ad{max-width:780px;margin:44px auto;text-align:center;font-size:13px;color:var(--muted)}
+.ad{max-width:780px;margin:160px auto 80px;text-align:center;font-size:13px;color:var(--muted)}
+#ad{min-height:300px}
+#ad ins{display:block;margin-top:10px}
+#adChoices{min-height:44px}
+.copy a[href^="mailto:"]{display:inline;overflow-wrap:anywhere}
 .ad a{display:flex;justify-content:center;color:white;font-size:17px;padding:14px}
 .game{max-width:960px;margin:0 auto 46px}
 .game h1{margin-right:auto}

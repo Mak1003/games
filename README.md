@@ -95,18 +95,19 @@ The check sends read-only HTTP requests. For a local rehearsal, run a build with
 
 ### Support and launch review
 
-The default [Contact page](site/contact/index.html) links to the public GitHub issue tracker for bug reports. It warns players to keep private details out of reports. There is no private contact channel configured. When a monitored mailbox is available, set the public `SUPPORT_EMAIL` build variable and rebuild. Contact and Privacy will show the email address. Don’t put a password, token or other secret in that setting.
+The default [Contact page](site/contact/index.html) links to the public GitHub issue tracker for bug reports. It warns players to keep private details out of reports. Production sets the public `SUPPORT_EMAIL` build variable. Contact, Privacy and Terms use it for private support requests. Keep that mailbox monitored. Don’t put a password, token or other secret in that setting.
 
 Before public launch, review the [terms](site/terms/index.html) and [privacy text](site/privacy/index.html) for the actual operator, jurisdiction, audience, hosting logs and contact arrangements. Keep all credit files in the deployment. Check the [release checklist](LAUNCH.md) for remaining live and physical-device checks.
 
 ### Advertising
 
-Ads are off by default. Configure one option in the hosting provider's build environment.
+Ads are off by default. Follow [Phase 1D](LAUNCH.md#phase-1d-adsense) for review, audience safety, consent and rollback.
 
-- A direct sponsor uses `SPONSOR_NAME` and an HTTPS `SPONSOR_URL`.
-- Google AdSense uses `SITE_URL`, an approved publisher's `ADSENSE_CLIENT` in the form `ca-pub-` followed by 16 digits, and the numeric `ADSENSE_SLOT`. This generates `ads.txt` for a direct publisher. Verify the entry against your account.
+- Set only `ADSENSE_CLIENT` (a public `ca-pub-` ID with 16 digits) and the production HTTPS origin for AdSense review. This emits the verification meta tag and direct seller record in `ads.txt`. No Google ad script or ad slot loads.
+- Only after approval and consent configuration, set a numeric `ADSENSE_SLOT` and `ADSENSE_ENABLED=true` to allow a single manual placement on the homepage and All games. Leave Auto ads off. Set `ADSENSE_ENABLED=false` and rebuild to pause delivery while retaining verification.
+- A direct sponsor can instead use `SPONSOR_NAME` and an HTTPS `SPONSOR_URL`. This is a labelled text link. Do not mix it with ad serving.
 
-Before enabling AdSense, integrate a consent manager that meets applicable requirements, update the privacy text and verify the provider's policies for your audience. [site/consent.js](site/consent.js) only requests ads when your consent manager sets `window.pixelRushAdsAllowed = true` before the script runs or dispatches `window.dispatchEvent(new Event('pixelrush:ads-allowed'))` after consent. Global Privacy Control blocks the request. Account approval, consent management and revenue are outside this project.
+Run `npm run test:ads` with the browser dependencies installed. The test uses a disposable build and intercepts network requests. It checks simulated consent states, age restrictions, withdrawal, Global Privacy Control and placement on desktop and phone layouts. It never requests real ads.
 
 ## Third-party licenses
 

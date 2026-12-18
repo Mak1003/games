@@ -32,6 +32,13 @@ async function verify() {
       assert.match(response.headers.get('content-type'),/^text\/html/);
       assert.doesNotMatch(response.headers.get('x-robots-tag')||'',/noindex/i);
       const page=await response.text();
+      if (process.env.ADSENSE_ENABLED!=='true' || !['/','/games/'].includes(path))
+        assert.doesNotMatch(page,/id="ad"|consent\.js|adsbygoogle|googlesyndication/,path);
+      if (process.env.SUPPORT_EMAIL && ['/contact/','/privacy/','/terms/'].includes(path))
+        assert.ok(page.includes('mailto:'+process.env.SUPPORT_EMAIL.replaceAll('+','%2B')),path);
+      if (path==='/' && process.env.ADSENSE_CLIENT)
+        assert.ok(page.includes('name="google-adsense-account" content="'+process.env.ADSENSE_CLIENT+'"'));
+
       assert.doesNotMatch(page,/Download source|github\.com\/Mak1003\/games\/archive\//i,path);
       assert.ok(page.includes('rel="canonical" href="'+origin+path+'"'),path);
       assert.ok(page.includes('property="og:url" content="'+origin+path+'"'),path);
@@ -49,6 +56,9 @@ async function verify() {
       }
     }));
   }
+  if(process.env.ADSENSE_CLIENT)
+    assert.equal((await (await request('/ads.txt')).text()).trim(),
+      'google.com, '+process.env.ADSENSE_CLIENT.slice(3)+', DIRECT, f08c47fec0942fa0');
   assert.equal(images.size,59);
   const files=[...images];
   for(let i=0;i<files.length;i+=4){

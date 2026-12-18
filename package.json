@@ -10,6 +10,7 @@
     "test": "node tests/site.cjs && node tests/production.cjs",
     "test:browser": "node tests/browser.cjs",
     "test:analytics": "node tests/analytics.cjs",
+    "test:ads": "node tests/ads.cjs",
     "test:performance": "node tests/performance.cjs",
     "test:hosted": "node tests/hosted.cjs"
   },
