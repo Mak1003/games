@@ -69,6 +69,8 @@ try {
   assert.match(read('index.html'),/google-site-verification" content="mock_1234-5678"/);
   assert.match(read('index.html'),/msvalidate\.01" content="a{32}"/);
   assert.match(read('privacy/index.html'),/id="analyticsAllow"/);
+  assert.match(read('privacy/index.html'),/id="analyticsStop"/);
+  assert.match(read('index.html'),/href="\/privacy\/#analytics">Analytics choices<\/a>/);
   assert.doesNotMatch(read('privacy/index.html'),/no third-party advertising or analytics/);
   assert.match(read('games/net/index.html'),/analytics\.js" data-id="G-123ABC1234"/);
   assert.doesNotMatch(read('games/net/index.html'),/google-site-verification|msvalidate\.01|googletagmanager/);

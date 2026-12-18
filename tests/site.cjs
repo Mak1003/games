@@ -25,6 +25,7 @@ for (const [i,g] of library.entries()) {
 for (const entry of fs.readdirSync(root,{recursive:true})) {
   if (!entry.endsWith('.html')) continue;
   const page = read(entry);
+  assert.doesNotMatch(page, /Download source|github\.com\/Mak1003\/games\/archive\//i, entry);
   for (const [,link] of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const url = new URL(link, 'http://localhost/'+entry);
     if (url.origin !== 'http://localhost') continue;

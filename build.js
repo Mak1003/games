@@ -101,7 +101,7 @@ ${['catalog','app',...scripts].map(file=>`<script defer src="/${file}.js"></scri
 <main class="shell"><section id="results" hidden><h2>Search games</h2><div class="grid"></div></section>
 <div id="content">${body}</div>
 ${g||path==='/'?partner:''}</main>
-<footer class="shell">${brand}<a href="/games/">All games</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a>${analytics?'<a href="/privacy/#analytics">Analytics choices</a>':''}<a href="/terms/">Terms</a><a href="https://github.com/Mak1003/games/archive/refs/heads/main.zip">Download source</a></footer>
+<footer class="shell">${brand}<a href="/games/">All games</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a>${analytics?'<a href="/privacy/#analytics">Analytics choices</a>':''}<a href="/terms/">Terms</a></footer>
 <dialog id="modal"><button class="circle close" aria-label="Close">${ico('close')}</button><div id="modalBody"></div></dialog><div id="toast" role="status" hidden></div>
 </body></html>`);
   if(indexable)urls.push(origin+path);

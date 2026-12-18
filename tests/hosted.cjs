@@ -32,6 +32,7 @@ async function verify() {
       assert.match(response.headers.get('content-type'),/^text\/html/);
       assert.doesNotMatch(response.headers.get('x-robots-tag')||'',/noindex/i);
       const page=await response.text();
+      assert.doesNotMatch(page,/Download source|github\.com\/Mak1003\/games\/archive\//i,path);
       assert.ok(page.includes('rel="canonical" href="'+origin+path+'"'),path);
       assert.ok(page.includes('property="og:url" content="'+origin+path+'"'),path);
       const image=page.match(/property="og:image" content="([^"]+)"/)?.[1];
