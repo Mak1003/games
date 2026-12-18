@@ -1,6 +1,6 @@
 # PixelRush release checklist
 
-PixelRush is a static site with 50 game pages. Publishing, connecting a domain, enabling tracking and requesting ads are separate steps. The default build keeps ads and analytics off.
+PixelRush serves 50 static game pages and uses Netlify Functions and PostgreSQL for private online matches. Publishing, connecting a domain, enabling tracking and requesting ads are separate steps. The default build keeps ads and analytics off.
 
 ## Before publishing
 

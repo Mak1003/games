@@ -1,4 +1,5 @@
 const fs = require('node:fs');
+const roomPanel = require('./scripts/room-panel.cjs');
 const {supportAddress,informationPages} = require('./scripts/info.cjs');
 const email = supportAddress(process.env.SUPPORT_EMAIL);
 const crypto = require('node:crypto');
@@ -208,14 +209,14 @@ ${g.keypad?`<div class="pad">${[1,2,3,4,5,6,7,8,9,'Erase'].map(n=>`<button data-
 <select id="preset" aria-label="Board size and difficulty" hidden></select><button class="primary" data-command="new">New game</button></fieldset>`:
  `<div class="readout"><strong id="turn" role="status">Loading…</strong><span id="detail"></span></div><div id="tools"></div><button id="reset" class="primary" disabled>New game</button>`;
  page(g.url,gameTitle(g),gameDescription(g),`<div class="game">${heading(g)}
-<section id="table" data-title="${g.id}">${board}<div class="panel"><img src="${g.pic}" alt="">${tools}</div></section>
+<section id="table" data-title="${g.id}">${board}<div class="panel"><img src="${g.pic}" alt="">${tools}${g.duel?roomPanel:''}</div></section>
 <div class="copy"><h2>How to play ${g.name}</h2><p>${g.desc} ${g.controls}</p><p>${g.tips}</p>
-${g.group?'<p>Restart restores the starting position. Press N for a new board or U to undo a move. Use the board picker to try other variations where available.</p>':''}
+${g.duel?'<h2>Play a friend online</h2><p>Choose Online and create a private room. Send the link or code to one friend. They can open the link and press Join, or enter the code in this game. The host moves first. Use Quick chat to send preset messages and emojis.</p><p>Rooms last three hours. Refresh in the same tab to reconnect. Leaving ends the room for both players. For one screen, choose 2 players.</p>':''}${g.group?'<p>Restart restores the starting position. Press N for a new board or U to undo a move. Use the board picker to try other variations where available.</p>':''}
 ${gameGuide(g)}<h2>Game credits</h2>${g.group?puzzleCredit:credit(g)}</div></div>`+next(g,g.group?puzzles:[...classics,catalog[2]]),g);
 }
 page('/about/','About PixelRush','Learn about our games, daily challenges, credits and licenses.',`<article class="game copy"><h1>About PixelRush</h1><p>Choose from 50 free games with no account or download. Try a quick arcade run, share a challenge or take your time with a puzzle.</p>
 <h2>Daily challenges</h2><p>Daily Run combines three of our 12 arcade games. Pick a custom lineup and race your friends on the same course. Scores are self-reported and saved in your browser.</p>
-<h2 id="licenses">Board classics and licenses</h2><p>These four games use open-source rules libraries with PixelRush artwork and controls. Two players can share a device for Chess and Four in a Row.</p>${classics.map(credit).join('')}
+<h2 id="licenses">Board classics and licenses</h2><p>These four games use open-source rules libraries with PixelRush artwork and controls. Play Chess and Four in a Row on one device or invite a friend to a private online room.</p>${classics.map(credit).join('')}
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
 informationPages(page,{email, advertising, sponsor, analytics});

@@ -58,3 +58,43 @@
 #detail:empty{min-height:1.3em}
 #tools:empty{min-height:51px}
 @media(min-width:801px){[data-title=sudoku] #tools:empty{min-height:141px}}
+
+/* Online rooms use the same board and control panel as local play. */
+#table:has(#onlinePanel) .choices{grid-template-columns:1.18fr 1.08fr .9fr}
+#table.online .panel>img{display:none}
+#table.online #tools:empty,#table.online:has(#lobby:not([hidden])) .readout,
+#table.online:has(#match:not([hidden]) #invite:not([hidden])) .readout{display:none}
+#table.online:has(#lobby:not([hidden])) #board{opacity:.68}
+#table.online:has(#lobby:not([hidden])) #board button{cursor:default}
+#onlinePanel,#lobby,#match,#invite,#chat{display:grid;gap:11px;min-width:0}
+#onlinePanel button{padding-inline:8px;font-size:14px}
+#onlinePanel small{color:#c5c5d7;font-size:13px;line-height:1.5}
+#onlinePanel small:empty,#messages:empty{display:none}
+#onlinePanel #roomNote{color:#ffd696}
+#lobby{padding:18px 0 4px}
+#lobby small,#invite{text-align:center}
+#joinRoom{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px}
+#onlinePanel input{min-width:0;width:100%;background:#10111b;border:1px solid #4d4f6b;border-radius:10px;padding:8px 12px;font-weight:650;font-size:16px}
+#roomCode{text-transform:uppercase;letter-spacing:1px}
+#roomCode::placeholder{text-transform:none;letter-spacing:normal;color:#abaac1}
+.or{display:flex;align-items:center;gap:10px;font-size:13px;color:#afaec6}
+.or:before,.or:after{content:'';height:1px;background:#45465c;flex:1}
+#invite,#chat{padding:16px;border-radius:16px;background:#11121e;border:1px solid #38394c}
+#codeText{font:clamp(19px,2vw,23px) Russo,DM,sans-serif;letter-spacing:.1em}
+#connection{display:flex;align-items:center;gap:9px;font-weight:750;font-size:15px}
+#connection:before{content:'';width:8px;height:8px;border-radius:50%;background:#ffbc5a;box-shadow:0 0 0 4px #ffbc5a1a;margin-left:4px}
+#connection.live:before{background:var(--lime);box-shadow:0 0 0 4px #baff5520}
+#messages{display:grid;gap:5px;font-size:14px;color:#dbd7f3;overflow-wrap:anywhere}
+#chat summary{cursor:pointer;color:var(--lime);font-weight:750;font-size:14px;padding:6px}
+#reactions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+#reactions button:nth-child(-n+4){grid-column:span 2;font-size:13px;padding:0}
+#reactions button:nth-child(n+5){font-size:20px}
+#onlinePanel #leaveRoom{background:transparent;border:1px solid #515369}
+#onlinePanel button:hover{filter:brightness(1.15)}
+@media(max-width:800px){
+  #onlinePanel,.online .readout{grid-column:1/-1}
+  .online:has(#lobby:not([hidden])) #tools{grid-row:1}
+  .online #onlinePanel{grid-row:3}
+  #lobby{padding-top:4px}
+  #table:has(#onlinePanel) .choices button{font-size:13px;padding:0}
+}

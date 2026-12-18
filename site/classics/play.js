@@ -1,5 +1,6 @@
 // Only the selected game's library is loaded.
 const board=$('#board'), tools=$('#tools'), reset=$('#reset');
+let online, applyRemote;
 let bot=true, locked=false, over=false, start, shortcut, pending;
 function status(title,detail,done=false){
   over=done;
@@ -35,8 +36,15 @@ function choices(labels,initial,select){
   });
 }
 function opponent(){
-  choices(['Computer','2 players'],bot?0:1,i=>{
-    if(bot!==(i===0)){bot=i===0;restart()}
+  const active=online.active;
+  if(active)bot=false;
+  reset.hidden=active;
+  if(online.seated)return;
+  choices(['Computer','2 players','Online'],active?2:bot?0:1,i=>{
+    if(i===(active?2:bot?0:1))return;
+    bot=i===0;
+    online.setActive(i===2);
+    restart();
   });
 }
 function reply(action){
@@ -46,7 +54,7 @@ function reply(action){
 function grid(width,height,play){
   board.style.setProperty('--cols',width);
   const cells=Array.from({length:width*height},(_,i)=>{
-    const b=button(board,'',()=>{if(!over&&!locked)play(i)});
+    const b=button(board,'',()=>{if(!over&&!locked&&(!online?.active||online.canMove()))play(i)});
     b.tabIndex=i?-1:0;
     b.onfocus=()=>cells.forEach(c=>c.tabIndex=c===b?0:-1);
     b.onkeydown=e=>{
@@ -76,6 +84,7 @@ function chess(Chess){
   opponent();
   const game=new Chess();
   const squares=Array.from({length:64},(_,i)=>'abcdefgh'[i%8]+(8-Math.floor(i/8)));
+  if(online.seat===1)squares.reverse();
   const cells=grid(8,8,select);
   let from,legal=[],last;
   function paint(){
@@ -96,7 +105,9 @@ function chess(Chess){
       mate?'Checkmate':end?(game.isStalemate()?'Stalemate':'Game drawn'):
       (game.isCheck()?'Check · ':'')+(last?'Last move '+last.san:'Choose a piece to begin'),end);
   }
-  function move(m){
+  applyRemote=str=>move({from:str.slice(0,2),to:str.slice(2,4),promotion:str[4]},true);
+  function move(m,remote=false){
+    if(online.active&&!remote)return online.move(m.from+m.to+(m.promotion||''));
     last=game.move(m);
     legal=[];from=null;paint();beep(over?880:last.captured?350:530);
     if(bot&&!over&&game.turn()==='b')reply(()=>{
@@ -158,7 +169,12 @@ function four(Game){
       b.ariaLabel='Column '+(c+1)+(names.length?', bottom up '+names.join(', '):', empty');
     });
   }
-  function drop(col){
+  applyRemote=col=>drop(col,true);
+  function drop(col,remote=false){
+    if(online.active&&!remote){
+      if(!game.currentBoard[0][col])online.move(col);
+      return;
+    }
     const result=game.playMove(col);
     if(result.status==='invalid')return;
     paint(result,col);beep(over?880:350+col*40);
@@ -283,7 +299,12 @@ async function boot(){
       await import('/vendor/minesweeper/minesweeper.js');
       start=()=>mines(window.minesweeper);break;
   }
+  if($('#onlinePanel')){
+    const {rooms}=await import('./online.js');
+    online=rooms({restart,apply:m=>applyRemote(m),toast});
+  }
   restart();
+  online?.resume();
   reset.onclick=restart;
   reset.disabled=false;
 }

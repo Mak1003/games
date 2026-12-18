@@ -45,6 +45,9 @@ ${inbox ? '<p>Email '+inbox+' for game support, privacy requests or licensing qu
     <p>Close the game tabs, open your browser’s site data settings, find this website and clear its stored data. This removes progress and settings on that browser. Repeat on other devices if needed. PixelRush can’t recover deleted saves.</p>
     <h2>Links you share</h2>
     <p>A challenge link can contain your selected games, level, course seed, score and pace. Anyone with the link can read those details. A copy can remain in your clipboard, browser history, messages or server logs after you clear your saves.</p>
+    <h2>Private game rooms</h2>
+    <p>Online Chess and Four in a Row use a room code, a random seat key saved in this tab and a temporary match record on Netlify. We store a hash of each key, the moves and up to eight recent preset messages with timestamps. Both players can see the moves and messages. No profile or free-text chat is required.</p>
+    <p>Share an invitation only with your opponent. Anyone with it can claim an open seat. The code can remain in browser history or messages. Rooms close after three hours and expired records are scheduled for daily deletion. Closing the tab can lose your seat. Browser data deletion does not erase a server record.</p>
     <h2>Hosting and support</h2>
     <p><a href="https://www.netlify.com/privacy/">Netlify</a> hosts the public site and receives requests to load pages and games. It may log your IP address, browser details, request time and URL for delivery and security. Netlify’s settings determine how long those logs are kept.</p>
     <p>Reports on GitHub are public and subject to <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">GitHub’s privacy statement</a>. Keep personal information out of reports.</p>
@@ -64,7 +67,7 @@ ${analytics?`<section id="analytics"><h2>Optional analytics</h2>
     <p>PixelRush is independently operated from India. These terms apply when you use PixelRush. If you disagree with them, please stop using the site.</p>
     <p>If you are under 18, please review these rules with a parent or guardian. Ask them to handle reports and questions. Keep personal information out of shared links and public reports.</p>
     <h2>Play and share fairly</h2>
-    <p>Games are free to play in your browser. You can send challenge links to friends. Scores are self-reported and have no cash value. Please don’t misrepresent results, impersonate others, send abusive reports or disrupt access for other players.</p>
+    <p>Games are free to play in your browser. You can send challenge links and private room invitations to friends. Respect your opponent and don’t spam reactions or share room codes publicly. Scores are self-reported and have no cash value. Please don’t misrepresent results, impersonate others, send abusive reports or disrupt access for other players.</p>
     <h2>Using the site</h2>
     <p>You can play, save progress on your device and share links to game pages. Don’t use bots to inflate traffic, scores or advertising clicks. Visit <a href="/contact/">Contact us</a> to report problems. Never publish another player’s information.</p>
     <h2>Games and ownership</h2>

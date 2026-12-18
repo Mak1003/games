@@ -1,31 +1,42 @@
 # PixelRush
 
-[Download the complete project](https://github.com/Mak1003/games/archive/refs/heads/main.zip) · [Browse game rules](site/catalog.js) · [Browser tests](tests/browser.cjs)
+[Download the complete project](https://github.com/Mak1003/games/archive/refs/heads/phase-2a.zip) · [Browse game rules](site/catalog.js) · [Browser tests](tests/browser.cjs)
 
 ![PixelRush skyline and neon racing car](site/assets/hero.webp)
 
-PixelRush is a static browser arcade with **50 games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The standard build loads its assets locally. It uses browser storage for favorites and arcade progress.
+PixelRush is a browser arcade with **50 games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The standard build loads its assets locally. It uses browser storage for favorites and arcade progress.
 
 ## Play locally
 
-Download and extract the ZIP or clone this repository. In the folder containing `package.json`, run the following with Python 3.
+Download and extract the ZIP or clone this repository. In the folder containing `package.json`, use Node.js 22.12+ to start the complete arcade with a temporary local PostgreSQL database.
 
 ```sh
-python3 scripts/serve.py
+npm ci
+npm start
 ```
 
-Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on another port. A web server is needed for the module imports, root-relative URLs and WebAssembly. Installing npm packages is optional for playing.
+Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on another port. A web server is needed for the module imports, root-relative URLs and WebAssembly. The local database runs in memory and resets when the server stops. Use two independent browser profiles to try an invitation. The Python 3 command `python3 scripts/serve.py` serves the static files only, without online rooms.
 
 ## What's included
 
 - **12 arcade games with 13 modes.** Sky Hop has Endless Run and Vertical Climb. The other games are Gem Rush, Shadow Dash, Canyon Loop, Rooftop Hoops, Slime Stack, Alpine Rally, Ramen Rush, Orbit Flip, Jelly Pairs, Goal Glow and Neon Drift. Five stages lead into endless play.
-- **Four board classics.** Chess and Four in a Row support computer opponents and two players on one device. Sudoku and Minesweeper are single-player.
+- **Four board classics.** Chess and Four in a Row support computer opponents and two players on one device or online through private rooms. Sudoku and Minesweeper are single-player.
 - **34 portable puzzles.** Each puzzle has a separate game page, instructions, keyboard support and touch controls. Only the selected puzzle loads its WebAssembly module.
 - **Daily Run** combines three arcade rounds of up to 20 seconds each. The lineup changes at midnight UTC. Custom challenges can be shared with a link. Challenge scores are self-reported.
 
+## Phase 2A private rooms
+
+In Chess or Four in a Row, choose **Online → Create private room**. Send the link or ten-character code to one friend. The friend opens the link and chooses **Join**, or enters the code in the same game. The host plays White or Gold. Use **Quick chat** for preset messages or emojis. A room lasts three hours. Reload in the original tab to recover a seat. Closing the tab may lose access.
+
+The [browser client](site/classics/online.js) checks for updates about every 1.5–3 seconds in active games. It backs off when idle, stops in hidden tabs and resumes on activity. [The server](server/rooms.mjs) checks a random seat credential, move number and legal moves using the bundled game libraries. PostgreSQL version checks prevent simultaneous updates from overwriting each other. The server stores hashes of seat keys, moves and up to eight quick messages. An expiry check blocks late access and a daily function deletes expired records.
+
+Run `npm run test:rooms` for isolated API checks. With the local server running and Chromium installed, run `npm run test:online` to exercise two independent browsers. The test creates real rooms at the configured `BASE_URL`, so use localhost by default.
+
+Deploy the entire repository to Netlify with Functions and Netlify Database available. Netlify applies the SQL migration in `netlify/database/migrations`. A static upload alone cannot serve `/api/rooms`. Keep database credentials out of the browser and Git. Monitor requests, compute and database usage in Netlify. Free allowances can run out, especially with many simultaneous rooms. Check data retention and access before sharing any preview with a database copy.
+
 ## Edit and rebuild
 
-Use Node.js 20 or newer. Run commands from the repository root.
+Use Node.js 22.12 or newer. Run commands from the repository root.
 
 | File or directory | Purpose |
 | --- | --- |
@@ -81,7 +92,7 @@ See [Phase 1C setup](LAUNCH.md#phase-1c-search-and-measurement) for Search Conso
 
 ### Netlify
 
-When connecting the existing GitHub repository, use the repository root as the base directory. [netlify.toml](netlify.toml) selects Node.js 22, runs `node build.js && npm test` and publishes `site/`. The build uses Netlify’s primary HTTPS address for canonical links and the sitemap unless you supply a different `SITE_URL`. Keep the build command enabled so that Netlify generates these files for the assigned address. Ads and analytics are off by default.
+When connecting the existing GitHub repository, use the repository root as the base directory. [netlify.toml](netlify.toml) selects Node.js 22, checks that production has a database connection, runs `node build.js && npm test` and publishes `site/`. The build uses Netlify’s primary HTTPS address for canonical links and the sitemap unless you supply a different `SITE_URL`. Keep the build command enabled so that Netlify generates these files for the assigned address. Ads and analytics are off by default.
 
 The generated [site/_headers](site/_headers) applies security headers and the WebAssembly content type. Netlify branch deploys and deploy previews add an HTTP noindex directive and omit advertising, even if production ad variables are available. The preview URL is still reachable by anyone allowed by your Netlify access settings.
 

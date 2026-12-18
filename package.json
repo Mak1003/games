@@ -4,18 +4,24 @@
   "private": true,
   "scripts": {
     "build": "node build.js",
-    "start": "python3 scripts/serve.py",
+    "start": "node scripts/local.mjs",
     "social": "node scripts/social.cjs",
     "art": "node scripts/art.cjs",
     "test": "node tests/site.cjs && node tests/production.cjs",
     "test:browser": "node tests/browser.cjs",
+    "test:rooms": "node tests/rooms.mjs",
+    "test:online": "node tests/online.cjs",
     "test:analytics": "node tests/analytics.cjs",
     "test:ads": "node tests/ads.cjs",
     "test:performance": "node tests/performance.cjs",
     "test:hosted": "node tests/hosted.cjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17",
     "playwright": "^1.52.0",
     "web-vitals": "^6.2.3"
+  },
+  "dependencies": {
+    "@netlify/database": "^2.0.5"
   }
 }
