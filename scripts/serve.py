@@ -33,5 +33,5 @@ class Preview(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "3000"))
     with ThreadingHTTPServer(("127.0.0.1", port), Preview) as server:
-        print(f"PixelRush is running at http://127.0.0.1:{port}", flush=True)
+        print(f"PlayingMonkey is running at http://127.0.0.1:{port}", flush=True)
         server.serve_forever()

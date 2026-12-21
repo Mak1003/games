@@ -67,12 +67,12 @@ const partner=sponsor
   ? `<aside class="ad">Advertisement <a rel="sponsored noreferrer" target="_blank" href="${esc(landing)}">${esc(sponsor)} ↗</a></aside>`
   : advertising ? `<aside class="ad" hidden id="ad" data-client="${pub}" data-slot="${slot}" aria-label="Advertisement">Advertisement</aside><script defer src="/consent.js"></script>` : '';
 const urls=[];
-const brand=`<a href="/" class="brand"><img width="38" height="32" src="/assets/logo.svg" alt="">PixelRush</a>`;
+const brand=`<a href="/" class="brand"><img width="44" height="44" src="/assets/playing-monkey.svg" alt=""><span>Playing<span>Monkey</span></span></a>`;
 const navigation=[['/','compass','Discover'],['/daily-run/','bolt','Daily Run'],['/favorites/','heart','Favorites']];
 const analyticsPrompt=`<dialog id="analyticsPrompt" aria-labelledby="analyticsTitle" aria-describedby="analyticsInfo analyticsRemember" data-nosnippet>
   <button class="circle" id="analyticsLater" aria-label="Ask again on refresh or next visit" title="Ask again on refresh or next visit">${ico('close')}</button>
-  <div class="analyticsLabel"><img src="/assets/logo.svg" width="30" height="25" alt="">Optional analytics</div>
-  <h2 id="analyticsTitle" tabindex="-1" autofocus>Help improve PixelRush?</h2>
+  <div class="analyticsLabel"><img src="/assets/playing-monkey.svg" width="32" height="32" alt="">Optional analytics</div>
+  <h2 id="analyticsTitle" tabindex="-1" autofocus>Help improve PlayingMonkey?</h2>
   <p id="analyticsInfo">Can we use Google Analytics cookies to monitor which game pages people visit and how long they stay?</p>
   <p id="analyticsRemember">We’ll remember your choice in this browser. If you choose 24 hours, we’ll ask again later. Analytics stays off unless you turn it on.</p>
   <div class="analyticsActions">
@@ -87,9 +87,10 @@ function page(path,title,description,body,g){
   const list=category?library.filter(game=>game.cat===category):path==='/games/'?library:null;
   const cardId=g?.id || category?.toLowerCase() || (path==='/daily-run/'?'daily-run':'home');
   const image=origin+'/assets/share/'+cardId+'.jpg';
-  const imageAlt=esc((g?.name || (category && category+' games') || (path==='/daily-run/'?'Daily Run':'Free browser games'))+' on PixelRush');
+  const imageAlt=esc((g?.name || (category && category+' games') || (path==='/daily-run/'?'Daily Run':'Free browser games'))+' on PlayingMonkey');
   const schema={'@context':'https://schema.org','@type':g?'VideoGame':list?'CollectionPage':'WebPage',name:g?g.name:title,url:origin+path,image,description,isAccessibleForFree:true,
     ...(g?{genre:g.cat,gamePlatform:'Web browser',operatingSystem:'Any',applicationCategory:'Game',playMode:g.duel?['SinglePlayer','MultiPlayer']:'SinglePlayer'}:{})};
+  if(path==='/') schema.isPartOf={'@type':'WebSite',name:'PlayingMonkey',alternateName:'Playing Monkey',url:origin+'/'};
   if(list) schema.mainEntity={'@type':'ItemList',numberOfItems:list.length,
     itemListElement:list.map((game,i)=>({'@type':'ListItem',position:i+1,name:game.name,url:origin+game.url}))};
   const scripts=g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['runner','levels','engine']:[];
@@ -100,17 +101,17 @@ function page(path,title,description,body,g){
   write(missing?path:path+'index.html',`<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} | PixelRush</title><meta name="description" content="${esc(description)}"><meta name="theme-color" content="#0e0f12">
+<title>${esc(title)} | PlayingMonkey</title><meta name="description" content="${esc(description)}"><meta name="theme-color" content="#0e0f12">
 ${origin && indexable?`<link rel="canonical" href="${origin+path}">`:''}${!indexable?'<meta name="robots" content="noindex">':''}
 ${path==='/' && google?`<meta name="google-site-verification" content="${google}">`:''}
 ${path==='/' && bing?`<meta name="msvalidate.01" content="${bing}">`:''}
 ${pub && indexable?`<meta name="google-adsense-account" content="${pub}">`:''}
-<meta property="og:title" content="${esc(title)} | PixelRush"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${image}"><meta property="og:url" content="${origin+path}"><meta property="og:type" content="website">
-<meta property="og:site_name" content="PixelRush"><meta property="og:image:alt" content="${imageAlt}">
+<meta property="og:title" content="${esc(title)} | PlayingMonkey"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${image}"><meta property="og:url" content="${origin+path}"><meta property="og:type" content="website">
+<meta property="og:site_name" content="PlayingMonkey"><meta property="og:image:alt" content="${imageAlt}">
 <meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${image}"><meta name="twitter:image:alt" content="${imageAlt}">
 ${analytics && indexable?`<script defer src="/analytics.js" data-id="${analytics}"></script>`:''}
-<link rel="icon" href="/assets/logo.svg"><link rel="preload" as="font" href="/assets/dm-sans.woff2" crossorigin>
+<link rel="icon" href="/assets/playing-monkey.svg"><link rel="preload" as="font" href="/assets/dm-sans.woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/russo-one.woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">${css}
 <script type="application/ld+json">${JSON.stringify(schema)}</script>
@@ -214,9 +215,9 @@ ${g.keypad?`<div class="pad">${[1,2,3,4,5,6,7,8,9,'Erase'].map(n=>`<button data-
 ${g.duel?'<h2>Play a friend online</h2><p>Choose Online and create a private room. Send the link or code to one friend. They can open the link and press Join, or enter the code in this game. The host moves first. Use Quick chat to send preset messages and emojis.</p><p>Rooms last three hours. Refresh in the same tab to reconnect. Leaving ends the room for both players. For one screen, choose 2 players.</p>':''}${g.group?'<p>Restart restores the starting position. Press N for a new board or U to undo a move. Use the board picker to try other variations where available.</p>':''}
 ${gameGuide(g)}<h2>Game credits</h2>${g.group?puzzleCredit:credit(g)}</div></div>`+next(g,g.group?puzzles:[...classics,catalog[2]]),g);
 }
-page('/about/','About PixelRush','Learn about our games, daily challenges, credits and licenses.',`<article class="game copy"><h1>About PixelRush</h1><p>Choose from 50 free games with no account or download. Try a quick arcade run, share a challenge or take your time with a puzzle.</p>
+page('/about/','About PlayingMonkey','Learn about our games, daily challenges, credits and licenses.',`<article class="game copy"><h1>About PlayingMonkey</h1><p><strong>Less work. More monkey business.</strong></p><p>Choose from 50 free games with no account or download. Try a quick arcade run, share a challenge or take your time with a puzzle.</p>
 <h2>Daily challenges</h2><p>Daily Run combines three of our 12 arcade games. Pick a custom lineup and race your friends on the same course. Scores are self-reported and saved in your browser.</p>
-<h2 id="licenses">Board classics and licenses</h2><p>These four games use open-source rules libraries with PixelRush artwork and controls. Play Chess and Four in a Row on one device or invite a friend to a private online room.</p>${classics.map(credit).join('')}
+<h2 id="licenses">Board classics and licenses</h2><p>These four games use open-source rules libraries with PlayingMonkey artwork and controls. Play Chess and Four in a Row on one device or invite a friend to a private online room.</p>${classics.map(credit).join('')}
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
 informationPages(page,{email, advertising, sponsor, analytics});

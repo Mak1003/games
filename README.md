@@ -1,10 +1,12 @@
-# PixelRush
+# PlayingMonkey
 
-[Download the complete project](https://github.com/Mak1003/games/archive/refs/heads/phase-2a.zip) · [Browse game rules](site/catalog.js) · [Browser tests](tests/browser.cjs)
+[Download the complete project](https://github.com/Mak1003/games/archive/refs/heads/rebrand/playing-monkey.zip) · [Browse game rules](site/catalog.js) · [Browser tests](tests/browser.cjs)
 
-![PixelRush skyline and neon racing car](site/assets/hero.webp)
+![PlayingMonkey skyline and neon racing car](site/assets/hero.webp)
 
-PixelRush is a browser arcade with **50 games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The standard build loads its assets locally. It uses browser storage for favorites and arcade progress.
+PlayingMonkey is a browser arcade with **50 games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The standard build loads its assets locally. It uses browser storage for favorites and arcade progress.
+
+The existing Netlify address and the internal `pixelrush` storage keys remain in place so bookmarks, saves, analytics preferences and private room access survive the rename.
 
 ## Play locally
 
@@ -125,7 +127,7 @@ Run `npm run test:ads` with the browser dependencies installed. The test uses a 
 Keep the license files and attributions with redistributed copies. The [About page](site/about/index.html) and individual game pages carry credits.
 
 - [chess.js](site/vendor/chess.js/LICENSE.txt) uses BSD-2-Clause. [sudoku-core](site/vendor/sudoku-core/LICENSE.txt), [four-in-a-row](site/vendor/four-in-a-row/LICENSE.txt) and [minesweeper](site/vendor/minesweeper/LICENSE.txt) use MIT. See [versions and upstream package hashes](site/vendor/sources.json).
-- The 34 puzzle modules come from [Simon Tatham’s Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/). See the [MIT notice](site/vendor/sgt/LICENSE.txt), [Emscripten](site/vendor/sgt/EMSCRIPTEN-LICENSE.txt), [musl](site/vendor/sgt/MUSL-COPYRIGHT.txt) and [source and module hashes](site/vendor/sgt/sources.json). PixelRush uses an adapted shared loader and a separate frame per board.
+- The 34 puzzle modules come from [Simon Tatham’s Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/). See the [MIT notice](site/vendor/sgt/LICENSE.txt), [Emscripten](site/vendor/sgt/EMSCRIPTEN-LICENSE.txt), [musl](site/vendor/sgt/MUSL-COPYRIGHT.txt) and [source and module hashes](site/vendor/sgt/sources.json). PlayingMonkey uses an adapted shared loader and a separate frame per board.
 - [DM Sans](site/assets/dm-sans-LICENSE.txt) and [Russo One](site/assets/russo-one-LICENSE.txt) use the SIL Open Font License.
 
 These terms apply to their respective components only.

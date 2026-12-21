@@ -92,7 +92,7 @@ export async function handleRoom(request, openStore) {
   if (request.method!=='POST') return fail(405,'Use POST.');
   if (request.headers.get('content-type')?.split(';')[0]!=='application/json') return fail(415,'Use JSON.');
   const origin=request.headers.get('origin');
-  if (origin && origin!==new URL(request.url).origin) return fail(403,'Open PixelRush to play.');
+  if (origin && origin!==new URL(request.url).origin) return fail(403,'Open PlayingMonkey to play.');
   if (Number(request.headers.get('content-length'))>1024) return fail(413,'Message too large.');
   let data;
   try {

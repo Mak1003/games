@@ -31,18 +31,18 @@ ${inbox ? '<p>Email '+inbox+' for game support, privacy requests or licensing qu
     ${inbox ? '' : '<p>We don’t have a private support inbox yet. Please keep personal requests off the public issue tracker.</p>'}
     <p>See <a href="/privacy/#remove">how to remove your saved data</a> or <a href="/about/#licenses">check game credits and licenses</a>.</p>
     <h2>Missing your progress?</h2>
-    <p>Try the browser and device where you played. Private windows and other browser profiles have separate saves. PixelRush has no server backup to restore cleared scores.</p>
+    <p>Try the browser and device where you played. Private windows and other browser profiles have separate saves. PlayingMonkey has no server backup to restore cleared scores.</p>
     </article>`);
 
-  page('/privacy/', 'Privacy', 'What stays in your browser, what a shared challenge reveals and how to remove PixelRush data.',
+  page('/privacy/', 'Privacy', 'What stays in your browser, what a shared challenge reveals and how to remove PlayingMonkey data.',
     intro('Your data','Privacy')+`
-    <p>PixelRush works without an account. You can <a href="#remove">clear your saves</a>${analytics?', <a href="#analytics">change analytics settings</a>':''} or <a href="#requests">ask a privacy question</a>.</p>
+    <p>PlayingMonkey works without an account. You can <a href="#remove">clear your saves</a>${analytics?', <a href="#analytics">change analytics settings</a>':''} or <a href="#requests">ask a privacy question</a>.</p>
     <h2>Players and families</h2>
-    <p>PixelRush is run by an independent operator in India for teens and adults. The games are not designed for younger children. You don’t need to tell us your name, age or address to play. If you’re under 18, ask a parent or guardian for help before sharing links, sending email or visiting another website.</p>
+    <p>PlayingMonkey is run by an independent operator in India for teens and adults. The games are not designed for younger children. You don’t need to tell us your name, age or address to play. If you’re under 18, ask a parent or guardian for help before sharing links, sending email or visiting another website.</p>
     <h2>What stays on your device</h2>
-    <p>PixelRush uses local storage for favorites, sound settings, best scores, unlocked levels and round counts. Some puzzle boards also save preferences. These records stay until you or the browser clear them. Anyone using the same browser profile can see them.</p>
+    <p>PlayingMonkey uses local storage for favorites, sound settings, best scores, unlocked levels and round counts. Some puzzle boards also save preferences. These records stay until you or the browser clear them. Anyone using the same browser profile can see them.</p>
     <h2 id="remove">Remove your saved data</h2>
-    <p>Close the game tabs, open your browser’s site data settings, find this website and clear its stored data. This removes progress and settings on that browser. Repeat on other devices if needed. PixelRush can’t recover deleted saves.</p>
+    <p>Close the game tabs, open your browser’s site data settings, find this website and clear its stored data. This removes progress and settings on that browser. Repeat on other devices if needed. PlayingMonkey can’t recover deleted saves.</p>
     <h2>Links you share</h2>
     <p>A challenge link can contain your selected games, level, course seed, score and pace. Anyone with the link can read those details. A copy can remain in your clipboard, browser history, messages or server logs after you clear your saves.</p>
     <h2>Private game rooms</h2>
@@ -62,9 +62,9 @@ ${analytics?`<section id="analytics"><h2>Optional analytics</h2>
     <h2 id="requests">Privacy questions</h2><p>${inbox ? 'To ask about access, corrections or deletion, email '+inbox+'. Tell us which information you mean and where you shared it. A parent or guardian can contact us about a child’s information. Clearing browser data won’t delete messages you sent us.'  : 'There is currently no private support inbox. Check <a href="/contact/">Contact us</a> for available support options.'}</p>
     </article>`);
 
-  page('/terms/', 'Terms and conditions', 'Rules for playing PixelRush, sharing challenges, saving scores and using licensed games.',
-    intro('Playing on PixelRush','Terms and conditions')+`
-    <p>PixelRush is independently operated from India. These terms apply when you use PixelRush. If you disagree with them, please stop using the site.</p>
+  page('/terms/', 'Terms and conditions', 'Rules for playing PlayingMonkey, sharing challenges, saving scores and using licensed games.',
+    intro('Playing on PlayingMonkey','Terms and conditions')+`
+    <p>PlayingMonkey is independently operated from India. These terms apply when you use PlayingMonkey. If you disagree with them, please stop using the site.</p>
     <p>If you are under 18, please review these rules with a parent or guardian. Ask them to handle reports and questions. Keep personal information out of shared links and public reports.</p>
     <h2>Play and share fairly</h2>
     <p>Games are free to play in your browser. You can send challenge links and private room invitations to friends. Respect your opponent and don’t spam reactions or share room codes publicly. Scores are self-reported and have no cash value. Please don’t misrepresent results, impersonate others, send abusive reports or disrupt access for other players.</p>
@@ -80,7 +80,7 @@ ${analytics?`<section id="analytics"><h2>Optional analytics</h2>
     <p>${inbox ? 'Email '+inbox+' with questions about these terms or to report a rights issue.' : 'Visit <a href="/contact/">Contact us</a> for help.'} These terms leave your mandatory consumer rights intact.</p>
     </article>`);
 
-  page('/404.html','Page not found','Find another game or return to PixelRush.',`
+  page('/404.html','Page not found','Find another game or return to PlayingMonkey.',`
     <section class="lost"><div class="eyebrow">Error 404</div><h1>Page not found</h1>
     <p>This link may be out of date. Find your game in the library or try today’s three-game challenge.</p>
     <div class="actions"><a class="primary" href="/games/">Browse games</a><a class="secondary" href="/daily-run/">Daily Run</a></div></section>`);

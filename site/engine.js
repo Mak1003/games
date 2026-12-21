@@ -1882,10 +1882,12 @@ async function saveCard() {
   gradient.addColorStop(1, '#09091c');
   c.fillStyle = gradient;
   c.fillRect(0, 0, 1200, 630);
-  c.drawImage($('.brand img'), 55, 47, 61, 52);
+  c.drawImage($('.brand img'), 52, 39, 66, 66);
   c.fillStyle = 'white';
-  c.font = '900 46px DM';
-  c.fillText('PixelRush', 132, 88);
+  c.font = '44px Russo, DM, sans-serif';
+  c.fillText('Playing', 131, 88);
+  c.fillStyle = '#baff55';
+  c.fillText('Monkey', 131 + c.measureText('Playing').width, 88);
   c.font = '800 34px DM';
   c.fillStyle = '#baff55';
   c.fillText(
@@ -1913,6 +1915,6 @@ async function saveCard() {
   }
   const link = document.createElement('a');
   link.href = card.toDataURL('image/png');
-  link.download = 'PixelRush-' + total + '.png';
+  link.download = 'PlayingMonkey-' + total + '.png';
   link.click();
 }

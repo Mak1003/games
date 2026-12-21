@@ -25,6 +25,13 @@ for (const [i,g] of library.entries()) {
 for (const entry of fs.readdirSync(root,{recursive:true})) {
   if (!entry.endsWith('.html')) continue;
   const page = read(entry);
+  // Embedded puzzle documents have their own board titles.
+  if (path.basename(entry) !== 'board.html') {
+    assert.match(page, /<title>[^<]+ \| PlayingMonkey<\/title>/, entry);
+    assert.match(page, /property="og:site_name" content="PlayingMonkey"/, entry);
+    assert.ok(page.includes('rel="icon" href="/assets/playing-monkey.svg"'), entry);
+  }
+  assert.doesNotMatch(page, /PixelRush/, entry);
   assert.doesNotMatch(page, /Download source|github\.com\/Mak1003\/games\/archive\//i, entry);
   for (const [,link] of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const url = new URL(link, 'http://localhost/'+entry);

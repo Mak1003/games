@@ -33,4 +33,4 @@ createServer(async(req,res)=>{
     res.writeHead(404,{'Content-Type':'text/html'});
     res.end(await readFile('site/404.html'));
   }
-}).listen(port,'127.0.0.1',()=>console.log('PixelRush ready at http://127.0.0.1:'+port));
+}).listen(port,'127.0.0.1',()=>console.log('PlayingMonkey ready at http://127.0.0.1:'+port));

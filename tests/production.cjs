@@ -36,6 +36,9 @@ try {
     assert.doesNotMatch(page,/noindex|adsbygoogle|consent\.js/);
     const schema=JSON.parse(page.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1]);
     assert.equal(schema.url,origin+route);
+    if(route==='/') assert.deepEqual(schema.isPartOf,{
+      '@type':'WebSite',name:'PlayingMonkey',alternateName:'Playing Monkey',url:origin+'/'
+    });
     titles.add(page.match(/<title>([^<]+)<\/title>/)[1]);
     descriptions.add(schema.description);
     images.add(schema.image);

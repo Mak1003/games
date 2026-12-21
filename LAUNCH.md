@@ -1,11 +1,11 @@
-# PixelRush release checklist
+# PlayingMonkey release checklist
 
-PixelRush serves 50 static game pages and uses Netlify Functions and Netlify Blobs for private online matches. Publishing, connecting a domain, enabling tracking and requesting ads are separate steps. The default build keeps ads and analytics off.
+PlayingMonkey serves 50 static game pages and uses Netlify Functions and Netlify Blobs for private online matches. Publishing, connecting a domain, enabling tracking and requesting ads are separate steps. The default build keeps ads and analytics off.
 
 ## Before publishing
 
 - [ ] Review the [terms](site/terms/index.html) and [privacy notice](site/privacy/index.html) against the actual business identity, countries served, age groups, hosting provider, log retention and contact arrangements. These are draft site policies. Get jurisdiction-specific advice where needed.
-- [x] Configure the public support inbox through `SUPPORT_EMAIL` on Netlify. The operator is based in India. PixelRush is designed for teens and adults. The privacy page discloses that support emails have no fixed retention period.
+- [x] Configure the public support inbox through `SUPPORT_EMAIL` on Netlify. The operator is based in India. PlayingMonkey is designed for teens and adults. The privacy page discloses that support emails have no fixed retention period.
 - [ ] Set a retention policy for support correspondence, ensure it works in the mailbox and update the notice when it changes.
 - [ ] Use Safari on a physical iPhone and Chrome on a physical Android device. Check portrait and landscape, input near screen edges, sound after the first tap, pause and resume after switching apps, fullscreen exit and returning from a shared link.
 - [ ] On each device, try a jump and duck in Sky Hop, hold and steer in Vertical Climb, double jump in Shadow Dash, serve a Ramen Rush order, tap a Gem Rush group, play a Daily Run, enter a Sudoku number and drag a piece in Pegs. Confirm that favorites survive reloading and that the menu stays reachable at larger text sizes.
@@ -79,7 +79,7 @@ Verify both properties, use Search Console’s Change of Address tool when eligi
 
 - Review the [privacy notice](https://pixelrush-u1ni.netlify.app/privacy/), operator disclosures, audience, age requirements and lawful processing for each market. The site collects no age declaration. All manual units request [Google teen-restricted treatment](https://support.google.com/adsense/answer/3248194?hl=en) with `data-tag-for-age-treatment="2"`. Reassess if the site’s content or marketing targets younger children. This setting does not verify age or parental permission.
 - In AdSense **Privacy & messaging**, configure and publish [Google’s certified consent solution](https://support.google.com/adsense/answer/10960768?hl=en) for the regions served. Link to the public privacy notice. Include consent, refusal and options. Configure Google consent mode for ad storage and ad user data. Review US state messages and opt-out controls where applicable. Keep GA4 consent separate. Resolve any required age or parental checks before serving.
-- Disable Auto ads, including overlays and interstitials. Create one responsive display unit. PixelRush limits it to the bottom of the homepage and game library with an Advertisement label and space from controls. Games and Daily Run have no units. See [Google’s guidance for games](https://support.google.com/adsense/answer/2768340?hl=en).
+- Disable Auto ads, including overlays and interstitials. Create one responsive display unit. PlayingMonkey limits it to the bottom of the homepage and game library with an Advertisement label and space from controls. Games and Daily Run have no units. See [Google’s guidance for games](https://support.google.com/adsense/answer/2768340?hl=en).
 - Test the published message with Google’s preview tools. When enabled, the Google tag loads to start Privacy & messaging. [The callback](https://developers.google.com/funding-choices/fc-api-docs) must report explicit grants for both ad storage and ad user data before a manual unit is created. Missing, unconfigured and non-applicable signals skip the unit, including in regions without a message. Global Privacy Control suppresses the tag. **Ad choices** in the footer reopens the Google message where available. Check refusal, withdrawal and any regional opt-outs with real devices. Never click your own ads.
 - Run `npm test`, `npm run test:ads` and the physical-device checks above. After approval and consent testing, configure the numeric `ADSENSE_SLOT` and `ADSENSE_ENABLED=true` in production and rebuild. Monitor layout, ad quality and invalid traffic. To pause, set `ADSENSE_ENABLED=false` and rebuild. Keep the publisher ID for verification.
 

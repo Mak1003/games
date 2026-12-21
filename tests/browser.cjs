@@ -48,6 +48,23 @@ async function suite(browser,phone,set){
     await page.waitForURL(base+'/games/strategy/');
     console.log(label,'category navigation passed');
   }
+  async function branding(){
+    await go('/');
+    try{
+      await page.evaluate(()=>document.fonts.ready);
+      assert.deepEqual(await loc('.brand').allTextContents(),['PlayingMonkey','PlayingMonkey']);
+      for(const width of (phone?[320,360,390]:[701,768,941,1001,1081,1161,1366])){
+        await page.setViewportSize({...viewport,width});
+        assert.ok(await page.evaluate(()=>{
+          const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+          return rect('.tools').right<=rect('.top').right+1 &&
+            rect('.brand').right<rect('.tools').left &&
+            rect('nav a[href="/daily-run/"]').height<=rect('nav a[href="/"]').height+1;
+        }),'Header at '+width+'px');
+      }
+    }finally{await page.setViewportSize(viewport)}
+    console.log(label,'branding passed');
+  }
   async function information(){
     await go('/');
     for (const [path,name] of [['contact','Contact us'],['privacy','Privacy'],['terms','Terms and conditions']]) {
@@ -266,6 +283,7 @@ async function suite(browser,phone,set){
   try{
     if(set===0){
       for(const g of [...catalog,{url:'/games/sky-hop/?mode=climb',i:12}])await check(g.id||'climb',()=>arcade(g));
+      await check('branding',branding);
       await check('info',information);
       await check('categories',categories);
       await check('daily',daily);

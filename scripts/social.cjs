@@ -23,11 +23,11 @@ const cards=[
     @font-face{font-family:Russo;src:url('${asset('russo-one.woff2')}')}
     @font-face{font-family:DM;src:url('${asset('dm-sans.woff2')}')}
     body{margin:0;background:radial-gradient(ellipse at 35% 100%,#39215e,transparent 76%),#0e0f14;color:white;font:38px Russo}
-    header{position:absolute;top:62px;left:64px;display:flex;align-items:center;gap:12px}
+    header{position:absolute;top:52px;left:60px;display:flex;align-items:center;gap:12px}
     main{position:absolute;left:64px;top:155px;height:295px;width:465px;display:flex;align-items:center;line-height:1.06;letter-spacing:-2px;font-size:82px}
     #art{position:absolute;top:75px;right:-52px;width:700px;height:480px;border-radius:48px;object-fit:cover;box-shadow:0 0 0 2px #ffffff33,0 24px 68px #0006;transform:rotate(-5deg)}
     footer{position:absolute;left:64px;bottom:72px;font:800 31px DM;color:#baff55}
-    </style><img id="art"><header><img width="52" src="${asset('logo.svg')}">PixelRush</header><main></main><footer></footer>`);
+    </style><img id="art"><header><img width="66" src="${asset('playing-monkey.svg')}"><span>Playing<span style="color:#baff55">Monkey</span></span></header><main></main><footer></footer>`);
     for(const [id,name,label,art] of cards){
       await page.evaluate(async({name,label,src})=>{
         const main=document.querySelector('main'),img=document.querySelector('#art');

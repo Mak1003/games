@@ -32,6 +32,7 @@ async function verify() {
       assert.match(response.headers.get('content-type'),/^text\/html/);
       assert.doesNotMatch(response.headers.get('x-robots-tag')||'',/noindex/i);
       const page=await response.text();
+      assert.ok(page.includes('property="og:site_name" content="PlayingMonkey"'),path);
       if (process.env.ADSENSE_ENABLED!=='true' || !['/','/games/'].includes(path))
         assert.doesNotMatch(page,/id="ad"|consent\.js|adsbygoogle|googlesyndication/,path);
       if (process.env.SUPPORT_EMAIL && ['/contact/','/privacy/','/terms/'].includes(path))
