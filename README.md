@@ -6,7 +6,7 @@
 
 PlayingMonkey is a browser arcade with **50 games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The standard build loads its assets locally. It uses browser storage for favorites and arcade progress.
 
-The existing Netlify address and the internal `pixelrush` storage keys remain in place so bookmarks, saves, analytics preferences and private room access survive the rename.
+The live arcade is at [playingmonkey.netlify.app](https://playingmonkey.netlify.app/). Browser saves and analytics choices belong to each web address. Players start fresh on the new address and need new invitations for multiplayer rooms. The internal `pixelrush` storage keys remain unchanged.
 
 ## Play locally
 
