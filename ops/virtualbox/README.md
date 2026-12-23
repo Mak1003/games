@@ -26,7 +26,7 @@ Start the VM. If you used the script, the VM should already be running. If a com
 
 ## Install Ubuntu
 
-Use Ubuntu Server, DHCP and the default mirror. For guided storage confirm **only the new 80 GB virtual disk** is selected. Use hostname `playingmonkey-server`, username `pmadmin` and a unique password. Select **Install OpenSSH server**. No extra server snaps are needed during installation. If prompted, remove the ISO from **Devices → Optical Drives**, then reboot.
+Use Ubuntu Server, DHCP and the default mirror. For guided storage confirm **only the new 80 GB virtual disk** is selected. Use hostname `playingmonkey-server`, username `mak` and a unique password. Select **Install OpenSSH server**. No extra server snaps are needed during installation. If prompted, remove the ISO from **Devices → Optical Drives**, then reboot.
 
 Log in at the **VirtualBox console** and run these commands. The SSH host keys are created inside this VM. Never copy a private host key outside it.
 
@@ -50,12 +50,12 @@ Keep the displayed SHA256 fingerprint for comparison. If Ubuntu requests a reboo
 In **Windows PowerShell** run the following. Keep the window open for the private website tunnel.
 
 ```powershell
-ssh -o HostKeyAlgorithms=ssh-ed25519 -o ExitOnForwardFailure=yes -p 2223 -L 127.0.0.1:3030:127.0.0.1:3000 pmadmin@127.0.0.1
+ssh -o HostKeyAlgorithms=ssh-ed25519 -o ExitOnForwardFailure=yes -p 2223 -L 127.0.0.1:3030:127.0.0.1:3000 mak@127.0.0.1
 ```
 
 Only accept a first connection if the host fingerprint matches the Ubuntu console. If it differs, stop and check the forwarding rule and VM. Enter your password in the terminal only. The guest's NAT address (often 10.0.2.15) is not needed here.
 
-## Test the current arcade
+## Install the private arcade as a user service
 
 In the new Ubuntu SSH session, use the Node.js 24 LTS snap on a standard Ubuntu Server installation with snapd. The remaining commands run as your regular account.
 
@@ -63,15 +63,35 @@ In the new Ubuntu SSH session, use the Node.js 24 LTS snap on a standard Ubuntu 
 sudo snap install node --classic --channel=24/stable
 export PATH="/snap/bin:$PATH"
 node --version
-git clone --depth 1 --branch main https://github.com/Mak1003/games.git "$HOME/playingmonkey"
+git clone --depth 1 --branch server/virtualbox https://github.com/Mak1003/games.git "$HOME/playingmonkey"
 cd "$HOME/playingmonkey"
-npm ci
-npm run build
-npm test
-npm run test:rooms
-npm start
+bash ops/virtualbox/setup.sh
 ```
 
-Open [the private arcade](http://127.0.0.1:3030/) on Windows. Test Chess or Four in a Row in two separate browser profiles using the invite link. Both profiles must be on this Windows PC for this test. Stop with Ctrl+C and then `exit` when finished.
+Proceed once the script reports that PlayingMonkey is running. It installs locked dependencies, builds the site, runs the tests, verifies the unit and starts a user service. Run the following to start your user services automatically when Ubuntu boots and keep them running after logout.
 
-The preview uses the repository's local server. It runs while the process is open and stores rooms in memory. A restart clears those rooms. Keep this server private. Before any public migration, prepare persistent storage, service startup, HTTPS, rate limits, backups and recovery tests. No changes to the live website are part of this setup.
+```bash
+sudo loginctl enable-linger "$(whoami)"
+loginctl show-user "$(whoami)" -p Linger
+systemctl --user is-enabled playingmonkey
+systemctl --user is-active playingmonkey
+```
+
+Expect `Linger=yes`, `enabled` and `active`. Ubuntu must be running. Windows does not start the VirtualBox VM automatically with these steps.
+
+### Reach the server after SSH key setup
+
+In a separate Windows PowerShell window, use your own SSH key filename and Ubuntu user. Leave this window open. A silent terminal after the key passphrase is normal.
+
+```powershell
+ssh -N -i "$HOME\.ssh\playingmonkey" -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -p 2223 -L 127.0.0.1:3030:127.0.0.1:3000 mak@127.0.0.1
+```
+
+If the earlier SSH connection already forwards port 3030, use that connection instead. Open [the private arcade](http://127.0.0.1:3030/) on Windows. Test Chess or Four in a Row in two separate browser profiles using the invite link. Both profiles must be on this Windows PC. During a match, run `systemctl --user restart playingmonkey` in Ubuntu, then refresh the same tabs to check recovery. Ctrl+C in the tunnel window closes private access from Windows. The service keeps running.
+
+### Operations
+
+- The service uses SQLite at `~/.local/state/playingmonkey/rooms.sqlite` outside the web root. Rooms retain their original three-hour lifetime. Expired snapshots are removed at startup and hourly. Treat the database as private. The existing `npm start` command still uses temporary in-memory rooms.
+- Check errors with `journalctl --user -u playingmonkey -n 30 --no-pager`. To stop the service and disable future starts, use `systemctl --user disable --now playingmonkey`. This preserves the database.
+- To update an existing checkout of this branch, run `git pull --ff-only` in `~/playingmonkey` and rerun `bash ops/virtualbox/setup.sh`. A changed service file requires manual review.
+- Keep this server private. Do not forward port 3000 on your router. Public deployment still needs HTTPS, rate limits, backups, recovery tests and a review of the hosting and privacy configuration. Live Netlify rooms and accounts are separate.

@@ -1,0 +1,14 @@
+[Unit]
+Description=PlayingMonkey private arcade
+
+[Service]
+WorkingDirectory=%h/playingmonkey
+Environment=PATH=/snap/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PORT=3000
+UMask=0077
+ExecStart=/usr/bin/env node scripts/local.mjs --persist
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

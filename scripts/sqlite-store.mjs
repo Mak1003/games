@@ -1,0 +1,39 @@
+// Single-machine storage for the private Ubuntu server. Never put the DB in site/.
+import {mkdirSync} from 'node:fs';
+import {homedir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+
+export function sqliteStore() {
+  const dir = join(homedir(), '.local', 'state', 'playingmonkey');
+  mkdirSync(dir, {recursive:true, mode:0o700});
+  const db = new DatabaseSync(join(dir, 'rooms.sqlite'));
+  db.exec(`
+    PRAGMA busy_timeout=3000;
+    PRAGMA secure_delete=ON;
+    CREATE TABLE IF NOT EXISTS snapshots (
+      key TEXT PRIMARY KEY,
+      body TEXT NOT NULL
+    ) WITHOUT ROWID;
+  `);
+  // An insert either claims a new revision or leaves the existing one intact.
+  const insert = db.prepare('INSERT INTO snapshots VALUES (?, ?) ON CONFLICT(key) DO NOTHING');
+  const read = db.prepare('SELECT body FROM snapshots WHERE key=?');
+  const list = db.prepare('SELECT key FROM snapshots WHERE substr(key,1,length(?))=?');
+  const remove = db.prepare('DELETE FROM snapshots WHERE key=?');
+  return {
+    async get(key) {
+      const row = read.get(key);
+      return row ? JSON.parse(row.body) : null;
+    },
+    async setJSON(key, value, options) {
+      if (!options?.onlyIfNew) throw Error('Room snapshots are write-once');
+      return {modified:insert.run(key, JSON.stringify(value)).changes === 1};
+    },
+    async list({prefix=''}={}) {
+      return {blobs:list.all(prefix, prefix)};
+    },
+    async delete(key) { remove.run(key); },
+    close() { db.close(); }
+  };
+}
