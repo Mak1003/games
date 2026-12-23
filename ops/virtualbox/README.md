@@ -94,7 +94,7 @@ If the earlier SSH connection already forwards port 3030, use that connection in
 - The service uses SQLite at `~/.local/state/playingmonkey/rooms.sqlite` outside the web root. Rooms retain their original three-hour lifetime. Expired snapshots are removed at startup and hourly. Treat the database as private. The existing `npm start` command still uses temporary in-memory rooms.
 - Check errors with `journalctl --user -u playingmonkey -n 30 --no-pager`. To stop the service and disable future starts, use `systemctl --user disable --now playingmonkey`. This preserves the database.
 - To update an existing checkout of this branch, run `git pull --ff-only` in `~/playingmonkey` and rerun `bash ops/virtualbox/setup.sh`. A changed service file requires manual review.
-- Keep this server private. Do not forward port 3000 on your router. Public deployment still needs HTTPS, per-client rate limits, backups, recovery tests and a review of the hosting and privacy configuration. Live Netlify rooms and accounts are separate.
+- Keep this server private. Do not forward port 3000 on your router. Public deployment still needs HTTPS, per-client rate limits, off-machine recovery planning and a review of the hosting and privacy configuration. Live Netlify rooms and accounts are separate.
 
 ## Add a private Nginx reverse proxy
 
@@ -121,3 +121,31 @@ Keep the tunnel running. In Windows, open [the Nginx test address](http://127.0.
 Nginx preserves the original Host header with the browser port for room origin checks, adds security headers and limits room requests to a sustained 120 per minute with a 12-request burst. All SSH clients share the same loopback IP. Keep this configuration private. A public proxy needs separate trusted client address handling, HTTPS, and deployment-specific origin checks.
 
 For rollback on this dedicated VM, stop the proxy with `sudo systemctl disable --now nginx` and keep using the direct tunnel. The arcade service and its SQLite file are independent of Nginx.
+
+## Schedule private room backups
+
+In the Ubuntu SSH session, run as the regular user with lingering enabled.
+
+```bash
+cd ~/playingmonkey
+git pull --ff-only && bash ops/virtualbox/setup-backups.sh
+```
+
+The installer runs a disposable recovery test, takes the first backup and enables a user timer for every quarter hour. Check for `First private backup verified.` and a next run time. To check the timer and the most recent run later, use the following commands.
+
+```bash
+systemctl --user list-timers --all playingmonkey-backup.timer --no-pager
+journalctl --user -u playingmonkey-backup.service -n 10 --no-pager
+```
+
+A successful one-shot service becomes inactive between runs. The timer should stay active. To stop scheduling, run `systemctl --user disable --now playingmonkey-backup.timer`. Stopping the timer also stops automatic pruning.
+
+SQLite takes a consistent copy while the VM arcade runs. Each run filters out expired rooms, reopens the copy and checks its integrity before publishing it to the owner-only directory `~/.local/state/playingmonkey-backups/`. Each run removes managed copies aged three hours or more. A missed timer runs when the user manager starts again. Copies may contain moves, seat hashes and quick chat. Keep them private. Room expiry remains three hours from creation, including after recovery.
+
+These files protect against losing the VM's database while its disk is intact. They do not cover virtual disk loss, Netlify rooms, browser preferences or scores. With healthy scheduled runs, recovery can lose up to about 15 minutes of moves.
+
+### Recovery
+
+Run `node tests/virtualbox.mjs` to rehearse recovery safely. It creates a temporary home, serves a match, backs it up, simulates database loss, restores the copy and continues play. It leaves real games alone.
+
+For a real loss, stop the timer, backup service and arcade before changing files. Keep the damaged state directory separate, including any SQLite sidecars. Choose the newest known-good `rooms-<timestamp>.sqlite` from before the loss. Copy it as `rooms.sqlite` into a fresh `~/.local/state/playingmonkey/` directory with directory mode 0700 and file mode 0600. Restart the arcade and check a still-valid room from the same browser profile and port. Restart the timer once verified. Never replace an open database. If all rooms have expired, a clean database is sufficient.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up and verify private PlayingMonkey rooms
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/playingmonkey
+Environment=PATH=/snap/bin:/usr/local/bin:/usr/bin:/bin
+UMask=0077
+ExecStart=/usr/bin/env node ops/virtualbox/backup.mjs
+TimeoutStartSec=2min
