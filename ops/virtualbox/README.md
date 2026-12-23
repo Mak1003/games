@@ -149,3 +149,22 @@ These files protect against losing the VM's database while its disk is intact. T
 Run `node tests/virtualbox.mjs` to rehearse recovery safely. It creates a temporary home, serves a match, backs it up, simulates database loss, restores the copy and continues play. It leaves real games alone.
 
 For a real loss, stop the timer, backup service and arcade before changing files. Keep the damaged state directory separate, including any SQLite sidecars. Choose the newest known-good `rooms-<timestamp>.sqlite` from before the loss. Copy it as `rooms.sqlite` into a fresh `~/.local/state/playingmonkey/` directory with directory mode 0700 and file mode 0600. Restart the arcade and check a still-valid room from the same browser profile and port. Restart the timer once verified. Never replace an open database. If all rooms have expired, a clean database is sufficient.
+
+## Optional 30-minute phone test
+
+Use this only for a test on your own devices. The VM's normal SSH and Nginx settings stay private. The following check runs locally without publishing anything.
+
+```bash
+cd ~/playingmonkey
+git pull --ff-only && bash ops/virtualbox/phone-test.sh
+```
+
+To run a test over mobile data, use an interactive Ubuntu terminal and run `bash ops/virtualbox/phone-test.sh --start`. Type `START` to open a [Cloudflare Quick Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/). The script downloads the pinned Ubuntu-compatible amd64 client into a temporary folder and checks its SHA256. It needs no domain, sudo, account, incoming router rule or permanent installation. If the download fails, stop and check the package version and checksum against the signed Cloudflare repository.
+
+This makes a temporary login page reachable on the internet. Cloudflare handles HTTPS and can process test traffic. Anyone with the URL and password can use the VM arcade, including its room services. Use only test data. Keep the login and room codes private. Avoid sharing screenshots of the terminal or saving the password in your browser.
+
+1. Leave the terminal open. Use the printed **https** URL on both devices. Use the username `tester` and the temporary password printed on that run. If the address is still connecting, wait a few seconds and reload.
+2. On the PC start a fresh online Chess or Four in a Row room. On your phone disable Wi-Fi, open the same HTTPS site, sign in and enter the room code. Both players should make moves, send quick chat and refresh to check reconnect. The local port 3031 and Netlify have separate browser storage.
+3. Press Ctrl+C in the Ubuntu terminal to close access. It also stops after 30 minutes. Reload the temporary address to confirm it no longer serves the game. Your regular private service stays up. Each run creates a new URL and password.
+
+The gateway checks the assigned host, forwarded HTTPS scheme, login and exact browser origin before relaying game requests to loopback Nginx. It does not pass the login or cookies to the game. Everyone shares the loopback room rate limit. This temporary setup is unsuitable for a public launch or a permanent game address. There is no change to the live Netlify site.

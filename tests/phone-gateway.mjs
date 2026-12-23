@@ -1,0 +1,62 @@
+// Entirely local. No Cloudflare connection and no access to the VM room database.
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {createServer,request} from 'node:http';
+import {phoneGateway} from '../ops/virtualbox/phone-gateway.mjs';
+
+const seen = [];
+const mock = createServer(async (req,res)=>{
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  seen.push({headers:req.headers,url:req.url,body});
+  res.writeHead(200,{'Content-Type':'application/json'}).end('{}');
+});
+mock.listen(0,'127.0.0.1');
+await once(mock,'listening');
+const session = {password:'test-only'};
+const gateway = phoneGateway(session,mock.address().port);
+gateway.listen(0,'127.0.0.1');
+await once(gateway,'listening');
+const host = 'test.invalid';
+const origin = 'https://'+host;
+const defaults = {host,'x-forwarded-proto':'https',cookie:'ignored', 'content-type':'application/json',
+  authorization:'Basic '+Buffer.from('tester:'+session.password).toString('base64')};
+function call(path,extra={},method='GET') {
+  return new Promise((resolve,reject)=>{
+    const req = request({host:'127.0.0.1',port:gateway.address().port,method,path,
+      headers:{...defaults,...extra}},res=>{
+      res.resume();
+      res.on('end',()=>resolve(res.statusCode));
+    });
+    req.on('error',reject);
+    req.end(method==='POST'?'{}':undefined);
+  });
+}
+try {
+  assert.equal(await call('/'),421);
+  session.host = host;
+  assert.equal(await call('/',{host:'other.invalid'}),421);
+  assert.equal(await call('/',{'x-forwarded-proto':'http'}),421);
+  assert.equal(await call('/',{authorization:''}),401);
+  assert.equal(await call('/api/rooms',{origin,authorization:'Basic invalid'},'POST'),401);
+  assert.equal(await call('/api/rooms',{},'POST'),403);
+  assert.equal(await call('/api/rooms',{origin:'https://other.invalid'},'POST'),403);
+  assert.equal(await call('/other',{origin},'POST'),405);
+  assert.equal(await call('/api/rooms',{origin,'content-type':'text/plain'},'POST'),415);
+  assert.equal(seen.length,0);
+  assert.equal(await call('/games/chess/'),200);
+  assert.equal(await call('/api/rooms',{origin},'POST'),200);
+  assert.equal(seen.length,2);
+  for (const {headers} of seen) {
+    assert.equal(headers.host,'127.0.0.1:'+mock.address().port);
+    assert.equal(headers.authorization,undefined);
+    assert.equal(headers.cookie,undefined);
+    assert.equal(headers['x-forwarded-proto'],undefined);
+  }
+  assert.equal(seen[1].headers.origin,'http://'+seen[1].headers.host);
+  assert.equal(seen[1].body,'{}');
+  console.log('Phone test login, HTTPS, host and room origin checks passed.');
+} finally {
+  gateway.close();
+  mock.close();
+}
