@@ -20,6 +20,8 @@ export function phoneGateway(session, port=8088) {
 
     const supplied = Buffer.from(authorization || '');
     if (supplied.length !== expected.length || !timingSafeEqual(supplied,expected)) {
+      // A public, per-run marker lets the launcher identify its own login prompt.
+      if (req.method === 'HEAD' && session.marker) res.setHeader('X-PlayingMonkey-Test',session.marker);
       res.setHeader('WWW-Authenticate','Basic realm="PlayingMonkey phone test"');
       return reject(401);
     }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer,request} from 'node:http';
 import {phoneGateway} from '../ops/virtualbox/phone-gateway.mjs';
+import {checkLogin} from '../ops/virtualbox/phone-ready.mjs';
 
 const seen = [];
 const mock = createServer(async (req,res)=>{
@@ -13,7 +14,7 @@ const mock = createServer(async (req,res)=>{
 });
 mock.listen(0,'127.0.0.1');
 await once(mock,'listening');
-const session = {password:'test-only'};
+const session = {password:'test-only',marker:'this-test'};
 const gateway = phoneGateway(session,mock.address().port);
 gateway.listen(0,'127.0.0.1');
 await once(gateway,'listening');
@@ -32,9 +33,33 @@ function call(path,extra={},method='GET') {
     req.end(method==='POST'?'{}':undefined);
   });
 }
+const originalFetch = globalThis.fetch;
 try {
   assert.equal(await call('/'),421);
   session.host = host;
+  const probe = () => checkLogin(host,session.marker,new AbortController().signal);
+  globalThis.fetch = async ()=>{ throw new Error('DNS',{cause:{code:'ENOTFOUND'}}); };
+  assert.match(await probe(),/DNS lookup failed/);
+  globalThis.fetch = async ()=>new Response(null,{status:530});
+  assert.match(await probe(),/HTTP 530/);
+  globalThis.fetch = async ()=>new Response(null,{status:401,headers:{
+    'www-authenticate':'Basic realm="PlayingMonkey phone test"','x-playingmonkey-test':'other-test'
+  }});
+  assert.match(await probe(),/did not match/);
+  globalThis.fetch = async (url,options)=>{
+    assert.equal(url,origin+'/');
+    assert.equal(options.method,'HEAD');
+    assert.equal(options.redirect,'manual');
+    assert.equal(options.headers,undefined);
+    return new Promise((resolve,reject)=>{
+      request({host:'127.0.0.1',port:gateway.address().port,method:'HEAD',
+        headers:{host,'x-forwarded-proto':'https'}},res=>{
+        res.resume();
+        resolve(new Response(null,{status:res.statusCode,headers:res.headers}));
+      }).on('error',reject).end();
+    });
+  };
+  assert.equal(await probe(),null);
   assert.equal(await call('/',{host:'other.invalid'}),421);
   assert.equal(await call('/',{'x-forwarded-proto':'http'}),421);
   assert.equal(await call('/',{authorization:''}),401);
@@ -57,6 +82,7 @@ try {
   assert.equal(seen[1].body,'{}');
   console.log('Phone test login, HTTPS, host and room origin checks passed.');
 } finally {
+  globalThis.fetch = originalFetch;
   gateway.close();
   mock.close();
 }
