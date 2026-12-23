@@ -7,7 +7,7 @@ function inspectLogin(status,header,marker) {
         header('www-authenticate')?.includes('PlayingMonkey phone test')) return null;
     return 'Login prompt did not match this session';
   }
-  if (status === 530 || status === 502) return 'Cloudflare cannot reach the tunnel (HTTP '+status+')';
+  if (status === 530 || status === 502) return 'Provider cannot reach the tunnel (HTTP '+status+')';
   if (status === 421) return 'Unexpected tunnel hostname or HTTPS header (HTTP 421)';
   return 'Unexpected HTTP '+status;
 }

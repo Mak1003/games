@@ -5,6 +5,7 @@ import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
 import {phoneGateway} from './phone-gateway.mjs';
 import {checkLogin,checkPublicDNS} from './phone-ready.mjs';
+import {relayArgs,relayHost} from './phone-relay.mjs';
 
 if (!process.stdout.isTTY || !process.stdin.isTTY || !process.argv[2])
   throw Error('Use the interactive phone-test.sh launcher in your Ubuntu terminal.');
@@ -14,9 +15,13 @@ const controller = new AbortController();
 const gateway = phoneGateway(session);
 gateway.listen(0,'127.0.0.1');
 await once(gateway,'listening');
-const tunnel = spawn(process.argv[2], ['tunnel','--no-autoupdate','--metrics','127.0.0.1:0',
-  '--url','http://127.0.0.1:'+gateway.address().port], {
-  stdio:['ignore','ignore','pipe'], env:{HOME:process.env.HOME,PATH:process.env.PATH}
+const relay = process.argv[2] === '--relay';
+const provider = relay ? 'localhost.run' : 'Cloudflare';
+const port = gateway.address().port;
+const args = relay ? relayArgs(port) : ['tunnel','--no-autoupdate','--metrics','127.0.0.1:0',
+  '--url','http://127.0.0.1:'+port];
+const tunnel = spawn(relay ? '/usr/bin/ssh' : process.argv[2], args, {
+  stdio:['ignore',relay ? 'pipe' : 'ignore','pipe'], env:{HOME:process.env.HOME,PATH:process.env.PATH}
 });
 let stopped = false, registered = false, checking = false;
 let connectionIssue = 'No tunnel registration received';
@@ -35,9 +40,9 @@ function stop(reason,failed=false) {
   if (failed) process.exitCode = 1;
 }
 for (const signal of ['SIGINT','SIGTERM','SIGHUP']) process.on(signal,()=>stop('Phone test stopped.'));
-tunnel.on('error',()=>stop('Could not run cloudflared.',true));
-tunnel.on('exit',()=>stop(registered ? 'Cloudflare closed the tunnel.' : 'Startup failed → '+connectionIssue,true));
-const startup = setTimeout(()=>stop('Cloudflare startup timed out → '+connectionIssue,true),90000);
+tunnel.on('error',()=>stop('Could not start '+provider+' client.',true));
+tunnel.on('close',()=>stop(registered ? provider+' tunnel closed.' : 'Startup failed → '+connectionIssue,true));
+const startup = setTimeout(()=>stop(provider+' startup timed out → '+connectionIssue,true),90000);
 startup.unref();
 setTimeout(()=>stop('30-minute phone test ended.'),30*60*1000).unref();
 async function waitForLogin(host) {
@@ -50,7 +55,7 @@ async function waitForLogin(host) {
   while (!stopped && Date.now()<deadline) {
     issue = await checkLogin(host,session.marker,controller.signal);
     if (stopped) return;
-    if (issue?.startsWith('DNS lookup failed')) {
+    if (!relay && issue?.startsWith('DNS lookup failed')) {
       issue = await checkPublicDNS(host,session.marker,controller.signal);
       if (stopped) return;
       if (!issue) console.log('VM DNS failed. Verified using Cloudflare DNS for this check only.');
@@ -69,8 +74,31 @@ async function waitForLogin(host) {
   }
   if (!stopped) stop('Phone test stopped. Last check → '+issue,true);
 }
-createInterface({input:tunnel.stderr}).on('line',line=>{
+function readStatus(line) {
+  if (relay && !stopped) {
+    const host = relayHost(line);
+    if (checking && host && host !== session.host) return stop('Temporary domain rotated. Start a fresh phone test.');
+    if (/host key verification failed|host identification has changed/i.test(line))
+      connectionIssue = 'SSH host key mismatch. Keep verification enabled.';
+    else if (/could not resolve hostname/i.test(line))
+      connectionIssue = 'VM DNS could not find localhost.run';
+    else if (/connection timed out|connection refused|network is unreachable/i.test(line))
+      connectionIssue = 'Outbound SSH to localhost.run was unavailable';
+    else if (/permission denied|remote port forwarding failed/i.test(line))
+      connectionIssue = 'The relay refused the guest tunnel';
+    if (!host || checking) return;
+    session.host = host;
+    registered = true;
+  }
   if (stopped || checking) return;
+  if (!relay) readCloudflareStatus(line);
+  if (!session.host || !registered) return;
+  checking = true;
+  clearTimeout(startup);
+  console.log(provider+' tunnel connected.');
+  waitForLogin(session.host).catch(()=>stop('Could not check the temporary login.',true));
+}
+function readCloudflareStatus(line) {
   // cloudflared announces the URL before it attempts to connect to the edge.
   // Keep raw logs private and only print known connection states.
   if (/Registered tunnel connection/i.test(line)) registered = true;
@@ -85,9 +113,6 @@ createInterface({input:tunnel.stderr}).on('line',line=>{
     session.host = host;
     console.log('Address assigned. Waiting for Cloudflare to connect.');
   }
-  if (!session.host || !registered) return;
-  checking = true;
-  clearTimeout(startup);
-  console.log('Cloudflare tunnel connected.');
-  waitForLogin(session.host).catch(()=>stop('Could not check the temporary login.',true));
-});
+}
+createInterface({input:tunnel.stderr}).on('line',readStatus);
+if (relay) createInterface({input:tunnel.stdout}).on('line',readStatus);

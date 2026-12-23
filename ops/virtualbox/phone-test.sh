@@ -16,20 +16,29 @@ if [[ "$#" == 0 ]]; then
   echo 'Local checks passed. No tunnel started.'
   exit 0
 fi
-if [[ "$#" != 1 || "$1" != --start || ! -t 0 || ! -t 1 ]]; then
-  echo 'Use bash ops/virtualbox/phone-test.sh --start in an interactive terminal.' >&2
+if [[ "$#" != 1 || ( "$1" != --start && "$1" != --relay ) || ! -t 0 || ! -t 1 ]]; then
+  echo 'Use bash ops/virtualbox/phone-test.sh with --start or --relay in an interactive terminal.' >&2
   exit 1
 fi
-for dir in "$HOME/.cloudflared" /etc/cloudflared /usr/local/etc/cloudflared; do
-  if [[ -e "$dir/config.yml" || -e "$dir/config.yaml" ]]; then
-    echo 'Existing Cloudflare configuration found. Stopping to avoid conflicts.' >&2
-    exit 1
-  fi
-done
-echo 'This opens the VM arcade through Cloudflare with a temporary login for up to 30 minutes.'
-echo 'Cloudflare handles HTTPS traffic. Use only your own devices and test data.'
+if [[ "$1" == --relay ]]; then
+  provider=localhost.run
+  command -v ssh >/dev/null
+else
+  provider=Cloudflare
+  for dir in "$HOME/.cloudflared" /etc/cloudflared /usr/local/etc/cloudflared; do
+    if [[ -e "$dir/config.yml" || -e "$dir/config.yaml" ]]; then
+      echo 'Existing Cloudflare configuration found. Stopping to avoid conflicts.' >&2
+      exit 1
+    fi
+  done
+fi
+echo "This opens the VM arcade through $provider with a temporary login for up to 30 minutes."
+echo "$provider handles HTTPS traffic. Use only your own devices and test data."
 read -r -p 'Type START to continue or press Enter to cancel. ' answer
 [[ "$answer" == START ]] || exit 0
+if [[ "$1" == --relay ]]; then
+  exec node ops/virtualbox/phone-test.mjs --relay
+fi
 umask 077
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT

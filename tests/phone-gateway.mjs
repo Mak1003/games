@@ -4,6 +4,22 @@ import {once} from 'node:events';
 import {createServer,request} from 'node:http';
 import {phoneGateway} from '../ops/virtualbox/phone-gateway.mjs';
 import {checkLogin,checkPublicDNS} from '../ops/virtualbox/phone-ready.mjs';
+import {relayArgs,relayHost} from '../ops/virtualbox/phone-relay.mjs';
+import {execFileSync} from 'node:child_process';
+
+const relay = relayArgs(36123);
+assert.deepEqual(relay.slice(-3),['-R','80:127.0.0.1:36123','nokey@localhost.run']);
+for (const setting of ['StrictHostKeyChecking=yes','IdentityFile=none','IdentityAgent=none','BatchMode=yes'])
+  assert.ok(relay.includes(setting));
+for (const port of [22,3000,8088]) assert.throws(()=>relayArgs(port));
+const banner = 'demo123.lhr.life tunneled with tls termination, https://demo123.lhr.life';
+assert.equal(relayHost(banner),'demo123.lhr.life');
+assert.equal(relayHost('Welcome to https://localhost.run'),undefined);
+assert.equal(relayHost(banner+'.example.org'),undefined);
+assert.equal(relayHost(banner.replace('https://demo123','https://wrong')),undefined);
+const keyLine = fp=>execFileSync('/bin/bash',['ops/virtualbox/verify-relay.sh',fp,'ssh-ed25519','dummy'],{encoding:'utf8'});
+assert.equal(keyLine('SHA256:unknown'),'');
+assert.equal(keyLine('SHA256:pG6qrBxubYfWa1Zadu/V0NUgjEDiBds/7e2xzte/QNM'),'localhost.run ssh-ed25519 dummy\n');
 
 const seen = [];
 const mock = createServer(async (req,res)=>{
