@@ -94,4 +94,30 @@ If the earlier SSH connection already forwards port 3030, use that connection in
 - The service uses SQLite at `~/.local/state/playingmonkey/rooms.sqlite` outside the web root. Rooms retain their original three-hour lifetime. Expired snapshots are removed at startup and hourly. Treat the database as private. The existing `npm start` command still uses temporary in-memory rooms.
 - Check errors with `journalctl --user -u playingmonkey -n 30 --no-pager`. To stop the service and disable future starts, use `systemctl --user disable --now playingmonkey`. This preserves the database.
 - To update an existing checkout of this branch, run `git pull --ff-only` in `~/playingmonkey` and rerun `bash ops/virtualbox/setup.sh`. A changed service file requires manual review.
-- Keep this server private. Do not forward port 3000 on your router. Public deployment still needs HTTPS, rate limits, backups, recovery tests and a review of the hosting and privacy configuration. Live Netlify rooms and accounts are separate.
+- Keep this server private. Do not forward port 3000 on your router. Public deployment still needs HTTPS, per-client rate limits, backups, recovery tests and a review of the hosting and privacy configuration. Live Netlify rooms and accounts are separate.
+
+## Add a private Nginx reverse proxy
+
+This step assumes a dedicated Ubuntu 24.04 VM with no existing Nginx installation. The script checks the local arcade first and stops if it finds an unrelated Nginx configuration. It temporarily masks package startup and moves the stock site symlink aside. It installs a system service with one loopback listener on port 8088. The existing direct SSH tunnel to port 3000 remains usable.
+
+In the Ubuntu session on the `server/virtualbox` branch, run the following as the regular SSH user. The script uses sudo for package and service administration.
+
+```bash
+cd ~/playingmonkey
+git pull --ff-only
+bash ops/virtualbox/setup-nginx.sh
+```
+
+Look for a successful configuration check, `HTTP/1.1 200 OK`, `Server: nginx` and a listener at `127.0.0.1:8088`. Review listeners with `sudo ss -ltnp | grep nginx`. The VM needs no additional firewall or router rules.
+
+Open a second PowerShell window and forward an unused local port to Nginx.
+
+```powershell
+ssh -N -i "$HOME\.ssh\playingmonkey" -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -p 2223 -L 127.0.0.1:3031:127.0.0.1:8088 mak@127.0.0.1
+```
+
+Keep the tunnel running. In Windows, open [the Nginx test address](http://127.0.0.1:3031/) and start a new match in two browser profiles. The browser stores seats and preferences separately for each port. Use port 3030 to check an earlier match created there. Recover it within the original three-hour lifetime.
+
+Nginx preserves the original Host header with the browser port for room origin checks, adds security headers and limits room requests to a sustained 120 per minute with a 12-request burst. All SSH clients share the same loopback IP. Keep this configuration private. A public proxy needs separate trusted client address handling, HTTPS, and deployment-specific origin checks.
+
+For rollback on this dedicated VM, stop the proxy with `sudo systemctl disable --now nginx` and keep using the direct tunnel. The arcade service and its SQLite file are independent of Nginx.
