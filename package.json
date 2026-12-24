@@ -12,6 +12,7 @@
     "test:rooms": "node tests/rooms.mjs && node tests/phase2b.mjs && node tests/blobs.mjs",
     "test:online": "node tests/online.cjs && node tests/duels.cjs",
     "test:vm": "node tests/virtualbox.mjs",
+    "test:reconnect": "node tests/reconnect.cjs",
     "rooms:reports": "node scripts/reports.mjs",
     "test:analytics": "node tests/analytics.cjs",
     "test:ads": "node tests/ads.cjs",

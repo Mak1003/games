@@ -80,7 +80,7 @@ bash ~/playingmonkey-2b/ops/virtualbox/phase-2b.sh rollback
 
 ### How rooms work
 
-The [browser client](site/classics/online.js) stores a random seat key in the current tab. Refresh the original tab to reconnect. The browser polls about every 1.5–3 seconds during play, backs off while idle and suspends in hidden tabs. A recent heartbeat indicates an online player. The Away indicator appears after about 45 seconds without a heartbeat, including background tabs. It does not end the round.
+The [browser client](site/classics/online.js) stores a random seat key and active room code per game in the current tab. Refresh that tab at the same address and port to reconnect, even if the room fragment has disappeared. Temporary server failures trigger retries. An explicit invitation takes priority. Leaving clears the saved seat. Closing the tab or clearing its data can lose access. A room code alone cannot restore an occupied seat. The browser polls about every 1.5–3 seconds during play, backs off while idle and suspends in hidden tabs. A recent heartbeat indicates an online player. The Away indicator appears after about 45 seconds without a heartbeat, including background tabs. It does not end the round.
 
 [Room actions](server/rooms.mjs) check the seat, round and turn on the server. [Puzzle rules](server/duels.mjs) send only public game state. Room revisions are write-once. Simultaneous writers compete to reserve the same revision, then recheck the winning state. A conditional update replaces the per-game queue pointer. Separate presence entries expire with the room.
 
@@ -94,7 +94,7 @@ The last eight messages are visible in the current room. Older revisions may con
 
 - On the persistent Ubuntu server, run `npm run rooms:reports` privately as the service user to read unexpired reports. Local memory-only tests lose all reports at shutdown.
 - On Netlify an authorized operator can review the private `reports/` prefix in the `pixelrush-rooms-v1` store. There is no public report-reading endpoint.
-- Test with `npm run test:rooms` (memory and Blobs emulator) and `npm run test:vm` (isolated Node 24 SQLite home, recovery and report review). Run `npm run test:online` with Chromium and a local server. It creates matches, messages and test reports at `BASE_URL`. Use a disposable local database.
+- Test with `npm run test:rooms` (memory and Blobs emulator) and `npm run test:vm` (isolated Node 24 SQLite home, recovery and report review). Run `npm run test:reconnect` with Node 24 and Chromium for a two-tab refresh and restart check on an isolated SQLite server. Run `npm run test:online` with Chromium and a local server. It creates matches, messages and test reports at `BASE_URL`. Use a disposable local database.
 - Check function and storage usage during a pilot. Matching, chat and presence use server requests. An emulator cannot establish production capacity or concurrency guarantees.
 
 ## Edit and rebuild

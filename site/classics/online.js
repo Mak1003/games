@@ -4,8 +4,13 @@ export function rooms({restart,apply,finish,toast}) {
   const game=el('table').dataset.title;
   const colors=game==='chess'?['White','Black']:game==='four-in-a-row'?['Gold','Coral']:['Mint','Violet'];
   const key=code=>'pixelrush-seat:'+game+':'+code;
-  const initial=new URLSearchParams(location.hash.slice(1)).get('room')||'';
   const normalize=s=>s.trim().toUpperCase().replace(/[ -]/g,'');
+  const valid=code=>/^[A-HJ-NP-Z2-9]{10}$/.test(code);
+  const activeKey='pixelrush-active-room:'+game;
+  const linkCode=new URLSearchParams(location.hash.slice(1)).get('room');
+  // An explicit invitation always wins. Only look for seats in this tab and game.
+  const initial=normalize(linkCode??previousRoom());
+  let restoring=valid(initial) && !!saved(initial);
   const codeInput=el('roomCode'), note=el('roomNote');
   let activity=Date.now(), pulseAt=0, peer='';
   let active=false, room=null, token, timer, sending=false, polling=false;
@@ -16,6 +21,26 @@ export function rooms({restart,apply,finish,toast}) {
   const opponent=()=>room.random?'Opponent':'Friend';
   function saved(code) {
     try { return sessionStorage.getItem(key(code)); } catch { return null; }
+  }
+  function previousRoom() {
+    try {
+      const code=sessionStorage.getItem(activeKey);
+      if (code!==null) return valid(code) && saved(code)?code:'';
+      // Tabs opened before this update only have per-room keys. Never guess
+      // between multiple seats or use a saved token to join an empty seat.
+      const prefix=key('');
+      const seats=Object.keys(sessionStorage).filter(k=>k.startsWith(prefix))
+        .map(k=>k.slice(prefix.length)).filter(valid);
+      return seats.length===1?seats[0]:'';
+    } catch { return ''; }
+  }
+  function forget(code) {
+    try {
+      if (sessionStorage.getItem(activeKey)===code || sessionStorage.getItem(activeKey)===null)
+        sessionStorage.setItem(activeKey,'');
+      sessionStorage.removeItem(key(code));
+      sessionStorage.removeItem(key(code)+':mute');
+    } catch {}
   }
   function cancelConfirm() {
     clearTimeout(confirmTimer);
@@ -37,6 +62,10 @@ export function rooms({restart,apply,finish,toast}) {
     generation++;
     clearTimeout(timer);
     cancelConfirm();
+    if (!value && restoring) {
+      restoring=false;
+      try { sessionStorage.setItem(activeKey,''); } catch {}
+    }
     active=value;
     sending=polling=offline=muted=false;
     room=null;
@@ -139,8 +168,10 @@ export function rooms({restart,apply,finish,toast}) {
     room=data;
     if (data.peer) { peer=data.peer; pulseAt=peer==='joining'?0:Date.now(); }
     if (first) {
+      restoring=false;
       try {
         sessionStorage.setItem(key(room.code),token);
+        sessionStorage.setItem(activeKey,room.code);
         muted=sessionStorage.getItem(key(room.code)+':mute')==='true';
       } catch { toast('Keep this page open. Tab storage is unavailable.'); }
       history.replaceState(null,'',invite());
@@ -161,7 +192,12 @@ export function rooms({restart,apply,finish,toast}) {
   }
   function schedule() {
     clearTimeout(timer);
-    if (!room || room.closed || document.hidden) return;
+    if (document.hidden) return;
+    if (restoring) {
+      timer=setTimeout(resume,Math.min(15000,1000*2**failures));
+      return;
+    }
+    if (!room || room.closed) return;
     const idle=Date.now()-activity;
     if (idle>300000 || (room.done && idle>60000)) {
       el('connection').textContent='Paused · Tap to reconnect';
@@ -174,25 +210,33 @@ export function rooms({restart,apply,finish,toast}) {
   }
   // Actions supersede reads. Never apply an older response to a new room.
   async function request(action,extra={}) {
-    const sync=action==='sync';
+    const sync=action==='sync', resumeSeat=action==='resume';
     if (sending || (sync && (polling || !room || room.closed))) return;
     const ticket=++generation;
     clearTimeout(timer);
     polling=sync;
     sending=!sync;
     if (!sync) { activity=Date.now(); note.textContent=''; busy(true); }
-    if (!room) note.textContent=action==='create'?'Creating room…':'Connecting…';
+    if (!room) note.textContent=resumeSeat?'Reconnecting to your match…':action==='create'?'Creating room…':'Connecting…';
     try {
       const response=await fetch('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({game,token,action,code:room?.code,revision:room?.revision,round:room?.round,
+        body:JSON.stringify({game,token,action:resumeSeat?'sync':action,code:room?.code,revision:room?.revision,round:room?.round,
           pulse:Date.now()-pulseAt>=15000,...extra}),signal:AbortSignal.timeout(12000)});
       const data=await response.json();
       if (ticket!==generation) return;
       if (!response.ok) {
-        if (response.status>=500) throw Error('Disconnected');
+        if (response.status>=500 || (resumeSeat && response.status===429)) throw Error('Disconnected');
+        if (resumeSeat) {
+          restoring=false;
+          if ([403,404].includes(response.status)) {
+            forget(initial);
+            history.replaceState(null,'',location.pathname);
+            codeInput.value='';
+          }
+        }
         if (room && [403,404].includes(response.status) && ['sync','move','leave'].includes(action)) {
           if (room.random && !room.joined) exit();
-          else {room.closed=true;room.messages=[];offline=false;render();}
+          else {forget(room.code);room.closed=true;room.messages=[];offline=false;render();}
         }
         note.textContent=data.error;
         return;
@@ -208,7 +252,10 @@ export function rooms({restart,apply,finish,toast}) {
       accept(data);
     } catch {
       if (ticket!==generation) return;
-      if (room) {
+      if (resumeSeat && restoring) {
+        failures++;
+        note.textContent='Reconnecting to your match… Keep this tab open.';
+      } else if (room) {
         offline=true;
         failures++;
         render();
@@ -217,15 +264,26 @@ export function rooms({restart,apply,finish,toast}) {
     } finally {
       if (ticket===generation) {
         sending=polling=false;
-        busy(false);
+        busy(restoring);
         schedule();
       }
     }
   }
+  function resume() {
+    if (!restoring || sending) return;
+    token=saved(initial);
+    if (!token) {
+      restoring=false;
+      busy(false);
+      note.textContent='The saved seat is unavailable. Open the original tab to reconnect.';
+      return;
+    }
+    request('resume',{code:initial});
+  }
   function enter(action) {
-    if (sending || room) return;
+    if (sending || room || restoring) return;
     const code=normalize(codeInput.value), join=action==='join';
-    if (join && !/^[A-HJ-NP-Z2-9]{10}$/.test(code)) {
+    if (join && !valid(code)) {
       note.textContent='Enter the 10-character room code.';
       return;
     }
@@ -235,10 +293,7 @@ export function rooms({restart,apply,finish,toast}) {
     request(action,join?{code}:{});
   }
   function exit() {
-    try {
-      sessionStorage.removeItem(key(room.code));
-      sessionStorage.removeItem(key(room.code)+':mute');
-    } catch {}
+    forget(room.code);
     history.replaceState(null,'',location.pathname);
     codeInput.value='';
     setActive(true);
@@ -289,6 +344,7 @@ export function rooms({restart,apply,finish,toast}) {
   });
   function refresh() {
     if (document.hidden) clearTimeout(timer);
+    else if (restoring) resume();
     else if (room) { activity=Date.now(); pulseAt=0; request('sync'); }
   }
   function interact() {
@@ -315,6 +371,6 @@ export function rooms({restart,apply,finish,toast}) {
     get state(){return room;},
     setActive,canMove,
     move(move){if(canMove())request('move',{move,ply:room.moves.length});},
-    resume(){if(initial && saved(codeInput.value))enter('join');}
+    resume
   };
 }
