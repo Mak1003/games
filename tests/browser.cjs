@@ -43,7 +43,7 @@ async function suite(browser,phone,set){
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path);
     }
     await hit('#surprise');
-    await page.waitForURL(/\/games\/(chess|four-in-a-row)\/\?play/);
+    await page.waitForURL(/\/games\/(chess|four-in-a-row|checkers|reversi|gomoku|dots-and-boxes)\/\?play/);
     await hit('.browseLinks a:last-child');
     await page.waitForURL(base+'/games/strategy/');
     console.log(label,'category navigation passed');
@@ -81,26 +81,66 @@ async function suite(browser,phone,set){
     assert.equal(await loc('meta[name=robots]').getAttribute('content'),'noindex');
     await hit('.lost .primary');
     await page.waitForURL(base+'/games/');
-    assert.equal(await loc('#picks .card').count(),50);
+    assert.equal(await loc('#picks .card').count(),library.length);
     console.log(label,'support, privacy, terms and 404 recovery passed');
+  }
+  async function strategy(){
+    const moves={
+      checkers:[[40,33],[17,24]],
+      reversi:[[19],[18]],
+      gomoku:[[55],[0],[56],[1],[57],[2],[58],[3],[59]],
+      'dots-and-boxes':[[1],[3],[9],[13],[19],[21],[11]]
+    };
+    const play=async indexes=>{
+      for(const index of indexes)await hit('#board button:nth-child('+(index+1)+')');
+    };
+    for(const [id,sequence] of Object.entries(moves)){
+      await go('/games/'+id+'/');
+      await loc('#reset:enabled').waitFor();
+      const board=await loc('#board').boundingBox();
+      assert.ok(Math.abs(board.width-board.height)<2 && board.width>=(phone?325:600));
+      await play(sequence[0]);
+      await page.waitForFunction(()=>document.querySelector('#board .latest.s1'));
+      await choose('2 players');
+      if(phone)await page.emulateMedia({reducedMotion:'reduce'});
+      for(const indexes of sequence)await play(indexes);
+      if(id==='gomoku'){
+        assert.equal(await loc('#turn').innerText(),'Amber wins');
+        assert.equal(await loc('#board .winning').count(),5);
+      }
+      if(id==='dots-and-boxes'){
+        assert.equal(await loc('.tally .s0 strong').innerText(),'2');
+        assert.equal(await loc('#turn').innerText(),'Cyan to move');
+      }
+      if(phone){
+        assert.equal(await loc('#table .sparkles').count(),0);
+        await page.emulateMedia({reducedMotion:'no-preference'});
+      }
+      await choose('New game');
+      assert.equal(await loc('#board .latest').count(),0);
+      await hit('#expandBoard');
+      await press('Escape');
+      assert.equal(await loc('#expandBoard').getAttribute('aria-pressed'),'false');
+      console.log(label,id,'computer, local play, reset and expanded layout passed');
+    }
   }
   async function classics(){
     await go('/');
-    assert.equal(await loc('#content .card').count(),50);
+    assert.equal(await loc('#content .card').count(),library.length);
     await use(loc('#classics .favorite').first());
     await choose('Strategy');
-    assert.equal(await loc('#content .card:visible').count(),2);
+    assert.equal(await loc('#content .card:visible').count(),library.filter(g=>g.cat==='Strategy').length);
     await choose('Puzzle');
     assert.equal(await loc('#content .card:visible').count(),library.filter(g=>g.cat==='Puzzle').length);
     await choose('All Games');
-    assert.equal(await loc('#content .card:visible').count(),50);
+    assert.equal(await loc('#content .card:visible').count(),library.length);
     await press('/');
     await loc('#search').fill('untangle');
     assert.equal(await loc('#results h3').innerText(),'Untangle');
     await go('/favorites/');
     assert.equal(await loc('#saved h3').innerText(),'Chess');
     await go('/games/');
-    assert.equal(await loc('#picks .card').count(),50);
+    assert.equal(await loc('#picks .card').count(),library.length);
     assert.deepEqual(requests,[]);
     const visit=async id=>{
       await go('/games/'+id+'/');
@@ -288,6 +328,7 @@ async function suite(browser,phone,set){
       await check('categories',categories);
       await check('daily',daily);
       await check('classics',classics);
+      await check('strategy',strategy);
     }else for(const g of puzzles)await check(g.id,()=>puzzle(g));
   }finally{await page.close()}
 }

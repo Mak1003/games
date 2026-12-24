@@ -1,3 +1,4 @@
+import {games,position,advance} from '../site/classics/strategy.js';
 import {newPuzzle,playPuzzle} from './duels.mjs';
 import {append,latest,lifetime,conditionalWrite} from './snapshots.mjs';
 import {createHash, randomBytes} from 'node:crypto';
@@ -16,7 +17,10 @@ const fail = (status,error)=>reply({error},status);
 
 // Never accept a board, winner, seat or unvalidated chat text from the browser.
 function play(room, move) {
-  if (room.game === 'chess') {
+  if (room.strategy) {
+    if (!advance(room.strategy,move)) return false;
+    room.done=room.strategy.winner!==null;
+  } else if (room.game === 'chess') {
     if (typeof move !== 'string' || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)) return false;
     const game = new Chess();
     for (const str of [...room.moves,move]) {
@@ -39,7 +43,7 @@ function play(room, move) {
 }
 
 function startRound(game,round=1) {
-  return {round,moves:[],done:false,resigned:null,offer:null,puzzle:newPuzzle(game)};
+  return {round,moves:[],done:false,resigned:null,offer:null,puzzle:newPuzzle(game),strategy:position(game)};
 }
 function newRoom(game,key,random=false) {
   return {game,expires:Date.now()+lifetime,players:[key],messages:[],closed:false,
@@ -51,6 +55,7 @@ async function view(store,code,room,seat,revision,data) {
   const joined=room.players.length===2;
   const state={code,seat,revision,joined,moves,done,closed,messages,random,round,offer,resigned,
     opted:text[seat],typingEnabled:text.every(Boolean),expires:room.expires};
+  if (room.strategy) state.strategy=room.strategy;
   if (random && !joined) state.searchUntil=searchUntil;
   if (puzzle) {
     const {cells,scores,winner}=puzzle;
@@ -109,7 +114,7 @@ function plainMessage(value) {
 
 async function run(store,data) {
   const {action,game,token,code}=data;
-  if (!['chess','four-in-a-row','sudoku','minesweeper'].includes(game) || typeof token!=='string' || !/^[a-f0-9]{48}$/.test(token))
+  if (!['chess','four-in-a-row','sudoku','minesweeper',...games].includes(game) || typeof token!=='string' || !/^[a-f0-9]{48}$/.test(token))
     return fail(400,'Invalid player or game.');
   const key=digest(token);
   if (action==='find') return findMatch(store,data,key);
@@ -153,7 +158,7 @@ async function run(store,data) {
     } else if (action==='leave') {
       room.closed=true;
     } else if (action==='move') {
-      if (room.done || !joined || seat!==room.moves.length%2 || data.ply!==room.moves.length)
+      if (room.done || !joined || seat!==(room.strategy?.turn??room.moves.length%2) || data.ply!==room.moves.length)
         return fail(409,'The turn has changed.');
       if (!(room.puzzle?playPuzzle(room,data.move):play(room,data.move))) return fail(422,'Choose a legal move.');
     } else if (action==='resign' && joined && !room.done) {

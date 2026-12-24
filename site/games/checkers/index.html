@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkers – Play English Draughts Online | PlayingMonkey</title><meta name="description" content="Jump rival pieces and crown kings on an eight-by-eight board. Select a piece and a marked landing square. Use arrows and Enter or tap the board."><meta name="theme-color" content="#0e0f12">
+
+
+
+
+<meta property="og:title" content="Checkers – Play English Draughts Online | PlayingMonkey"><meta property="og:description" content="Jump rival pieces and crown kings on an eight-by-eight board. Select a piece and a marked landing square. Use arrows and Enter or tap the board."><meta property="og:image" content="/assets/share/checkers.jpg"><meta property="og:url" content="/games/checkers/"><meta property="og:type" content="website">
+<meta property="og:site_name" content="PlayingMonkey"><meta property="og:image:alt" content="Checkers on PlayingMonkey">
+<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="/assets/share/checkers.jpg"><meta name="twitter:image:alt" content="Checkers on PlayingMonkey">
+
+<link rel="icon" href="/assets/playing-monkey.svg"><link rel="preload" as="font" href="/assets/dm-sans.woff2" crossorigin>
+<link rel="preload" as="font" href="/assets/russo-one.woff2" crossorigin>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/classics/play.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Checkers","url":"/games/checkers/","image":"/assets/share/checkers.jpg","description":"Jump rival pieces and crown kings on an eight-by-eight board. Select a piece and a marked landing square. Use arrows and Enter or tap the board.","isAccessibleForFree":true,"genre":"Strategy","gamePlatform":"Web browser","operatingSystem":"Any","applicationCategory":"Game","playMode":["SinglePlayer","MultiPlayer"]}</script>
+<script defer src="/catalog.js"></script><script defer src="/app.js"></script><script defer src="/classics/play.js"></script>
+</head><body>
+<header><div class="shell top"><a href="/" class="brand"><img width="44" height="44" src="/assets/playing-monkey.svg" alt=""><span>Playing<span>Monkey</span></span></a><nav><a href="/" ><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM16 8l-2 6-6 2 2-6Z"/></svg>Discover</a><a href="/daily-run/" ><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg>Daily Run</a><a href="/favorites/" ><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg>Favorites</a></nav>
+<div class="tools"><label class="search"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6"/></svg><input type="search" id="search" placeholder="Search games..." aria-label="Search games" maxlength="70" autocomplete="off"><kbd>/</kbd></label><button id="searchBtn" aria-label="Search games"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6"/></svg></button><button id="sound" aria-label="Mute sound"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M3 9h4l5-4v14l-5-4H3ZM16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button><button id="profile" aria-label="Player stats"><img width="40" height="40" src="/assets/avatar.webp" alt=""></button></div>
+</div></header>
+<main class="shell"><section id="results" hidden><h2>Search games</h2><div class="grid"></div></section>
+<div id="content"><div class="game"><div class="heading"><h1>Checkers</h1><button id="expandBoard" class="circle" aria-label="Expand board" title="Expand board" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button><button class="circle favorite" aria-label="Save Checkers" data-fav="50"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></div>
+<section id="table" data-title="checkers"><div id="board" role="group" aria-label="Checkers board"></div><div class="lobbyArt"><img src="/assets/checkers.webp" alt=""><div><small><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M5 17 3 6l5 4 4-7 4 7 5-4-2 11ZM6 21h12"/></svg> ONLINE DUEL</small><strong>Checkers</strong><span>Jump and crown your pieces.</span></div></div><div class="panel"><img src="/assets/checkers.webp" alt=""><div class="readout"><strong id="turn" role="status">Loading…</strong><span id="detail"></span></div><div id="tools"></div><button id="reset" class="primary" disabled>New game</button>
+<section id="onlinePanel" hidden aria-label="Online play">
+  <div id="lobby">
+    <button class="primary" id="findMatch"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>Find opponent</button>
+    <small>Play a stranger · Text chat starts off</small>
+    <div class="or"><span>or play a friend</span></div>
+    <button id="createRoom">Create private room</button>
+    <form id="joinRoom">
+      <input id="roomCode" aria-label="Room code" placeholder="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" required>
+      <button>Join</button>
+    </form>
+    <small>Two players · No sign-up · 3-hour room</small>
+  </div>
+  <div id="match" hidden>
+    <div id="connection" role="status"></div>
+    <div id="matchInfo" hidden><span id="round"></span><span id="peer"></span></div>
+    <small id="searching" hidden>Looking for another player for up to one minute. Keep this tab open.</small>
+    <div id="invite">
+      <small>Send this code to a friend</small>
+      <strong id="codeText"></strong>
+      <button id="copyRoom" class="primary">Copy invite link</button>
+      <input hidden readonly aria-label="Invite link" id="inviteUrl">
+    </div>
+    <button id="rematch" class="primary" hidden>Rematch</button>
+    <div id="chat" hidden>
+      <div id="messages" role="log" aria-label="Recent messages"></div>
+      <details>
+        <summary>Quick chat</summary>
+        <div id="reactions"></div>
+      </details>
+      <div class="chatControls">
+        <button id="enableText">Allow text chat</button>
+        <button id="muteChat" aria-pressed="false">Mute</button>
+      </div>
+      <small id="chatHint"></small>
+      <form id="sendText" hidden>
+        <input id="chatText" aria-label="Chat message" placeholder="Message…" autocomplete="off" maxlength="120" required>
+        <button>Send</button>
+      </form>
+      <form id="reportForm" hidden>
+        <small id="reportPreview"></small>
+        <select id="reportReason" aria-label="Report reason"><option>Harassment</option><option>Spam</option><option>Unsafe content</option></select>
+        <button id="submitReport">Report &amp; mute</button>
+        <button id="cancelReport" type="button">Cancel</button>
+      </form>
+    </div>
+    <div id="roomActions">
+      <button id="resign" hidden>Resign</button>
+      <button id="leaveRoom">Leave room</button>
+    </div>
+  </div>
+  <small id="roomNote" role="status"></small>
+</section></div></section>
+<div class="copy"><h2>How to play Checkers</h2><p>Jump rival pieces and crown kings on an eight-by-eight board. Select a piece and a marked landing square. Use arrows and Enter or tap the board.</p><p>Ruby moves first. Slide diagonally forward on dark squares. Captures are mandatory. Keep jumping with the same piece while possible. Reaching the far edge ends the turn and makes a king, which can move and capture backward. Trap or take every opposing piece to win. After 80 moves without a capture or promotion, the round is a draw.</p>
+<h2>Play online</h2><p>Choose Online and Find opponent to play a stranger, or create a private room and share the invite link or code with one friend. The host opens the first round. For a shared screen, choose 2 players.</p>
+  <p>Quick chat sends preset replies. Both players must allow text chat before typing. Keep contact details private. Use Mute to hide incoming messages, or Report next to a message to flag it for review.</p>
+  <p>Resign to finish a round. Both players can choose a rematch to swap sides. Rooms last three hours in total. Refresh the original tab to reconnect. Leaving closes the room for both players.</p>
+<h2>Why can’t I move a different piece?</h2><p>A jump takes priority over a slide. Look for the glowing rings. After a capture, the same piece must complete any further jumps before you can choose another.</p>
+ <p class="browseLinks"><a href="/games/">All games</a> / <a href="/games/strategy/">Strategy games <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a></p><h2>Game credits</h2><p>PlayingMonkey created this browser version, including the rules engine, computer opponent and artwork.</p></div></div><section class="collection" ><div class="heading"><h2><svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 14q4 6 8 0M9 9h.1M15 9h.1"/></svg><span>Play next</span></h2></div><div class="grid"><article class="card"><a href="/games/chess/"><div class="cover"><img width="760" height="504" loading="lazy" src="/assets/chess.webp" alt=""><span class="badge Online">Online</span></div><div class="card-info"><div><h3>Chess</h3><small>Strategy</small></div><span class="time">1–2 players</span></div></a><button class="circle favorite" aria-label="Save Chess" data-fav="12"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article><article class="card"><a href="/games/four-in-a-row/"><div class="cover"><img width="760" height="504" loading="lazy" src="/assets/four-in-a-row.webp" alt=""><span class="badge Online">Online</span></div><div class="card-info"><div><h3>Four in a Row</h3><small>Strategy</small></div><span class="time">1–2 players</span></div></a><button class="circle favorite" aria-label="Save Four in a Row" data-fav="14"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article><article class="card"><a href="/games/reversi/"><div class="cover"><img width="760" height="504" loading="lazy" src="/assets/reversi.webp" alt=""><span class="badge Online">Online</span></div><div class="card-info"><div><h3>Reversi</h3><small>Strategy</small></div><span class="time">1–2 players</span></div></a><button class="circle favorite" aria-label="Save Reversi" data-fav="51"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article><article class="card"><a href="/games/gomoku/"><div class="cover"><img width="760" height="504" loading="lazy" src="/assets/gomoku.webp" alt=""><span class="badge Online">Online</span></div><div class="card-info"><div><h3>Gomoku</h3><small>Strategy</small></div><span class="time">1–2 players</span></div></a><button class="circle favorite" aria-label="Save Gomoku" data-fav="52"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article></div></section></div>
+</main>
+<footer class="shell"><a href="/" class="brand"><img width="44" height="44" src="/assets/playing-monkey.svg" alt=""><span>Playing<span>Monkey</span></span></a><a href="/games/">All games</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></footer>
+<dialog id="modal"><button class="circle close" aria-label="Close"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M6 6l12 12M6 18 18 6"/></svg></button><div id="modalBody"></div></dialog><div id="toast" role="status" hidden></div>
+</body></html>

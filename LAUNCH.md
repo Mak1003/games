@@ -1,6 +1,6 @@
 # PlayingMonkey release checklist
 
-PlayingMonkey serves 50 static game pages and uses Netlify Functions and Netlify Blobs for private online matches. Publishing, connecting a domain, enabling tracking and requesting ads are separate steps. The default build keeps ads and analytics off.
+PlayingMonkey serves 54 static game pages and uses Netlify Functions and Netlify Blobs for private online matches. Publishing, connecting a domain, enabling tracking and requesting ads are separate steps. The default build keeps ads and analytics off.
 
 ## Before publishing
 
@@ -37,7 +37,7 @@ One local Chromium run with fresh contexts and an idle host produced the followi
 
 - [ ] Serve `site/` from the root over HTTPS. Check a direct game link and refresh a puzzle board. Verify that the WASM response is `application/wasm`.
 - [ ] Request a nonexistent nested path. Verify HTTP 404, the branded error page and working links to the game library and Daily Run. Netlify serves the top-level `404.html` automatically.
-- [ ] Check `robots.txt` and all 64 sitemap URLs against the chosen domain. Keep favorites, puzzle frames and the error page out of the index. Confirm that challenge links use the clean game URL as canonical.
+- [ ] Check `robots.txt` and all 68 sitemap URLs against the chosen domain. Keep favorites, puzzle frames and the error page out of the index. Confirm that challenge links use the clean game URL as canonical.
 - [ ] Test real devices again on the public domain. Check slow connections, saved scores and whether the launch host adds any cookies, analytics or external requests. Align the privacy notice with what is actually served.
 - [ ] Keep advertising off until account approval and the required consent flow are in place. Recheck privacy, consent withdrawal, ad placement and page performance whenever advertising changes.
 

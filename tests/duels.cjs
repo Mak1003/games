@@ -4,6 +4,12 @@ const {existsSync}=require('node:fs');
 const assert=require('node:assert/strict');
 const url=process.env.BASE_URL||'http://127.0.0.1:3000';
 assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(url).hostname),'Use a disposable local server for matchmaking tests');
+const games={
+  checkers:[[40,33],[17,24]],
+  reversi:[[19],[18]],
+  gomoku:[[60],[61]],
+  'dots-and-boxes':[[1],[3]]
+};
 const errors=[];
 const external=[];
 const wait=(p,id,text)=>p.locator('#'+id).filter({hasText:text}).waitFor();
@@ -39,6 +45,28 @@ async function game(browser,id) {
     await wait(b,'connection','Opponent’s turn');
     assert.equal(new URL(a.url()).hash,new URL(b.url()).hash);
     assert.equal(await b.isVisible('#invite'),false);
+    if (games[id]) {
+      const board=p=>p.locator('#board').evaluate(el=>Array.from(el.children,b=>b.classList.contains('s0')?1:b.classList.contains('s1')?2:0));
+      for(const [i,moves] of games[id].entries()){
+        for(const index of moves)await pages[i].use('#board button:nth-child('+(index+1)+')');
+        await wait(pages[1-i],'connection','Your turn');
+        assert.deepEqual(await board(a),await board(b));
+        assert.equal((await board(a))[moves.at(-1)],i+1);
+      }
+      const saved=await board(a);
+      await b.reload();
+      await wait(b,'connection','Opponent’s turn');
+      assert.deepEqual(await board(b),saved);
+      for(const page of pages){
+        const original=await page.locator('#board').boundingBox();
+        assert.ok(Math.abs(original.width-original.height)<2);
+        await page.use('#expandBoard');
+        const larger=await page.locator('#board').boundingBox();
+        assert.ok(larger.width>original.width,JSON.stringify([original.width,larger.width]));
+        await usable(page);
+        await page.use('#expandBoard');
+      }
+    }
     if (id==='sudoku') {
       const [i,digit]=await a.evaluate(async()=>{
         const {solve}=await import('/vendor/sudoku-core/index.js');
@@ -112,8 +140,8 @@ async function game(browser,id) {
 (async()=>{
   const browser=await chromium.launch({executablePath:existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined});
   try {
-    for(const id of ['four-in-a-row','sudoku','minesweeper','chess'])
-      if(!process.env.ONLY||process.env.ONLY===id)await game(browser,id);
+    for(const id of [...Object.keys(games),'four-in-a-row','sudoku','minesweeper','chess'])
+      if(!process.env.ONLY||process.env.ONLY.split(',').includes(id))await game(browser,id);
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
   } finally {await browser.close();}

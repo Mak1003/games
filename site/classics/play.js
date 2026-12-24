@@ -1,8 +1,9 @@
 // Only the selected game's library is loaded.
 const board=$('#board'), tools=$('#tools'), reset=$('#reset');
-let online, applyRemote;
+let online, applyRemote, fx;
 let bot=true, locked=false, over=false, start, shortcut, pending;
 function status(title,detail,done=false){
+  if(done&&!over&&!['Mine hit','Room closed','Draw'].includes(title))fx.burst(board,'#baff55',52,150);
   over=done;
   $('#turn').textContent=title;
   $('#detail').textContent=detail;
@@ -18,10 +19,12 @@ function button(parent,name,action){
 function restart(){
   clearTimeout(pending);
   locked=over=false;
+  for(const el of document.querySelectorAll('#table .sparkles'))el.remove();
   shortcut=null;
   board.replaceChildren();
   tools.replaceChildren();
   start();
+  if(!online.active||online.seated)fx.opening(board);
 }
 function choices(labels,initial,select){
   const row=document.createElement('div');
@@ -110,6 +113,9 @@ function chess(Chess){
     if(online.active&&!remote)return online.move(m.from+m.to+(m.promotion||''));
     last=game.move(m);
     legal=[];from=null;paint();beep(over?880:last.captured?350:530);
+    const target=cells[squares.indexOf(last.to)];
+    fx.glide(cells[squares.indexOf(last.from)],target,target.firstChild,last.piece==='n');
+    if(last.captured)fx.burst(target,'#ffc95c',14,140);
     if(bot&&!over&&game.turn()==='b')reply(()=>{
       const value={p:1,n:3,b:3,r:5,q:9,k:0};
       const options=game.moves({verbose:true}).map(choice=>{
@@ -163,6 +169,7 @@ function four(Game){
         if(c===column&&token&&(!r||!game.currentBoard[r-1][c])){
           disc.style.setProperty('--fall',-110*(r+1)+'%');
           disc.classList.add('drop');
+          fx.burst(disc,token===1?'#ffda50':'#ff6285',10,260);
         }
         if(result?.winLine.some(p=>p.column===c&&p.row===r))disc.classList.add('line');
       });
@@ -251,7 +258,14 @@ function puzzleDuel(isSudoku) {
     status(title,detail,winner!=null);
     for (const b of tools.querySelectorAll('.digits button')) b.disabled=selected===null;
   }
-  applyRemote=()=>{selected=null;paint();};
+  applyRemote=event=>{
+    const before=cells.map(b=>b.classList.contains('open'));
+    selected=null;paint();
+    if(isSudoku||event.mine){
+      fx.pop(cells[event.cell]);
+      fx.burst(cells[event.cell],event.points?'#11d7af':'#ff4265');
+    }else fx.wave(cells,event.cell,before);
+  };
   paint();
   return true;
 }
@@ -282,7 +296,7 @@ function sudoku(generate){
   }
   function fill(n){
     if(over||fixed[selected])return;
-    puzzle[selected]=n;paint();beep(over?880:n?380+n*35:300);
+    puzzle[selected]=n;paint();fx.pop(cells[selected]);beep(over?880:n?380+n*35:300);
   }
   shortcut=key=>{
     if(/^[1-9]$/.test(key))fill(+key);
@@ -323,7 +337,12 @@ function mines({Board,generateMineArray,BoardStateEnum}){
       }
       field.openCell(col(i),row(i));
     }
-    paint();beep(flag?620:420);
+    const before=cells.map(b=>b.classList.contains('open'));
+    paint();
+    if(flag)fx.pop(cells[i]);
+    else if(cells[i].classList.contains('mine'))fx.burst(cells[i],'#ff495a');
+    else fx.wave(cells,i,before);
+    beep(flag?620:420);
   }
   function paint(){
     const lost=field?.state()===BoardStateEnum.LOST,won=field?.state()===BoardStateEnum.WON;
@@ -341,7 +360,18 @@ function mines({Board,generateMineArray,BoardStateEnum}){
   paint();
 }
 async function boot(){
-  switch($('#table').dataset.title){
+  fx=await import('./effects.js');
+  fx.expand();
+  const id=$('#table').dataset.title;
+  switch(id){
+    case 'checkers':case 'gomoku':case 'reversi':case 'dots-and-boxes':{
+      const {arena}=await import('./arena.js');
+      start=()=>{
+        opponent();
+        applyRemote=arena({id,online,bot,grid,tools,status,reply,fx});
+      };
+      break;
+    }
     case 'chess':{
       const {Chess}=await import('/vendor/chess.js/chess.js');
       start=()=>chess(Chess);break;

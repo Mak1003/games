@@ -1,8 +1,10 @@
+import {replay} from './effects.js';
+import {sides} from './strategy.js';
 // One seat per browser tab. Invitations never contain the player's seat key.
 export function rooms({restart,apply,finish,toast}) {
   const el=id=>document.getElementById(id);
   const game=el('table').dataset.title;
-  const colors=game==='chess'?['White','Black']:game==='four-in-a-row'?['Gold','Coral']:['Mint','Violet'];
+  const colors=sides[game] || (game==='chess'?['White','Black']:game==='four-in-a-row'?['Gold','Coral']:['Mint','Violet']);
   const key=code=>'pixelrush-seat:'+game+':'+code;
   const normalize=s=>s.trim().toUpperCase().replace(/[ -]/g,'');
   const valid=code=>/^[A-HJ-NP-Z2-9]{10}$/.test(code);
@@ -15,7 +17,7 @@ export function rooms({restart,apply,finish,toast}) {
   let activity=Date.now(), pulseAt=0, peer='';
   let active=false, room=null, token, timer, sending=false, polling=false;
   let generation=0, offline=false, failures=0, lastChat, confirmation, confirmTimer, muted=false, reportId;
-  const turn=()=>room?.joined && !room.done && !room.closed && room.moves.length%2===room.seat;
+  const turn=()=>room?.joined && !room.done && !room.closed && (room.strategy?.turn??room.moves.length%2)===room.seat;
   const canMove=()=>turn() && !offline && !sending;
   const invite=()=>location.origin+location.pathname+'#room='+room.code;
   const opponent=()=>room.random?'Opponent':'Friend';
@@ -183,9 +185,15 @@ export function rooms({restart,apply,finish,toast}) {
       restart();
       if (!first) toast('New round · You play '+colors[room.seat]);
     }
-    if (room.puzzle) {
-      if (room.moves.length>count) apply(room.moves.at(-1));
-    } else for (const move of room.moves.slice(count)) apply(move);
+    if (room.moves.length>count) {
+      // Restore history without firing a whole match's worth of effects.
+      const update=()=>{
+        if (room.puzzle || room.strategy) apply(room.moves.at(-1));
+        else for (const move of room.moves.slice(count)) apply(move);
+      };
+      if (first || room.moves.length-count>1) replay(update);
+      else update();
+    }
     offline=false;
     failures=0;
     render();

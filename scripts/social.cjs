@@ -9,7 +9,7 @@ function asset(file){
   return "data:"+type+";base64,"+fs.readFileSync("site/assets/"+file,"base64");
 }
 const cards=[
-  ['home','Free browser games','50 games · No download','neon-drift'],
+  ['home','Free browser games',library.length+' games · No download','neon-drift'],
   ['daily-run','Daily Run','3 games · 60 seconds','sky-hop'],
   ...Object.keys(groups).map(cat=>[cat.toLowerCase(),cat+' games','Free browser games',library.find(g=>g.cat===cat).id]),
   ...library.map(g=>[g.id,g.name,g.cat+' · Play free',g.id])
@@ -29,6 +29,7 @@ const cards=[
     footer{position:absolute;left:64px;bottom:72px;font:800 31px DM;color:#baff55}
     </style><img id="art"><header><img width="66" src="${asset('playing-monkey.svg')}"><span>Playing<span style="color:#baff55">Monkey</span></span></header><main></main><footer></footer>`);
     for(const [id,name,label,art] of cards){
+      if(process.env.ART_ONLY&&!process.env.ART_ONLY.split(',').includes(id))continue;
       await page.evaluate(async({name,label,src})=>{
         const main=document.querySelector('main'),img=document.querySelector('#art');
         img.src=src;
@@ -42,6 +43,6 @@ const cards=[
       },{name,label,src:asset(art+'.webp')});
       await page.screenshot({path:'site/assets/share/'+id+'.jpg',quality:83});
     }
-    console.log('Rendered '+cards.length+' social cards.');
+    console.log('Rendered social cards.');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

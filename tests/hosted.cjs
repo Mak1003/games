@@ -60,7 +60,7 @@ async function verify() {
   if(process.env.ADSENSE_CLIENT)
     assert.equal((await (await request('/ads.txt')).text()).trim(),
       'google.com, '+process.env.ADSENSE_CLIENT.slice(3)+', DIRECT, f08c47fec0942fa0');
-  assert.equal(images.size,59);
+  assert.equal(images.size,63);
   const files=[...images];
   for(let i=0;i<files.length;i+=4){
     await Promise.all(files.slice(i,i+4).map(async path=>{

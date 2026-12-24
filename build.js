@@ -28,13 +28,14 @@ function verify() {
       throw Error('Check license for '+font);
   }
   for(const g of classics){
+    if(g.engine==='strategy')continue;
     const path='site/vendor/'+g.engine+'/';
     const notice=fs.readFileSync(path+'LICENSE.txt','utf8');
     if(!notice.includes(g.author))throw Error('Check credits for '+g.name);
     for(const f of sources[g.engine].files)
       if(!fs.readFileSync(path+f.split('/').pop().replace('.mjs','.js'),'utf8').includes(notice))throw Error('Missing license in '+f);
   }
-  if(library.length!==50 || new Set(library.map(g=>g.id)).size!==50)throw Error('Invalid catalog');
+  if(library.length!==54 || new Set(library.map(g=>g.id)).size!==library.length)throw Error('Invalid catalog');
   library.forEach((g,i)=>{if(g.i!==i)throw Error('Unexpected game id '+g.id)});
 }
 verify();
@@ -156,10 +157,10 @@ const hero=`<section id="hero" aria-label="Featured games"><img id="banner" fetc
 <div class="actions"><a class="primary" href="/games/neon-drift/?play">${ico('play',17)} Play now</a>${fav(catalog[11])}</div></div>
 <div class="dots">${[0,1,2,3].map(i=>`<button class="${i?'':'on'}" aria-label="Featured game ${i+1}"></button>`).join('')}</div>
 <div class="arrows"><button class="circle" aria-label="Previous game">${ico('left')}</button><button class="circle" aria-label="Next game">${ico('right')}</button></div></section>`;
-page('/','Free Online Games & Daily Challenges','Play 50 free games on your phone or computer. Race through neon streets, challenge friends to a daily run and solve logic puzzles.',
- hero+filters+section('Top Picks',catalog.slice(0,4),'fire','picks','<a href="/games/">View all 50 '+ico('arrow',17)+'</a>')+
+page('/','Free Online Games & Daily Challenges','Play '+library.length+' free games on your phone or computer. Race through neon streets, challenge friends to a daily run and solve logic puzzles.',
+ hero+filters+section('Top Picks',catalog.slice(0,4),'fire','picks','<a href="/games/">View all '+library.length+' '+ico('arrow',17)+'</a>')+
  `<a class="promo" href="/daily-run/"><div><h2>${ico('bolt',28)} Daily Run</h2><p>Three games, one minute. Beat today’s trio or build your own.</p></div><span class="primary">Play Daily Run ${ico('arrow')}</span></a>`+
- section('Board classics',classics,'Strategy','classics','<a href="/about/#licenses">Game credits '+ico('arrow',17)+'</a>')+
+ section('Online multiplayer',classics,'Strategy','classics','<a href="/about/#licenses">Game credits '+ico('arrow',17)+'</a>')+
  section('More to play',catalog.slice(4),'Casual','more')+
  '<div id="collections">'+[...new Set(puzzles.map(g=>g.group))].map(name=>section(name,puzzles.filter(g=>g.group===name))).join('')+'</div>');
 // Keep Discover's instant filtering. Library links also work without JavaScript.
@@ -167,20 +168,20 @@ function directory(active){
  const links=categories.map((c,i)=>`<a href="${i?categoryUrl(c):'/games/'}" class="chip${active===c?' selected':''}" ${active===c?'aria-current="page"':''}>${ico(i?c:'grid',18)}${c}</a>`);
  return `<div class="filters"><div class="chips" role="navigation" aria-label="Game categories">${links.join('')}</div><button id="surprise">${ico('dice',21)}Surprise me</button></div>`;
 }
-page('/games/','All 50 Browser Games','Browse free arcade, racing, sports and puzzle games by category. Play instantly in your browser.','<h1>All games</h1>'+directory('All Games')+section('All Games',library,'grid','picks'));
+page('/games/','All '+library.length+' Browser Games','Browse free arcade, racing, sports and puzzle games by category. Play instantly in your browser.','<h1>All games</h1>'+directory('All Games')+section('All Games',library,'grid','picks'));
 for(const cat of categories.slice(1)){
  const [title,description,question,answer]=groups[cat];
  const list=library.filter(g=>g.cat===cat);
  page(categoryUrl(cat),title,description,`<div class="categoryIntro" data-category="${cat}"><h1>${title}</h1><p>${esc(description)}</p></div>`+
    directory(cat)+section(list.length+' games',list,cat,'picks')+
-   `<section class="copy categoryHelp"><h2>${esc(question)}</h2><p>${esc(answer)}</p><a href="/games/">Explore all 50 games ${ico('arrow',17)}</a></section>`);
+   `<section class="copy categoryHelp"><h2>${esc(question)}</h2><p>${esc(answer)}</p><a href="/games/">Explore all ${library.length} games ${ico('arrow',17)}</a></section>`);
 }
 page('/favorites/','Favorites','Return to your favorite games saved in this browser.',section('Favorites',[],'heart','saved'));
 const stage=`<div id="stage" hidden><div class="hud"><strong id="points"></strong><span hidden id="pace"></span><span id="remain"></span><button id="pause" aria-label="Pause">${ico('pause')}</button><button id="full" aria-label="Full screen">${ico('expand')}</button></div>
 <div id="objective"><b></b><span></span><em></em><i></i></div><canvas width="720" height="400" tabindex="0" aria-label="Game area"></canvas><div id="overlay" hidden></div>
 <div id="runButtons" hidden><button id="duck">↓ Hold to duck</button><button id="jump">↑ Jump</button></div><div id="hint"></div></div>`;
 const share=`<button class="circle share" aria-label="Share challenge">${ico('share')}</button>`;
-const heading=g=>`<div class="heading"><h1>${g.name}</h1>${fav(g)}${g.i<12?share:''}</div>`;
+const heading=g=>`<div class="heading"><h1>${g.name}</h1>${g.duel?'<button id="expandBoard" class="circle" aria-label="Expand board" title="Expand board" aria-pressed="false">'+ico('expand')+'</button>':''}${fav(g)}${g.i<12?share:''}</div>`;
 page('/daily-run/','Daily Run – Three Games in One Minute','Play three 20-second arcade rounds. Share your score or pick your own games for a custom challenge.',
  `<div class="game"><div class="heading"><h1>Daily Run</h1>${share}</div><section id="mix"><p></p><div id="lineup"></div><div class="actions"><button id="go" class="primary">Start run</button><button class="secondary" id="edit">Build your own</button></div></section>${stage}
  <div class="copy"><h2>How the run works</h2><p>Everyone gets the same trio until midnight UTC. Each round lasts up to 20 seconds. Lose all your hearts and the next game starts early. Your points carry over.</p><h2>Race a friend</h2><p>Pick three games with Build your own. Share the lineup or finish a run and copy your challenge. A positive pace means you’re ahead of the other player.</p></div></div>`);
@@ -195,6 +196,7 @@ ${stage}<div class="copy"><h2>How to play ${g.name}</h2><p id="how">${g.controls
 <h2>Keep the run going</h2><p>Each checkpoint increases the difficulty without stopping play. Clear five stages to reach endless play. Press P to pause or R to restart the selected level. Records and unlocked levels stay in this browser.</p>
 <h2>Challenge a friend</h2><p>Copy your challenge after a round. Friends get the same course and can compare their pace with yours.</p><a href="/daily-run/">Try a Daily Run →</a>${gameGuide(g)}</div></div>`+next(g,catalog),g);
 function credit(g){
+ if(g.engine==='strategy')return '<p>PlayingMonkey created this browser version, including the rules engine, computer opponent and artwork.</p>';
  const r=sources[g.engine];
  return `<p>${g.name} uses <a href="https://www.npmjs.com/package/${g.engine}/v/${r.version}">${g.engine} ${r.version}</a> by ${g.author}. <a href="/vendor/${g.engine}/LICENSE.txt">${r.license} license</a></p>`;
 }
@@ -205,7 +207,7 @@ function lobbyArt(g) {
     sudoku:'Take turns scoring one point per correct digit.',
     minesweeper:'Claim safe tiles. Hit a mine and lose the round.'
   };
-  return `<div class="lobbyArt"><img src="${g.pic}" alt=""><div><small>${ico('Strategy',17)} ONLINE DUEL</small><strong>${g.name}</strong><span>${caption[g.id]}</span></div></div>`;
+  return `<div class="lobbyArt"><img src="${g.pic}" alt=""><div><small>${ico('Strategy',17)} ONLINE DUEL</small><strong>${g.name}</strong><span>${g.tagline||caption[g.id]}</span></div></div>`;
 }
 const puzzleCredit=`<p>From <a href="https://www.chiark.greenend.org.uk/~sgtatham/puzzles/">Simon Tatham’s Portable Puzzle Collection</a>. <a href="/vendor/sgt/LICENSE.txt">MIT license and contributors</a> · <a href="/vendor/sgt/EMSCRIPTEN-LICENSE.txt">Emscripten</a> · <a href="/vendor/sgt/MUSL-COPYRIGHT.txt">musl</a></p>`;
 for(const g of [...classics,...puzzles]){
@@ -233,9 +235,9 @@ ${g.keypad?`<div class="pad">${[1,2,3,4,5,6,7,8,9,'Erase'].map(n=>`<button data-
 ${g.duel?onlineGuide(g):''}${g.group?'<p>Restart restores the starting position. Press N for a new board or U to undo a move. Use the board picker to try other variations where available.</p>':''}
 ${gameGuide(g)}<h2>Game credits</h2>${g.group?puzzleCredit:credit(g)}</div></div>`+next(g,g.group?puzzles:[...classics,catalog[2]]),g);
 }
-page('/about/','About PlayingMonkey','Learn about our games, daily challenges, credits and licenses.',`<article class="game copy"><h1>About PlayingMonkey</h1><p><strong>Less work. More monkey business.</strong></p><p>Choose from 50 free games with no account or download. Try a quick arcade run, share a challenge or take your time with a puzzle.</p>
+page('/about/','About PlayingMonkey','Learn about our games, daily challenges, credits and licenses.',`<article class="game copy"><h1>About PlayingMonkey</h1><p><strong>Less work. More monkey business.</strong></p><p>Choose from ${library.length} free games with no account or download. Try a quick arcade run, share a challenge or take your time with a puzzle.</p>
 <h2>Daily challenges</h2><p>Daily Run combines three of our 12 arcade games. Pick a custom lineup and race your friends on the same course. Scores are self-reported and saved in your browser.</p>
-<h2 id="licenses">Board classics and licenses</h2><p>These four games use open-source rules libraries with PlayingMonkey artwork and controls. Play all four online with a friend or find an opponent. Chess and Four in a Row also support two players on one screen.</p>${classics.map(credit).join('')}
+<h2 id="licenses">Board classics and licenses</h2><p>All eight board games support private rooms and matchmaking. We built Checkers, Reversi, Gomoku and Dots and Boxes with original code and artwork. The other four use the open-source libraries listed below.</p>${classics.filter(g=>g.engine!=='strategy').map(credit).join('')}
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
 informationPages(page,{email, advertising, sponsor, analytics});
