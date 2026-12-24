@@ -1,22 +1,22 @@
-module.exports=`
+module.exports=party=>`
 <section id="onlinePanel" hidden aria-label="Online play">
   <div id="lobby">
-    <button class="primary" id="findMatch"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>Find opponent</button>
-    <small>Play a stranger · Text chat starts off</small>
-    <div class="or"><span>or play a friend</span></div>
+    <button class="primary" id="findMatch"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>${party?'Find players':'Find opponent'}</button>
+    <small>Play ${party?'strangers':'a stranger'} · Text chat starts off</small>
+    <div class="or"><span>${party?'or invite friends':'or play a friend'}</span></div>
     <button id="createRoom">Create private room</button>
     <form id="joinRoom">
       <input id="roomCode" aria-label="Room code" placeholder="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" required>
       <button>Join</button>
     </form>
-    <small>Two players · No sign-up · 3-hour room</small>
+    <small>${party?'2–4 players':'Two players'} · No sign-up · 3-hour room</small>
   </div>
   <div id="match" hidden>
     <div id="connection" role="status"></div>
     <div id="matchInfo" hidden><span id="round"></span><span id="peer"></span></div>
-    <small id="searching" hidden>Looking for another player for up to one minute. Keep this tab open.</small>
+    <small id="searching" hidden>Looking for ${party?'players':'another player'} for up to one minute. Keep this tab open.</small>
     <div id="invite">
-      <small>Send this code to a friend</small>
+      <small>Send this code ${party?'to your friends':'to a friend'}</small>
       <strong id="codeText"></strong>
       <button id="copyRoom" class="primary">Copy invite link</button>
       <input hidden readonly aria-label="Invite link" id="inviteUrl">

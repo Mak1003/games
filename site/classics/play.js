@@ -364,6 +364,36 @@ async function boot(){
   fx.expand();
   const id=$('#table').dataset.title;
   switch(id){
+    case 'ludo':case 'snakes-and-ladders':case 'memory-match':case 'crazy-eights':{
+      const {partyBoard}=await import('./party-board.js');
+      let size=4;
+      $('#table').classList.add('party');
+      start=()=>{
+        const mode=online.active?2:bot?0:1;
+        reset.hidden=online.active;
+        if(!online.seated){
+          choices(['Computer','Pass & play','Online'],mode,i=>{
+            if(i===mode)return;
+            bot=i===0;
+            online.setActive(i===2);
+            restart();
+          });
+          const label=document.createElement('label');
+          label.className='seats';
+          label.textContent=online.active?'Room size':'Players';
+          const select=document.createElement('select');
+          select.id='playerCount';
+          for(const n of [2,3,4])select.add(new Option(n+' players',n,false,n===size));
+          select.onchange=()=>{size=Number(select.value);restart();$('#playerCount').focus();};
+          label.append(select);
+          tools.append(label);
+        }
+        if(online.active&&!online.state?.party)return;
+        applyRemote=partyBoard({id,size,online,bot,board,tools,status,fx,button,
+          delay:(fn,ms)=>{pending=setTimeout(fn,ms);}});
+      };
+      break;
+    }
     case 'checkers':case 'gomoku':case 'reversi':case 'dots-and-boxes':{
       const {arena}=await import('./arena.js');
       start=()=>{

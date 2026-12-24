@@ -4,7 +4,7 @@
 
 ![PlayingMonkey skyline and neon racing car](site/assets/hero.webp)
 
-PlayingMonkey is a browser arcade with **54 games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The standard build loads its assets locally. It uses browser storage for favorites and arcade progress.
+PlayingMonkey is a browser arcade with **58 games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The standard build loads its assets locally. It uses browser storage for favorites and arcade progress.
 
 The live arcade is at [playingmonkey.netlify.app](https://playingmonkey.netlify.app/). Browser saves and analytics choices belong to each web address. Players start fresh on the new address and need new invitations for multiplayer rooms. The internal `pixelrush` storage keys remain unchanged.
 
@@ -22,19 +22,29 @@ Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on anoth
 ## What's included
 
 - **12 arcade games with 13 modes.** Sky Hop has Endless Run and Vertical Climb. The other games are Gem Rush, Shadow Dash, Canyon Loop, Rooftop Hoops, Slime Stack, Alpine Rally, Ramen Rush, Orbit Flip, Jelly Pairs, Goal Glow and Neon Drift. Five stages lead into endless play.
-- **Eight multiplayer games.** Chess, Four in a Row, Checkers, Reversi, Gomoku and Dots and Boxes support online play, two players on one device and a computer opponent. Sudoku and Minesweeper have solo and online modes.
+- **Twelve multiplayer games.** Ludo, Snakes and Ladders, Memory Match and Crazy Eights have 2–4 seats, with computer, pass-and-play and online modes. Chess, Four in a Row, Checkers, Reversi, Gomoku and Dots and Boxes support online play, two players on one device and a computer opponent. Sudoku and Minesweeper have solo and online modes.
 - **34 portable puzzles.** Each puzzle has a separate game page, instructions, keyboard support and touch controls. Only the selected puzzle loads its WebAssembly module.
 - **Daily Run** combines three arcade rounds of up to 20 seconds each. The lineup changes at midnight UTC. Custom challenges can be shared with a link. Challenge scores are self-reported.
 
 ## Phase 2B online play
 
-Open **Online** in any of the eight multiplayer games. Use two independent browsers or a normal and private window on the same test server.
+Open **Online** in any of the twelve multiplayer games. Each player needs a separate tab on the same server. For a private VM, only devices with access to that server can use the invitation.
+
+### Group games
+
+For Ludo, Snakes and Ladders, Memory Match and Crazy Eights, choose two, three or four players. Create one room and share the same invitation with everyone, or use **Find players** to match by game and group size. The last seat starts play. Leaving before the start frees the seat. During play, resignation or leaving removes the player from the rotation and disables typed chat. One remaining player wins. Refresh the same tab to recover a seat. Closing a tab without leaving can stall a turn until that player returns or the room expires.
+
+[Group rules](site/classics/party.js) use server dice and shuffles for online matches. A browser receives its own hand, other hand sizes and public moves. Hidden Memory Match symbols stay on the server until turned up. Crazy Eights hides the next hand between turns on a shared screen. A completed group can rotate seats by unanimous vote if everyone stayed.
+
+Run `node tests/party.mjs` for the group rules and room tests. With the test server running, `npm run test:party` opens four independent Chromium sessions including two touch viewports.
+
+### Two-player rooms and shared controls
 
 - **Create private room** gives one friend a link or ten-character code. An open private seat is available to whoever joins first. The host starts the first round.
 - **Find opponent** pairs two players looking for the same game on the same server. Cancel to leave the queue. A search expires after one minute. There is no bot fallback. Closing the tab without cancelling may leave a ticket until it times out.
 - **Resign** requires confirmation and awards the round to the other player. **Rematch** starts only after both players agree. They swap sides, a fresh board opens, and the chat history clears from the screen. Leaving closes the room. Rematches keep the original three-hour expiry.
 - **Sudoku** alternates one digit at a time. Correct entries claim a square, wrong answers pass the turn. Most squares wins. **Minesweeper** alternates reveals on a shared field. The first pick is safe. Blanks spread to neighboring tiles. Each safe tile scores one point. A mine loses immediately, otherwise the higher score wins when the field is clear. These rules apply only online.
-- Use **Quick chat** for preset messages and emojis. Both players must choose **Allow text chat** before sending a custom message. Either can turn it off. **Mute** hides messages in this tab and survives a refresh. **Report** beside an opponent’s message saves that message for operator review and mutes chat locally.
+- Use **Quick chat** for preset messages and emojis. All players must choose **Allow text chat** before sending a custom message. Anyone can turn it off. **Mute** hides messages in this tab and survives a refresh. **Report** beside an opponent’s message saves that message for operator review and mutes chat locally.
 
 Use the expand icon by the game title to fill more of the screen. Press Escape or tap it again to exit. Move animations respect the device’s reduced motion setting.
 
@@ -149,7 +159,7 @@ Set `SITE_URL` to the public HTTPS origin without a path. On Netlify the build c
 SITE_URL=https://example.com npm run build
 ```
 
-This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 68 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
+This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 72 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
 
 ### Search and sharing
 
@@ -163,7 +173,7 @@ When connecting the existing GitHub repository, use the repository root as the b
 
 The generated [site/_headers](site/_headers) applies security headers and the WebAssembly content type. Netlify branch deploys and deploy previews add an HTTP noindex directive and omit advertising, even if production ad variables are available. The preview URL is still reachable by anyone allowed by your Netlify access settings.
 
-After a production deploy, use the exact public origin to check all 68 pages, sitemap links, response headers, the error page and game resources. Replace the example address with the assigned Netlify hostname or verified custom domain.
+After a production deploy, use the exact public origin to check all 72 pages, sitemap links, response headers, the error page and game resources. Replace the example address with the assigned Netlify hostname or verified custom domain.
 
 ```sh
 SITE_URL=https://example.com npm run test:hosted

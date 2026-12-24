@@ -1,10 +1,11 @@
 import {replay} from './effects.js';
+import {names} from './party.js';
 import {sides} from './strategy.js';
 // One seat per browser tab. Invitations never contain the player's seat key.
 export function rooms({restart,apply,finish,toast}) {
   const el=id=>document.getElementById(id);
   const game=el('table').dataset.title;
-  const colors=sides[game] || (game==='chess'?['White','Black']:game==='four-in-a-row'?['Gold','Coral']:['Mint','Violet']);
+  const colors=el("table").classList.contains("party")?names:sides[game] || (game==='chess'?['White','Black']:game==='four-in-a-row'?['Gold','Coral']:['Mint','Violet']);
   const key=code=>'pixelrush-seat:'+game+':'+code;
   const normalize=s=>s.trim().toUpperCase().replace(/[ -]/g,'');
   const valid=code=>/^[A-HJ-NP-Z2-9]{10}$/.test(code);
@@ -17,7 +18,7 @@ export function rooms({restart,apply,finish,toast}) {
   let activity=Date.now(), pulseAt=0, peer='';
   let active=false, room=null, token, timer, sending=false, polling=false;
   let generation=0, offline=false, failures=0, lastChat, confirmation, confirmTimer, muted=false, reportId;
-  const turn=()=>room?.joined && !room.done && !room.closed && (room.strategy?.turn??room.moves.length%2)===room.seat;
+  const turn=()=>room?.joined && !room.done && !room.closed && (room.party?.turn??room.strategy?.turn??room.moves.length%2)===room.seat;
   const canMove=()=>turn() && !offline && !sending;
   const invite=()=>location.origin+location.pathname+'#room='+room.code;
   const opponent=()=>room.random?'Opponent':'Friend';
@@ -100,11 +101,13 @@ export function rooms({restart,apply,finish,toast}) {
     const list=el('messages'), details=el('chat').querySelector('details');
     el('muteChat').textContent=muted?'Unmute':'Mute';
     el('muteChat').setAttribute('aria-pressed',muted);
-    details.hidden=el('enableText').hidden=muted || room.closed;
+    const out=room.party?.out||[];
+    details.hidden=muted || room.closed || out.includes(seat);
+    el('enableText').hidden=details.hidden || out.length>0;
     el('enableText').textContent=opted?'Turn text off':'Allow text chat';
     el('sendText').hidden=muted || room.closed || !typingEnabled;
-    el('chatHint').textContent=muted?'Incoming messages hidden.':room.closed?'Room closed. You can still report a message.':typingEnabled?
-      'Keep contact details private.':opted?'Waiting for the other player to allow text.':'Both players must allow text chat.';
+    el('chatHint').textContent=muted?'Incoming messages hidden.':room.closed?'Room closed. You can still report a message.':out.length?'Text chat is off after a player leaves.':typingEnabled?
+      'Keep contact details private.':room.party?'Everyone must allow text chat.':opted?'Waiting for the other player to allow text.':'Both players must allow text chat.';
     const latest=messages.at(-1);
     const stamp=latest?.id??latest?.time??0;
     if (stamp===lastChat) return;
@@ -114,7 +117,7 @@ export function rooms({restart,apply,finish,toast}) {
     for (const m of messages) {
       const line=document.createElement('div'), text=document.createElement('span');
       const own=m.seat===seat;
-      text.textContent=(own?'You':opponent())+' · '+m.text;
+      text.textContent=(own?'You':room.party?names[m.seat]:opponent())+' · '+m.text;
       line.append(text);
       if (!own && m.id) {
         const report=document.createElement('button');
@@ -156,6 +159,24 @@ export function rooms({restart,apply,finish,toast}) {
     el('resign').textContent=confirmation==='resign'?'Confirm resign?':'Resign';
     el('leaveRoom').textContent=closed?'Back to lobby':offline?(confirmation==='leave'?'Leave this tab?':'Leave room'):searching?'Cancel search':done?'Back to lobby':
       confirmation==='leave'?'End room for both?':'Leave room';
+    if (room.capacity) {
+      if (!joined && !closed && !offline)
+        el('connection').textContent=(searching?'Searching':'Waiting')+' · '+room.taken+' / '+room.capacity+' players';
+      if (room.party) {
+        const {out,turn:current}=room.party;
+        const votes=room.votes;
+        if (!offline && !closed && !done)
+          el('connection').textContent='You’re '+names[seat]+' · '+(out.includes(seat)?'Watching':turn()?'Your turn':names[current]+' to play');
+        const count=room.online?.filter((live,i)=>live&&!out.includes(i)).length;
+        el('peer').textContent=offline?'Reconnecting…':count===undefined?'Connecting…':count+' online';
+        el('peer').classList.toggle('present',!offline && count>1);
+        el('rematch').hidden=!done || closed || out.length>0;
+        el('rematch').disabled=votes.includes(seat)||offline;
+        el('rematch').textContent=votes.length?'Rematch · '+votes.length+' / '+room.capacity:'Rematch';
+        el('resign').hidden=done||closed||out.includes(seat);
+      }
+      if (confirmation==='leave') el('leaveRoom').textContent='Confirm leave?';
+    }
     if (joined) chat();
     if (room.resigned!=null) finish(colors[1-room.resigned]+' wins',colors[room.resigned]+' resigned');
     else if (closed && !done) finish('Room closed','Return to the lobby to play again.');
@@ -167,6 +188,9 @@ export function rooms({restart,apply,finish,toast}) {
       cancelConfirm();
       activity=Date.now();
     }
+    const started=data.party && !room?.joined;
+    if (data.online) pulseAt=Date.now();
+    else if (data.capacity && !newRound) data.online=room.online;
     room=data;
     if (data.peer) { peer=data.peer; pulseAt=peer==='joining'?0:Date.now(); }
     if (first) {
@@ -180,15 +204,15 @@ export function rooms({restart,apply,finish,toast}) {
       el('lobby').hidden=true;
       el('match').hidden=false;
     }
-    if (newRound) {
+    if (newRound || started) {
       resetChat();
       restart();
-      if (!first) toast('New round · You play '+colors[room.seat]);
+      if (!first && newRound) toast('New round · You play '+colors[room.seat]);
     }
-    if (room.moves.length>count) {
+    if (room.moves.length>count && !started) {
       // Restore history without firing a whole match's worth of effects.
       const update=()=>{
-        if (room.puzzle || room.strategy) apply(room.moves.at(-1));
+        if (room.puzzle || room.strategy || room.party) apply(room.moves.at(-1));
         else for (const move of room.moves.slice(count)) apply(move);
       };
       if (first || room.moves.length-count>1) replay(update);
@@ -213,7 +237,7 @@ export function rooms({restart,apply,finish,toast}) {
       el('peer').textContent='';
       return;
     }
-    const wait=offline?Math.min(20000,1200*2**failures):idle>90000?10000:!room.joined?2500:turn()?3000:1500;
+    const wait=offline?Math.min(20000,1200*2**failures):idle>90000?10000:room.capacity>2?3000:!room.joined?2500:turn()?3000:1500;
     timer=setTimeout(()=>request('sync'),wait);
   }
   // Actions supersede reads. Never apply an older response to a new room.
@@ -298,7 +322,7 @@ export function rooms({restart,apply,finish,toast}) {
     token=(join && saved(code)) || Array.from(crypto.getRandomValues(new Uint8Array(24)),
       n=>n.toString(16).padStart(2,'0')).join('');
     if (join) try { sessionStorage.setItem(key(code),token); } catch {}
-    request(action,join?{code}:{});
+    request(action,join?{code}:{capacity:Number(el('playerCount')?.value||2)});
   }
   function exit() {
     forget(room.code);

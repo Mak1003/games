@@ -63,7 +63,7 @@ try {
   }
   assert.equal(titles.size,routes.length);
   assert.equal(descriptions.size,routes.length);
-  assert.equal(images.size,63);
+  assert.equal(images.size,67);
   const search={GOOGLE_SITE_VERIFICATION:'mock_1234-5678',BING_SITE_VERIFICATION:'a'.repeat(32),GA4_ID:'G-123ABC1234'};
   build({GA4_ID:'<script>'},/GA4_ID/);
   build({GOOGLE_SITE_VERIFICATION:'bad" onclick="bad'},/GOOGLE_SITE_VERIFICATION/);

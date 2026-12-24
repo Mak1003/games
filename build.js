@@ -28,14 +28,14 @@ function verify() {
       throw Error('Check license for '+font);
   }
   for(const g of classics){
-    if(g.engine==='strategy')continue;
+    if(['strategy','party'].includes(g.engine))continue;
     const path='site/vendor/'+g.engine+'/';
     const notice=fs.readFileSync(path+'LICENSE.txt','utf8');
     if(!notice.includes(g.author))throw Error('Check credits for '+g.name);
     for(const f of sources[g.engine].files)
       if(!fs.readFileSync(path+f.split('/').pop().replace('.mjs','.js'),'utf8').includes(notice))throw Error('Missing license in '+f);
   }
-  if(library.length!==54 || new Set(library.map(g=>g.id)).size!==library.length)throw Error('Invalid catalog');
+  if(library.length!==58 || new Set(library.map(g=>g.id)).size!==library.length)throw Error('Invalid catalog');
   library.forEach((g,i)=>{if(g.i!==i)throw Error('Unexpected game id '+g.id)});
 }
 verify();
@@ -114,7 +114,7 @@ ${pub && indexable?`<meta name="google-adsense-account" content="${pub}">`:''}
 ${analytics && indexable?`<script defer src="/analytics.js" data-id="${analytics}"></script>`:''}
 <link rel="icon" href="/assets/playing-monkey.svg"><link rel="preload" as="font" href="/assets/dm-sans.woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/russo-one.woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">${css}
+<link rel="stylesheet" href="/style.css">${css}${g?.engine==='party'?'<link rel="stylesheet" href="/classics/party.css">':''}
 <script type="application/ld+json">${JSON.stringify(schema)}</script>
 ${['catalog','app',...scripts].map(file=>`<script defer src="/${file}.js"></script>`).join('')}
 </head><body>
@@ -135,6 +135,9 @@ function gameGuide(g){
  <p class="browseLinks"><a href="/games/">All games</a> / <a href="${categoryUrl(g.cat)}">${g.cat} games ${ico('arrow',17)}</a></p>`;
 }
 function onlineGuide(g) {
+  if(g.engine==='party')return `<h2>Play with two to four players</h2><p>Choose Computer to play against bots, or Pass &amp; play to take turns on one device. For separate screens, choose Online and select a room size. Select <strong>Find players</strong> to meet others looking for the same game and room size. You can also create a private room and send the same link or code to each friend. Play starts when every seat is filled.</p>
+  <p>Refresh the original tab to reconnect. Quick chat uses preset replies. Everyone must allow text chat before anyone can type. Keep contact details private. Mute hides incoming messages. Report flags a message for review.</p>
+  <p>Rooms last three hours. If someone resigns or leaves during play, text chat stops and the remaining players continue. The last player left wins. If everyone stays, vote for a rematch to rotate seats and play again.</p>`;
   const rules={
     sudoku:'Take turns filling one empty square. A correct digit earns a point. A mistake passes the turn without filling the square. The higher score wins when the grid is complete.',
     minesweeper:'Take turns opening a square. The first pick is safe. Each safe square revealed earns a point, including those opened together. A mine loses the round. If all safe squares open, the higher score wins. Flags are for solo play.'
@@ -160,7 +163,7 @@ const hero=`<section id="hero" aria-label="Featured games"><img id="banner" fetc
 page('/','Free Online Games & Daily Challenges','Play '+library.length+' free games on your phone or computer. Race through neon streets, challenge friends to a daily run and solve logic puzzles.',
  hero+filters+section('Top Picks',catalog.slice(0,4),'fire','picks','<a href="/games/">View all '+library.length+' '+ico('arrow',17)+'</a>')+
  `<a class="promo" href="/daily-run/"><div><h2>${ico('bolt',28)} Daily Run</h2><p>Three games, one minute. Beat today’s trio or build your own.</p></div><span class="primary">Play Daily Run ${ico('arrow')}</span></a>`+
- section('Online multiplayer',classics,'Strategy','classics','<a href="/about/#licenses">Game credits '+ico('arrow',17)+'</a>')+
+ section('Online multiplayer',[...classics.filter(g=>g.engine==='party'),...classics.filter(g=>g.engine!=='party')],'Strategy','classics','<a href="/about/#licenses">Game credits '+ico('arrow',17)+'</a>')+
  section('More to play',catalog.slice(4),'Casual','more')+
  '<div id="collections">'+[...new Set(puzzles.map(g=>g.group))].map(name=>section(name,puzzles.filter(g=>g.group===name))).join('')+'</div>');
 // Keep Discover's instant filtering. Library links also work without JavaScript.
@@ -196,7 +199,7 @@ ${stage}<div class="copy"><h2>How to play ${g.name}</h2><p id="how">${g.controls
 <h2>Keep the run going</h2><p>Each checkpoint increases the difficulty without stopping play. Clear five stages to reach endless play. Press P to pause or R to restart the selected level. Records and unlocked levels stay in this browser.</p>
 <h2>Challenge a friend</h2><p>Copy your challenge after a round. Friends get the same course and can compare their pace with yours.</p><a href="/daily-run/">Try a Daily Run →</a>${gameGuide(g)}</div></div>`+next(g,catalog),g);
 function credit(g){
- if(g.engine==='strategy')return '<p>PlayingMonkey created this browser version, including the rules engine, computer opponent and artwork.</p>';
+ if(['strategy','party'].includes(g.engine))return '<p>PlayingMonkey created this browser version, including the rules engine, computer opponent and artwork.</p>';
  const r=sources[g.engine];
  return `<p>${g.name} uses <a href="https://www.npmjs.com/package/${g.engine}/v/${r.version}">${g.engine} ${r.version}</a> by ${g.author}. <a href="/vendor/${g.engine}/LICENSE.txt">${r.license} license</a></p>`;
 }
@@ -207,7 +210,7 @@ function lobbyArt(g) {
     sudoku:'Take turns scoring one point per correct digit.',
     minesweeper:'Claim safe tiles. Hit a mine and lose the round.'
   };
-  return `<div class="lobbyArt"><img src="${g.pic}" alt=""><div><small>${ico('Strategy',17)} ONLINE DUEL</small><strong>${g.name}</strong><span>${g.tagline||caption[g.id]}</span></div></div>`;
+  return `<div class="lobbyArt"><img src="${g.pic}" alt=""><div><small>${ico('Strategy',17)} ${g.engine==='party'?'2–4 PLAYERS':'ONLINE DUEL'}</small><strong>${g.name}</strong><span>${g.tagline||caption[g.id]}</span></div></div>`;
 }
 const puzzleCredit=`<p>From <a href="https://www.chiark.greenend.org.uk/~sgtatham/puzzles/">Simon Tatham’s Portable Puzzle Collection</a>. <a href="/vendor/sgt/LICENSE.txt">MIT license and contributors</a> · <a href="/vendor/sgt/EMSCRIPTEN-LICENSE.txt">Emscripten</a> · <a href="/vendor/sgt/MUSL-COPYRIGHT.txt">musl</a></p>`;
 for(const g of [...classics,...puzzles]){
@@ -230,14 +233,14 @@ ${g.keypad?`<div class="pad">${[1,2,3,4,5,6,7,8,9,'Erase'].map(n=>`<button data-
 <select id="preset" aria-label="Board size and difficulty" hidden></select><button class="primary" data-command="new">New game</button></fieldset>`:
  `<div class="readout"><strong id="turn" role="status">Loading…</strong><span id="detail"></span></div><div id="tools"></div><button id="reset" class="primary" disabled>New game</button>`;
  page(g.url,gameTitle(g),gameDescription(g),`<div class="game">${heading(g)}
-<section id="table" data-title="${g.id}">${board}${g.duel?lobbyArt(g):''}<div class="panel"><img src="${g.pic}" alt="">${tools}${g.duel?roomPanel:''}</div></section>
+<section id="table" data-title="${g.id}">${board}${g.duel?lobbyArt(g):''}<div class="panel"><img src="${g.pic}" alt="">${tools}${g.duel?roomPanel(g.engine==='party'):''}</div></section>
 <div class="copy"><h2>How to play ${g.name}</h2><p>${g.desc} ${g.controls}</p><p>${g.tips}</p>
 ${g.duel?onlineGuide(g):''}${g.group?'<p>Restart restores the starting position. Press N for a new board or U to undo a move. Use the board picker to try other variations where available.</p>':''}
 ${gameGuide(g)}<h2>Game credits</h2>${g.group?puzzleCredit:credit(g)}</div></div>`+next(g,g.group?puzzles:[...classics,catalog[2]]),g);
 }
 page('/about/','About PlayingMonkey','Learn about our games, daily challenges, credits and licenses.',`<article class="game copy"><h1>About PlayingMonkey</h1><p><strong>Less work. More monkey business.</strong></p><p>Choose from ${library.length} free games with no account or download. Try a quick arcade run, share a challenge or take your time with a puzzle.</p>
 <h2>Daily challenges</h2><p>Daily Run combines three of our 12 arcade games. Pick a custom lineup and race your friends on the same course. Scores are self-reported and saved in your browser.</p>
-<h2 id="licenses">Board classics and licenses</h2><p>All eight board games support private rooms and matchmaking. We built Checkers, Reversi, Gomoku and Dots and Boxes with original code and artwork. The other four use the open-source libraries listed below.</p>${classics.filter(g=>g.engine!=='strategy').map(credit).join('')}
+<h2 id="licenses">Board classics and licenses</h2><p>All twelve multiplayer games support private rooms and matchmaking. We built Ludo, Snakes and Ladders, Memory Match, Crazy Eights, Checkers, Reversi, Gomoku and Dots and Boxes with original code and artwork. The other four use the open-source libraries listed below.</p>${classics.filter(g=>!['strategy','party'].includes(g.engine)).map(credit).join('')}
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
 informationPages(page,{email, advertising, sponsor, analytics});

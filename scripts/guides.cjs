@@ -1,6 +1,10 @@
 'use strict';
 // A short search title and one worked example or common question per game.
 const guides = {
+  'ludo': ["Play Online with 2 to 4 Players", "Which pawn should I move on a six?", "Opening a new pawn gives you more options next turn. Check first for a capture or a chance to bring a pawn home."],
+  'snakes-and-ladders': ["Online Dice Race for 2–4 Players", "Does rolling a six earn another turn?", "No. Everyone rolls once per turn, even after a climb or a slide. From square 96, only a four wins immediately."],
+  'memory-match': ["Multiplayer Matching Cards", "Can I pick a card the last player missed?", "Yes. If you saw the matching symbol earlier, select the visible card first, then choose its partner."],
+  'crazy-eights': ["Classic Card Game for 2–4 Players", "When should I play an eight?", "Keep one for a difficult turn. When you play it, choose a suit you have several cards in so your next move is easier."],
   'checkers': ['Play English Draughts Online', 'Why can’t I move a different piece?', 'A jump takes priority over a slide. Look for the glowing rings. After a capture, the same piece must complete any further jumps before you can choose another.'],
   'reversi': ['Play the Disc Flipping Game', 'Why are corners worth protecting?', 'A disc in a corner cannot be bracketed. If you play a diagonal neighbor of an empty corner, check whether your opponent could use your new disc to claim it.'],
   'gomoku': ['Five Stones in a Row', 'How can I force a win?', 'Build a straight line of four with an empty spot at each end. Your rival can block only one end per turn. Watch for the same pattern in their stones.'],
@@ -63,7 +67,7 @@ const groups = {
   Puzzle: ['Free Puzzle and Logic Games', 'Choose a number grid, a hidden picture or a logic puzzle. Try Sudoku for deduction, Pattern for a nonogram or Gem Rush for a limited-move challenge.', 'Which puzzles can I solve at my own pace?', 'Try Bridges, Light Up or Towers. You can undo a move and compare different paths on the same board. For a visual puzzle without numbers, drag the dots apart in Untangle.'],
   Racing: ['Free Racing Games', 'Thread a mountain course in Alpine Rally or weave through neon traffic in Neon Drift. Choose continuous steering or quick lane changes.', 'How does steering differ?', 'Hold a direction in Alpine Rally and release before you overshoot a gate. In Neon Drift, tap once for a lane change and check the next wave of traffic before moving again.'],
   Sports: ['Free Sports Games', 'Practice a basketball release in Rooftop Hoops or aim a soccer penalty past the keeper in Goal Glow. Each stage raises the target.', 'Which game uses a timing meter?', 'Rooftop Hoops tests your release against a moving meter. For a game where you pick the spot yourself, choose Goal Glow and aim as the keeper moves away.'],
-  Casual: ['Free Casual Games', 'Stack colorful slimes with a single tap or serve ramen orders from a row of toppings. Both games fit a short browser break.', 'Which game uses just one key?', 'Slime Stack only needs Space to drop each layer. For Ramen Rush, use keys 1 through 4 or tap the ingredients in the order shown on the ticket.'],
+  Casual: ['Free Casual Games', 'Play Ludo, Snakes and Ladders, Memory Match or Crazy Eights with up to four players. Try Slime Stack or Ramen Rush for a quick solo game.', 'Which game uses just one key?', 'Slime Stack only needs Space to drop each layer. For Ramen Rush, use keys 1 through 4 or tap the ingredients in the order shown on the ticket.'],
   Strategy: ['Free Two-Player Strategy Games', 'Play Chess, Checkers, Reversi, Gomoku, Four in a Row or Dots and Boxes online, on one device or against the computer.', 'Can I play a friend on a different device?', 'Yes. Choose Online in any game, create a private room and send the link to a friend. They can press Join in their browser without creating an account.']
 };
 const categoryUrl=name=>'/games/'+name.toLowerCase()+'/';

@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const {catalog, classics, puzzles, library} = require('../site/catalog');
 const root = path.resolve(__dirname, '../site');
 function read(name) { return fs.readFileSync(path.join(root, name), 'utf8'); }
-assert.deepEqual([catalog.length, classics.length, puzzles.length, library.length], [12,8,34,54]);
+assert.deepEqual([catalog.length, classics.length, puzzles.length, library.length], [12,12,34,58]);
 assert.equal(new Set(library.map(g=>g.url)).size,library.length);
 const gameGrid = read('games/index.html');
 for (const g of catalog) {

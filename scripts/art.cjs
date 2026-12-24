@@ -450,7 +450,7 @@ function draw({id,i,kind}){
     }
     for(const job of jobs){
       if(process.env.ART_ONLY&&!process.env.ART_ONLY.split(',').includes(job.name))continue;
-      const image=await page.evaluate(library[job.i]?.engine==='strategy'?require('./strategy-art.cjs'):draw,job);
+      const image=await page.evaluate(library[job.i]?.engine==='party'?require('./party-art.cjs'):library[job.i]?.engine==='strategy'?require('./strategy-art.cjs'):draw,job);
       fs.writeFileSync('site/assets/'+job.name+'.webp',Buffer.from(image,'base64'));
     }
   }finally{await browser.close()}

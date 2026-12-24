@@ -127,7 +127,7 @@ async function suite(browser,phone,set){
   async function classics(){
     await go('/');
     assert.equal(await loc('#content .card').count(),library.length);
-    await use(loc('#classics .favorite').first());
+    await use(loc('#classics .favorite[data-fav="12"]'));
     await choose('Strategy');
     assert.equal(await loc('#content .card:visible').count(),library.filter(g=>g.cat==='Strategy').length);
     await choose('Puzzle');

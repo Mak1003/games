@@ -1,7 +1,8 @@
+import {partyGames,newParty,advanceParty,partyView,withdraw} from '../site/classics/party.js';
 import {games,position,advance} from '../site/classics/strategy.js';
 import {newPuzzle,playPuzzle} from './duels.mjs';
 import {append,latest,lifetime,conditionalWrite} from './snapshots.mjs';
-import {createHash, randomBytes} from 'node:crypto';
+import {createHash, randomBytes, randomInt} from 'node:crypto';
 import {Chess} from '../site/vendor/chess.js/chess.js';
 import Four from '../site/vendor/four-in-a-row/game.js';
 
@@ -17,6 +18,12 @@ const fail = (status,error)=>reply({error},status);
 
 // Never accept a board, winner, seat or unvalidated chat text from the browser.
 function play(room, move) {
+  if (room.party) {
+    if (!advanceParty(room.party,move,randomInt)) return false;
+    room.done=room.party.winner!==null;
+    room.moves.push(null); // Only the action count is public. Never echo hand data.
+    return true;
+  }
   if (room.strategy) {
     if (!advance(room.strategy,move)) return false;
     room.done=room.strategy.winner!==null;
@@ -42,19 +49,34 @@ function play(room, move) {
   return true;
 }
 
-function startRound(game,round=1) {
-  return {round,moves:[],done:false,resigned:null,offer:null,puzzle:newPuzzle(game),strategy:position(game)};
+const capacity=room=>room.party?.size??2;
+const occupied=room=>room.players.filter(Boolean).length;
+const full=room=>occupied(room)===capacity(room);
+function reserve(room,key) {
+  const gap=room.players.indexOf(null);
+  const seat=gap<0?room.players.length:gap;
+  room.players[seat]=key;
+  return seat;
 }
-function newRoom(game,key,random=false) {
+function startRound(game,round=1,size=2) {
+  return {round,moves:[],done:false,resigned:null,offer:null,puzzle:newPuzzle(game),strategy:position(game),party:newParty(game,size,randomInt),votes:[]};
+}
+function newRoom(game,key,random=false,size=2) {
   return {game,expires:Date.now()+lifetime,players:[key],messages:[],closed:false,
-    random,searchUntil:random?Date.now()+60000:null,text:[false,false],...startRound(game)};
+    random,searchUntil:random?Date.now()+60000:null,text:Array(size).fill(false),...startRound(game,1,size)};
 }
 
 async function view(store,code,room,seat,revision,data) {
   const {moves,done,closed,messages,random,searchUntil,puzzle,round=1,offer,resigned,text=[false,false]}=room;
-  const joined=room.players.length===2;
+  const joined=full(room);
   const state={code,seat,revision,joined,moves,done,closed,messages,random,round,offer,resigned,
     opted:text[seat],typingEnabled:text.every(Boolean),expires:room.expires};
+  if (room.party) {
+    state.taken=occupied(room);
+    state.capacity=capacity(room);
+    state.votes=room.votes;
+    if (joined) state.party=partyView(room.party,seat);
+  }
   if (room.strategy) state.strategy=room.strategy;
   if (random && !joined) state.searchUntil=searchUntil;
   if (puzzle) {
@@ -66,11 +88,14 @@ async function view(store,code,room,seat,revision,data) {
   if (joined && !closed && data.pulse===true) {
     const prefix='live/'+code+'/';
     const now=Date.now();
-    const [peer]=await Promise.all([
-      store.get(prefix+room.players[1-seat],{type:'json'}),
-      store.setJSON(prefix+room.players[seat],{seen:now,expires:room.expires})
-    ]);
-    state.peer=peer ? (now-peer.seen<45000?'online':'away') : 'joining';
+    const presence=await Promise.all(room.players.map((key,i)=>i===seat
+      ? store.setJSON(prefix+key,{seen:now,expires:room.expires})
+      : store.get(prefix+key,{type:'json'})));
+    if (room.party) state.online=presence.map((p,i)=>i===seat||!!p&&now-p.seen<45000);
+    else {
+      const peer=presence[1-seat];
+      state.peer=peer ? (now-peer.seen<45000?'online':'away') : 'joining';
+    }
   }
   return reply(state);
 }
@@ -78,23 +103,25 @@ async function view(store,code,room,seat,revision,data) {
 // One short-lived pointer per game. Only its current reader may replace it.
 // Joining and cancelling compete for the same immutable room revision.
 async function findMatch(store,data,key) {
-  const slot='queue/'+data.game;
+  const size=data.capacity??2;
+  const slot='queue/'+data.game+(size>2?'-'+size:'');
   for (let attempt=0;attempt<6;attempt++) {
     const old=await store.getWithMetadata(slot,{type:'json'});
     if (old?.data.expires>Date.now()) {
       const code=old.data.code;
       const entry=await latest(store,code,0);
       if (entry?.room.random && entry.room.game===data.game && !entry.room.closed &&
-          entry.room.players.length===1 && entry.room.searchUntil>Date.now()) {
+          capacity(entry.room)===size && !full(entry.room) && entry.room.searchUntil>Date.now()) {
         const {room,revision}=entry;
-        if (room.players[0]===key) return view(store,code,room,0,revision,data);
-        room.players.push(key);
+        const existing=room.players.indexOf(key);
+        if (existing!==-1) return view(store,code,room,existing,revision,data);
+        const seat=reserve(room,key);
         if (await append(store,code,revision+1,room))
-          return view(store,code,room,1,revision+1,data);
+          return view(store,code,room,seat,revision+1,data);
         continue;
       }
     }
-    const code=roomCode(), room=newRoom(data.game,key,true);
+    const code=roomCode(), room=newRoom(data.game,key,true,size);
     if (!await append(store,code,0,room)) continue;
     const result=await conditionalWrite(store,slot,{code,expires:room.searchUntil},
       old?{onlyIfMatch:old.etag}:{onlyIfNew:true});
@@ -114,13 +141,16 @@ function plainMessage(value) {
 
 async function run(store,data) {
   const {action,game,token,code}=data;
-  if (!['chess','four-in-a-row','sudoku','minesweeper',...games].includes(game) || typeof token!=='string' || !/^[a-f0-9]{48}$/.test(token))
+  if (!['chess','four-in-a-row','sudoku','minesweeper',...games,...partyGames].includes(game) || typeof token!=='string' || !/^[a-f0-9]{48}$/.test(token))
     return fail(400,'Invalid player or game.');
+  if (['create','find'].includes(action) && data.capacity!==undefined &&
+      !(partyGames.includes(game)?[2,3,4]:[2]).includes(data.capacity))
+    return fail(400,'Choose a supported player count.');
   const key=digest(token);
   if (action==='find') return findMatch(store,data,key);
   if (action==='create') {
     const id=roomCode();
-    const room=newRoom(game,key);
+    const room=newRoom(game,key,false,data.capacity);
     if (!await append(store,id,0,room)) return fail(409,'Try creating a new room.');
     return view(store,id,room,0,0,data);
   }
@@ -133,13 +163,12 @@ async function run(store,data) {
     const {room,revision}=entry;
     room.round??=1;
     room.text??=[false,false];
-    const joined=room.players.length===2;
+    const joined=full(room);
     let seat=room.players.indexOf(key);
     if (seat===-1) {
       if (action!=='join') return fail(403,'This seat is unavailable.');
       if (room.random || room.closed || joined) return fail(409,'Room full or closed. Ask for a new invitation.');
-      seat=1;
-      room.players.push(key);
+      seat=reserve(room,key);
     } else if (room.random && !joined && room.searchUntil<=Date.now()) {
       return fail(404,'No opponent found this time. Search again or invite a friend.');
     } else if (action==='sync' || action==='join') {
@@ -148,25 +177,49 @@ async function run(store,data) {
       const message=room.messages.find(m=>m.id && m.id===data.id && m.seat!==seat);
       if (!message || !['Spam','Harassment','Unsafe content'].includes(data.reason))
         return fail(400,'Choose a recent opponent message and a reason.');
-      const report={game,reason:data.reason,message,reported:room.players[1-seat],time:Date.now(),expires:Date.now()+7*86400000};
+      const report={game,reason:data.reason,message,reported:room.players[message.seat],time:Date.now(),expires:Date.now()+7*86400000};
       await conditionalWrite(store,'reports/'+code+'/'+message.id,report,{onlyIfNew:true});
       return reply({reported:true});
     } else if (room.closed) {
       return view(store,code,room,seat,revision,data);
     } else if ((data.round??1)!==room.round) {
       return fail(409,'A new round has started.');
+    } else if (action==='leave' && !joined && room.party && occupied(room)>1) {
+      room.players[seat]=null;
+      if (await append(store,code,revision+1,room)) return reply({left:true});
+      hint=revision+1;
+      continue;
+    } else if (room.party && joined && !room.done && ['leave','resign'].includes(action)) {
+      if (!withdraw(room.party,seat,randomInt))
+        return action==='leave'?reply({left:true}):fail(409,'You already left this round.');
+      room.text[seat]=false;
+      room.done=room.party.winner!==null;
+      room.moves.push(null);
     } else if (action==='leave') {
       room.closed=true;
+    } else if (room.party?.out.includes(seat)) {
+      return fail(409,'You are watching this round.');
     } else if (action==='move') {
-      if (room.done || !joined || seat!==(room.strategy?.turn??room.moves.length%2) || data.ply!==room.moves.length)
+      if (room.done || !joined || seat!==(room.party?.turn??room.strategy?.turn??room.moves.length%2) || data.ply!==room.moves.length)
         return fail(409,'The turn has changed.');
       if (!(room.puzzle?playPuzzle(room,data.move):play(room,data.move))) return fail(422,'Choose a legal move.');
     } else if (action==='resign' && joined && !room.done) {
       room.resigned=seat;
       room.done=true;
     } else if (action==='rematch' && joined && room.done) {
-      if (room.offer===seat) return view(store,code,room,seat,revision,data);
-      if (room.offer==null) room.offer=seat;
+      if (room.party) {
+        if (room.party.out.length) return fail(409,'Create a new room to play again.');
+        if (room.votes.includes(seat)) return view(store,code,room,seat,revision,data);
+        room.votes.push(seat);
+        if (room.votes.length===capacity(room)) {
+          room.players.push(room.players.shift());
+          room.text.push(room.text.shift());
+          room.messages=[];
+          seat=room.players.indexOf(key);
+          Object.assign(room,startRound(game,room.round+1,capacity(room)));
+        }
+      } else if (room.offer===seat) return view(store,code,room,seat,revision,data);
+      else if (room.offer==null) room.offer=seat;
       else {
         room.players.reverse();
         room.text.reverse();
@@ -175,11 +228,12 @@ async function run(store,data) {
         Object.assign(room,startRound(game,room.round+1));
       }
     } else if (action==='consent' && joined && typeof data.enabled==='boolean') {
+      if (room.party?.out.length) return fail(409,'Text chat is off after a player leaves.');
       room.text[seat]=data.enabled;
     } else if (action==='chat' && joined) {
       let text;
       if (data.text!==undefined) {
-        if (!room.text.every(Boolean)) return fail(403,'Both players must allow text chat.');
+        if (!room.text.every(Boolean)) return fail(403,'Everyone must allow text chat.');
         text=plainMessage(data.text);
         if (!text) return fail(400,'Use up to 120 characters, without links or contact details.');
       } else {
