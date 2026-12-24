@@ -54,6 +54,30 @@ ssh -N -i "$HOME\.ssh\playingmonkey" -o IdentitiesOnly=yes -o ExitOnForwardFailu
 
 Open [the test site](http://127.0.0.1:3032/) in one regular window and one private window. Select the same game in both, then choose **Online → Find opponent** within one minute of each other. Try **Allow text chat** in both windows. This address is private to the Windows computer. Use Ctrl+C in both terminals to finish. The service on port 3000 and its SQLite database are independent of this preview.
 
+### Upgrade the existing private VM service
+
+Use this only on the Ubuntu account with the original `~/playingmonkey` service, backup timer, enabled lingering and private Nginx already running. The temporary test above must have been cloned into `~/playingmonkey-2b`. Finish any temporary matches before pressing Ctrl+C in that test terminal. Only the original persistent database carries over.
+
+From Windows PowerShell, use the existing SSH key and reuse the now-free Windows port 3032.
+
+```powershell
+ssh -t -i "$HOME\.ssh\playingmonkey" -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -p 2223 -L 127.0.0.1:3032:127.0.0.1:8088 mak@127.0.0.1 'cd ~/playingmonkey-2b && git pull --ff-only && bash ops/virtualbox/phase-2b.sh install && exec bash -l'
+```
+
+The [upgrade script](ops/virtualbox/phase-2b.sh) checks the original setup and runs isolated tests. It verifies a backup, adds a user service override for the working directory, briefly restarts the service and checks the served Sudoku page and room API via Nginx. A failed switch attempts to restore the previous working directory. A successful switch prints the active folder ending in `playingmonkey-2b`. The original checkout still supplies the backup job. Keep both folders. No database migration or public port is needed.
+
+Open [Sudoku](http://127.0.0.1:3032/games/sudoku/) in a fresh tab and choose Online. For a persistence test, start a private game in two browser profiles, play a move and run `systemctl --user restart playingmonkey` in the SSH session. Refresh both original tabs to confirm the same board and score. The service starts with Ubuntu. Windows still needs the SSH tunnel for browser access. To reconnect, run the SSH command above up to and including `mak@127.0.0.1`.
+
+Run these separately in Ubuntu as the same user. Status is read-only. Rollback briefly interrupts play and returns to the earlier game set, retaining the shared SQLite file. Phase 2B rooms cannot be played on the old version. The older server lacks cleanup for the new report and presence records, so use rollback temporarily and resume Phase 2B for expiry cleanup.
+
+```bash
+bash ~/playingmonkey-2b/ops/virtualbox/phase-2b.sh status
+```
+
+```bash
+bash ~/playingmonkey-2b/ops/virtualbox/phase-2b.sh rollback
+```
+
 ### How rooms work
 
 The [browser client](site/classics/online.js) stores a random seat key in the current tab. Refresh the original tab to reconnect. The browser polls about every 1.5–3 seconds during play, backs off while idle and suspends in hidden tabs. A recent heartbeat indicates an online player. The Away indicator appears after about 45 seconds without a heartbeat, including background tabs. It does not end the round.
