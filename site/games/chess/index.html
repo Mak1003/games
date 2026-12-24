@@ -22,11 +22,13 @@
 </div></header>
 <main class="shell"><section id="results" hidden><h2>Search games</h2><div class="grid"></div></section>
 <div id="content"><div class="game"><div class="heading"><h1>Chess</h1><button class="circle favorite" aria-label="Save Chess" data-fav="12"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></div>
-<section id="table" data-title="chess"><div id="board" role="group" aria-label="Chess board"></div><div class="panel"><img src="/assets/chess.webp" alt=""><div class="readout"><strong id="turn" role="status">Loading…</strong><span id="detail"></span></div><div id="tools"></div><button id="reset" class="primary" disabled>New game</button>
+<section id="table" data-title="chess"><div id="board" role="group" aria-label="Chess board"></div><div class="lobbyArt"><img src="/assets/chess.webp" alt=""><div><small><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M5 17 3 6l5 4 4-7 4 7 5-4-2 11ZM6 21h12"/></svg> ONLINE DUEL</small><strong>Chess</strong><span>Checkmate the opposing king.</span></div></div><div class="panel"><img src="/assets/chess.webp" alt=""><div class="readout"><strong id="turn" role="status">Loading…</strong><span id="detail"></span></div><div id="tools"></div><button id="reset" class="primary" disabled>New game</button>
 <section id="onlinePanel" hidden aria-label="Online play">
   <div id="lobby">
-    <button class="primary" id="createRoom">Create private room</button>
-    <div class="or"><span>or join a friend</span></div>
+    <button class="primary" id="findMatch"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>Find opponent</button>
+    <small>Play a stranger · Text chat starts off</small>
+    <div class="or"><span>or play a friend</span></div>
+    <button id="createRoom">Create private room</button>
     <form id="joinRoom">
       <input id="roomCode" aria-label="Room code" placeholder="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" required>
       <button>Join</button>
@@ -35,27 +37,50 @@
   </div>
   <div id="match" hidden>
     <div id="connection" role="status"></div>
+    <div id="matchInfo" hidden><span id="round"></span><span id="peer"></span></div>
+    <small id="searching" hidden>Looking for another player for up to one minute. Keep this tab open.</small>
     <div id="invite">
       <small>Send this code to a friend</small>
       <strong id="codeText"></strong>
       <button id="copyRoom" class="primary">Copy invite link</button>
       <input hidden readonly aria-label="Invite link" id="inviteUrl">
     </div>
+    <button id="rematch" class="primary" hidden>Rematch</button>
     <div id="chat" hidden>
-      <div id="messages" role="log" aria-label="Recent quick messages"></div>
+      <div id="messages" role="log" aria-label="Recent messages"></div>
       <details>
         <summary>Quick chat</summary>
         <div id="reactions"></div>
       </details>
+      <div class="chatControls">
+        <button id="enableText">Allow text chat</button>
+        <button id="muteChat" aria-pressed="false">Mute</button>
+      </div>
+      <small id="chatHint"></small>
+      <form id="sendText" hidden>
+        <input id="chatText" aria-label="Chat message" placeholder="Message…" autocomplete="off" maxlength="120" required>
+        <button>Send</button>
+      </form>
+      <form id="reportForm" hidden>
+        <small id="reportPreview"></small>
+        <select id="reportReason" aria-label="Report reason"><option>Harassment</option><option>Spam</option><option>Unsafe content</option></select>
+        <button id="submitReport">Report &amp; mute</button>
+        <button id="cancelReport" type="button">Cancel</button>
+      </form>
     </div>
-    <button id="leaveRoom">Leave room</button>
+    <div id="roomActions">
+      <button id="resign" hidden>Resign</button>
+      <button id="leaveRoom">Leave room</button>
+    </div>
   </div>
   <small id="roomNote" role="status"></small>
 </section></div></section>
 <div class="copy"><h2>How to play Chess</h2><p>Play the computer or a friend online or on one screen. Select a piece, then a highlighted square. Use arrow keys and Enter with a keyboard.</p><p>White moves first. Move the king two squares to castle when legal. Choose a promotion at the back rank. Checkmate wins.</p>
-<h2>Play a friend online</h2><p>Choose Online and create a private room. Send the link or code to one friend. They can open the link and press Join, or enter the code in this game. The host moves first. Use Quick chat to send preset messages and emojis.</p><p>Rooms last three hours. Refresh in the same tab to reconnect. Leaving ends the room for both players. For one screen, choose 2 players.</p>
+<h2>Play online</h2><p>Choose Online and Find opponent to play a stranger, or create a private room and share the invite link or code with one friend. The host opens the first round. For a shared screen, choose 2 players.</p>
+  <p>Quick chat sends preset replies. Both players must allow text chat before typing. Keep contact details private. Use Mute to hide incoming messages, or Report next to a message to flag it for review.</p>
+  <p>Resign to finish a round. Both players can choose a rematch to swap sides. Rooms last three hours in total. Refresh the original tab to reconnect. Leaving closes the room for both players.</p>
 <h2>Why can’t I castle out of check?</h2><p>Castling requires a king and rook that have never moved, with an empty path between them. The king cannot start in check, pass through an attacked square or land on one. The same rule applies online and on a shared device.</p>
- <p class="browseLinks"><a href="/games/">All games</a> / <a href="/games/strategy/">Strategy games <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a></p><h2>Game credits</h2><p>Chess uses <a href="https://www.npmjs.com/package/chess.js/v/1.4.0">chess.js 1.4.0</a> by Jeff Hlywa. <a href="/vendor/chess.js/LICENSE.txt">BSD-2-Clause license</a></p></div></div><section class="collection" ><div class="heading"><h2><svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 14q4 6 8 0M9 9h.1M15 9h.1"/></svg><span>Play next</span></h2></div><div class="grid"><article class="card"><a href="/games/four-in-a-row/"><div class="cover"><img width="760" height="504" loading="lazy" src="/assets/four-in-a-row.webp" alt=""><span class="badge New">New</span></div><div class="card-info"><div><h3>Four in a Row</h3><small>Strategy</small></div><span class="time">1–2 players</span></div></a><button class="circle favorite" aria-label="Save Four in a Row" data-fav="14"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article><article class="card"><a href="/games/sudoku/"><div class="cover"><img width="760" height="504" loading="lazy" src="/assets/sudoku.webp" alt=""><span class="badge New">New</span></div><div class="card-info"><div><h3>Sudoku</h3><small>Puzzle</small></div><span class="time">Solo</span></div></a><button class="circle favorite" aria-label="Save Sudoku" data-fav="13"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article><article class="card"><a href="/games/minesweeper/"><div class="cover"><img width="760" height="504" loading="lazy" src="/assets/minesweeper.webp" alt=""><span class="badge New">New</span></div><div class="card-info"><div><h3>Minesweeper</h3><small>Puzzle</small></div><span class="time">Solo</span></div></a><button class="circle favorite" aria-label="Save Minesweeper" data-fav="15"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article><article class="card"><a href="/games/shadow-dash/"><div class="cover"><img width="760" height="504" loading="lazy" srcset="/assets/thumbs/shadow-dash.webp 380w, /assets/shadow-dash.webp 760w" sizes="auto, (max-width:700px) 45vw, (max-width:800px) 30vw, (max-width:1320px) 22vw, 280px" src="/assets/shadow-dash.webp" alt=""><span class="badge Hot">Hot</span></div><div class="card-info"><div><h3>Shadow Dash</h3><small>Action</small></div><span class="time"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg> Endless</span></div></a><button class="circle favorite" aria-label="Save Shadow Dash" data-fav="2"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article></div></section></div>
+ <p class="browseLinks"><a href="/games/">All games</a> / <a href="/games/strategy/">Strategy games <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a></p><h2>Game credits</h2><p>Chess uses <a href="https://www.npmjs.com/package/chess.js/v/1.4.0">chess.js 1.4.0</a> by Jeff Hlywa. <a href="/vendor/chess.js/LICENSE.txt">BSD-2-Clause license</a></p></div></div><section class="collection" ><div class="heading"><h2><svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 14q4 6 8 0M9 9h.1M15 9h.1"/></svg><span>Play next</span></h2></div><div class="grid"><article class="card"><a href="/games/four-in-a-row/"><div class="cover"><img width="760" height="504" loading="lazy" src="/assets/four-in-a-row.webp" alt=""><span class="badge Online">Online</span></div><div class="card-info"><div><h3>Four in a Row</h3><small>Strategy</small></div><span class="time">1–2 players</span></div></a><button class="circle favorite" aria-label="Save Four in a Row" data-fav="14"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article><article class="card"><a href="/games/sudoku/"><div class="cover"><img width="760" height="504" loading="lazy" src="/assets/sudoku.webp" alt=""><span class="badge Online">Online</span></div><div class="card-info"><div><h3>Sudoku</h3><small>Puzzle</small></div><span class="time">1–2 players</span></div></a><button class="circle favorite" aria-label="Save Sudoku" data-fav="13"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article><article class="card"><a href="/games/minesweeper/"><div class="cover"><img width="760" height="504" loading="lazy" src="/assets/minesweeper.webp" alt=""><span class="badge Online">Online</span></div><div class="card-info"><div><h3>Minesweeper</h3><small>Puzzle</small></div><span class="time">1–2 players</span></div></a><button class="circle favorite" aria-label="Save Minesweeper" data-fav="15"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article><article class="card"><a href="/games/shadow-dash/"><div class="cover"><img width="760" height="504" loading="lazy" srcset="/assets/thumbs/shadow-dash.webp 380w, /assets/shadow-dash.webp 760w" sizes="auto, (max-width:700px) 45vw, (max-width:800px) 30vw, (max-width:1320px) 22vw, 280px" src="/assets/shadow-dash.webp" alt=""><span class="badge Hot">Hot</span></div><div class="card-info"><div><h3>Shadow Dash</h3><small>Action</small></div><span class="time"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg> Endless</span></div></a><button class="circle favorite" aria-label="Save Shadow Dash" data-fav="2"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z"/></svg></button></article></div></section></div>
 </main>
 <footer class="shell"><a href="/" class="brand"><img width="44" height="44" src="/assets/playing-monkey.svg" alt=""><span>Playing<span>Monkey</span></span></a><a href="/games/">All games</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></footer>
 <dialog id="modal"><button class="circle close" aria-label="Close"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"><path d="M6 6l12 12M6 18 18 6"/></svg></button><div id="modalBody"></div></dialog><div id="toast" role="status" hidden></div>

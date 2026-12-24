@@ -64,8 +64,7 @@
 #table.online .panel>img{display:none}
 #table.online #tools:empty,#table.online:has(#lobby:not([hidden])) .readout,
 #table.online:has(#match:not([hidden]) #invite:not([hidden])) .readout{display:none}
-#table.online:has(#lobby:not([hidden])) #board{opacity:.68}
-#table.online:has(#lobby:not([hidden])) #board button{cursor:default}
+
 #onlinePanel,#lobby,#match,#invite,#chat{display:grid;gap:11px;min-width:0}
 #onlinePanel button{padding-inline:8px;font-size:14px}
 #onlinePanel small{color:#c5c5d7;font-size:13px;line-height:1.5}
@@ -97,4 +96,62 @@
   .online #onlinePanel{grid-row:3}
   #lobby{padding-top:4px}
   #table:has(#onlinePanel) .choices button{font-size:13px;padding:0}
+}
+
+/* Matchmaking, private invites and live rooms */
+#findMatch{gap:9px;font-size:16px}
+#lobby #createRoom{border:1px solid #646184;background:#373353;font-size:15px}
+#table:has(#onlinePanel):is([data-title=sudoku],[data-title=minesweeper]) .choices{grid-template-columns:1fr 1fr}
+#table.online:has(#searching:not([hidden])) :is(.readout,#tools){display:none}
+#table.online:has(#lobby:not([hidden])) #tools{display:grid}
+#enableText[hidden]+#muteChat{grid-column:1/-1}
+#table.online:has(#invite:not([hidden])) #tools .digits{display:none}
+#table.online[data-title=sudoku] #turn{font-size:clamp(17px,1.6vw,22px)}
+#table.online[data-title=sudoku] #tools .digits{grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
+#table.online[data-title=sudoku] #tools .digits button{padding:0;font-size:16px}
+#board button.claimed.p0{background:#a6f9d6;color:#114c43}
+#board button.claimed.p1{background:#d5bdff;color:#4b2788}
+#board button.recent{outline:3px solid #426bf4;outline-offset:-3px;z-index:1}
+#board button.miss{outline:3px solid #ed515c;outline-offset:-3px;z-index:1}
+#matchInfo{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;color:#bbbdd0}
+#peer{display:flex;align-items:center;gap:6px}
+#peer:before{content:'';width:7px;height:7px;border-radius:50%;background:#f2b768}
+#peer.present:before{background:#73e8b2}
+#searching{background:#11121e;padding:14px;border-radius:12px}
+#searching:before{display:block;content:'';background:linear-gradient(90deg,#9484be,var(--lime));height:3px;border-radius:8px;margin-bottom:12px}
+#chat{padding:12px;gap:8px}
+#chat summary{padding:9px 4px}
+#messages{max-height:126px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#messages>div{display:flex;align-items:center;justify-content:space-between;gap:6px;line-height:1.45}
+#messages button{flex:none;background:none;color:#c5b7ee;font-size:12px;height:34px;padding:4px}
+#chat .chatControls,#roomActions,#sendText,#reportForm{display:grid;grid-template-columns:1fr 1fr;gap:7px;min-width:0}
+#chat .chatControls{grid-template-columns:1.5fr 1fr}
+#chat .chatControls button{padding:3px;font-size:13px;height:auto;min-height:38px}
+#chatHint{font-size:12px}
+#roomActions #resign{color:#ffa69f;background:#422c3c}
+#resign[hidden]+#leaveRoom,#reportForm :is(small,select){grid-column:1/-1}
+#sendText{grid-template-columns:minmax(0,1fr) auto}
+#sendText button{color:var(--lime);padding:0 14px}
+#reportForm{padding-top:10px;border-top:1px solid #414258;overflow-wrap:anywhere}
+#reportForm button{font-size:13px;padding:3px}
+#reportForm #submitReport{background:#653240;color:#ffd9db}
+@media(max-width:800px){
+  #table.online .readout{margin:0}
+  #table.online .panel{gap:6px}
+  #match,#onlinePanel{gap:8px}
+  #table[data-title=sudoku] #tools:has(.choices) .digits{grid-row:2}
+}
+.lobbyArt,.waiting #board{display:none}
+.waiting .lobbyArt{position:relative;isolation:isolate;display:grid;align-items:end;overflow:hidden;aspect-ratio:1.42;border-radius:17px;background:#15142a;border:1px solid #ffffff20}
+.lobbyArt img,.lobbyArt:after{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;z-index:-2}
+.lobbyArt:after{content:'';z-index:-1;background:linear-gradient(transparent 25%,#0c082151 47%,#0e0c20f5 97%)}
+.lobbyArt>div{display:grid;gap:7px;padding:clamp(16px,2.4vw,32px)}
+.lobbyArt small{color:var(--lime);font-weight:850;font-size:12px;letter-spacing:.14em;display:flex;align-items:center;gap:8px}
+.lobbyArt strong{font:clamp(29px,3.5vw,49px)/1.05 Russo,DM,sans-serif;letter-spacing:-.025em}
+.lobbyArt span{font-size:16px;color:#efedff;font-weight:550}
+@media(max-width:800px){
+  .waiting .lobbyArt{aspect-ratio:1.8}
+  .lobbyArt>div{gap:4px}
+  .lobbyArt span{font-size:13px}
+  .lobbyArt small{font-size:10px}
 }

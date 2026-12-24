@@ -198,7 +198,65 @@ function four(Game){
 const row=i=>Math.floor(i/9), col=i=>i%9, box=i=>Math.floor(row(i)/3)*3+Math.floor(col(i)/3);
 const related=(i,j)=>row(i)===row(j)||col(i)===col(j)||box(i)===box(j);
 const label=i=>'Row '+(row(i)+1)+', column '+(col(i)+1)+', ';
+// Online puzzle turns are resolved on the server. Neither the solution nor
+// hidden mines are sent to either player while a round is in progress.
+function puzzleDuel(isSudoku) {
+  reset.hidden=online.active;
+  if (!online.seated) {
+    choices(['Solo','Online'],Number(online.active),i=>{
+      if (Boolean(i)===online.active) return;
+      online.setActive(Boolean(i));
+      restart();
+    });
+    if (!online.active) return false;
+  }
+  const names=['Mint','Violet'];
+  let selected=null;
+  const cells=grid(9,9,i=>{
+    if (online.state.puzzle.cells[i]!==null) return;
+    if (!isSudoku) return online.move({cell:i});
+    selected=i;
+    paint();
+  });
+  function fill(digit) {
+    if (selected!==null && online.canMove()) online.move({cell:selected,digit});
+  }
+  if (isSudoku && online.seated) {
+    const pad=document.createElement('div');
+    pad.className='digits';
+    tools.append(pad);
+    for (let i=1;i<=9;i++) button(pad,i,()=>fill(i));
+    shortcut=k=>{if (/^[1-9]$/.test(k)) {fill(+k);return true;}};
+  }
+  function paint() {
+    const game=online.state;
+    const last=game?.moves.at(-1);
+    const owners=new Map();
+    if (isSudoku) game?.moves.forEach((m,i)=>{if(m.points)owners.set(m.cell,i%2);});
+    cells.forEach((b,i)=>{
+      const n=game?.puzzle.cells[i]??null;
+      b.textContent=n===-1?'✹':n||'';
+      b.ariaLabel=label(i)+(n===-1?'mine':n===null?'hidden':n||'clear');
+      b.className=isSudoku ? (n ? owners.has(i)?'claimed p'+owners.get(i):'given' : i===selected?'picked':'') :
+        n===null?'':n===-1?'mine':'open n'+n;
+      if (last?.cell===i) b.classList.add(last.mine||!last.points?'miss':'recent');
+    });
+    if (!game) return;
+    const {scores,winner}=game.puzzle;
+    const score='Mint '+scores[0]+' · Violet '+scores[1];
+    const title=winner===-1?'Draw':winner!=null?names[winner]+' wins':score;
+    const detail=winner!=null?(last?.mine?'Mine hit · ':'')+score:
+      isSudoku?(selected!==null?'Choose a digit':last&&!last.points?'Miss · Turn passed':'Choose an empty square'):
+      last?'Last reveal +'+last.points+' · Avoid the mines':'Pick a tile · First reveal is safe';
+    status(title,detail,winner!=null);
+    for (const b of tools.querySelectorAll('.digits button')) b.disabled=selected===null;
+  }
+  applyRemote=()=>{selected=null;paint();};
+  paint();
+  return true;
+}
 function sudoku(generate){
+  if (puzzleDuel(true)) return;
   const fixed=generate('L2'), puzzle=fixed.slice();
   let selected=fixed.findIndex(n=>!n);
   const cells=grid(9,9,select);
@@ -235,6 +293,7 @@ function sudoku(generate){
   paint();
 }
 function mines({Board,generateMineArray,BoardStateEnum}){
+  if (puzzleDuel(false)) return;
   let field, flagging=false;
   const marks=new Set();
   const cells=grid(9,9,i=>play(i,flagging));
@@ -301,7 +360,11 @@ async function boot(){
   }
   if($('#onlinePanel')){
     const {rooms}=await import('./online.js');
-    online=rooms({restart,apply:m=>applyRemote(m),toast});
+    online=rooms({restart,apply:m=>applyRemote(m),toast,finish:(title,detail)=>{
+      tools.querySelector('.promote')?.remove();
+      for (const b of tools.querySelectorAll('.digits button')) b.disabled=true;
+      status(title,detail,true);
+    }});
   }
   restart();
   online?.resume();

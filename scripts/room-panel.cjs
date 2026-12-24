@@ -1,8 +1,10 @@
 module.exports=`
 <section id="onlinePanel" hidden aria-label="Online play">
   <div id="lobby">
-    <button class="primary" id="createRoom">Create private room</button>
-    <div class="or"><span>or join a friend</span></div>
+    <button class="primary" id="findMatch"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>Find opponent</button>
+    <small>Play a stranger · Text chat starts off</small>
+    <div class="or"><span>or play a friend</span></div>
+    <button id="createRoom">Create private room</button>
     <form id="joinRoom">
       <input id="roomCode" aria-label="Room code" placeholder="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" required>
       <button>Join</button>
@@ -11,20 +13,41 @@ module.exports=`
   </div>
   <div id="match" hidden>
     <div id="connection" role="status"></div>
+    <div id="matchInfo" hidden><span id="round"></span><span id="peer"></span></div>
+    <small id="searching" hidden>Looking for another player for up to one minute. Keep this tab open.</small>
     <div id="invite">
       <small>Send this code to a friend</small>
       <strong id="codeText"></strong>
       <button id="copyRoom" class="primary">Copy invite link</button>
       <input hidden readonly aria-label="Invite link" id="inviteUrl">
     </div>
+    <button id="rematch" class="primary" hidden>Rematch</button>
     <div id="chat" hidden>
-      <div id="messages" role="log" aria-label="Recent quick messages"></div>
+      <div id="messages" role="log" aria-label="Recent messages"></div>
       <details>
         <summary>Quick chat</summary>
         <div id="reactions"></div>
       </details>
+      <div class="chatControls">
+        <button id="enableText">Allow text chat</button>
+        <button id="muteChat" aria-pressed="false">Mute</button>
+      </div>
+      <small id="chatHint"></small>
+      <form id="sendText" hidden>
+        <input id="chatText" aria-label="Chat message" placeholder="Message…" autocomplete="off" maxlength="120" required>
+        <button>Send</button>
+      </form>
+      <form id="reportForm" hidden>
+        <small id="reportPreview"></small>
+        <select id="reportReason" aria-label="Report reason"><option>Harassment</option><option>Spam</option><option>Unsafe content</option></select>
+        <button id="submitReport">Report &amp; mute</button>
+        <button id="cancelReport" type="button">Cancel</button>
+      </form>
     </div>
-    <button id="leaveRoom">Leave room</button>
+    <div id="roomActions">
+      <button id="resign" hidden>Resign</button>
+      <button id="leaveRoom">Leave room</button>
+    </div>
   </div>
   <small id="roomNote" role="status"></small>
 </section>`;

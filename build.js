@@ -133,6 +133,15 @@ function gameGuide(g){
  return `<h2>${esc(question)}</h2><p>${esc(answer)}</p>
  <p class="browseLinks"><a href="/games/">All games</a> / <a href="${categoryUrl(g.cat)}">${g.cat} games ${ico('arrow',17)}</a></p>`;
 }
+function onlineGuide(g) {
+  const rules={
+    sudoku:'Take turns filling one empty square. A correct digit earns a point. A mistake passes the turn without filling the square. The higher score wins when the grid is complete.',
+    minesweeper:'Take turns opening a square. The first pick is safe. Each safe square revealed earns a point, including those opened together. A mine loses the round. If all safe squares open, the higher score wins. Flags are for solo play.'
+  };
+  return `<h2>Play online</h2><p>Choose Online and Find opponent to play a stranger, or create a private room and share the invite link or code with one friend. The host opens the first round. ${rules[g.id]||'For a shared screen, choose 2 players.'}</p>
+  <p>Quick chat sends preset replies. Both players must allow text chat before typing. Keep contact details private. Use Mute to hide incoming messages, or Report next to a message to flag it for review.</p>
+  <p>Resign to finish a round. Both players can choose a rematch to swap sides. Rooms last three hours in total. Refresh the original tab to reconnect. Leaving closes the room for both players.</p>`;
+}
 function gameTitle(g){return g.name+' – '+guides[g.id][0]}
 function gameDescription(g){
  const base=g.desc+' '+g.controls;
@@ -189,6 +198,15 @@ function credit(g){
  const r=sources[g.engine];
  return `<p>${g.name} uses <a href="https://www.npmjs.com/package/${g.engine}/v/${r.version}">${g.engine} ${r.version}</a> by ${g.author}. <a href="/vendor/${g.engine}/LICENSE.txt">${r.license} license</a></p>`;
 }
+function lobbyArt(g) {
+  const caption={
+    chess:'Checkmate the opposing king.',
+    'four-in-a-row':'Connect four discs in any direction.',
+    sudoku:'Take turns scoring one point per correct digit.',
+    minesweeper:'Claim safe tiles. Hit a mine and lose the round.'
+  };
+  return `<div class="lobbyArt"><img src="${g.pic}" alt=""><div><small>${ico('Strategy',17)} ONLINE DUEL</small><strong>${g.name}</strong><span>${caption[g.id]}</span></div></div>`;
+}
 const puzzleCredit=`<p>From <a href="https://www.chiark.greenend.org.uk/~sgtatham/puzzles/">Simon Tatham’s Portable Puzzle Collection</a>. <a href="/vendor/sgt/LICENSE.txt">MIT license and contributors</a> · <a href="/vendor/sgt/EMSCRIPTEN-LICENSE.txt">Emscripten</a> · <a href="/vendor/sgt/MUSL-COPYRIGHT.txt">musl</a></p>`;
 for(const g of [...classics,...puzzles]){
  // Isolate each puzzle's globals without loading a second hosted page with its own toolbar.
@@ -210,14 +228,14 @@ ${g.keypad?`<div class="pad">${[1,2,3,4,5,6,7,8,9,'Erase'].map(n=>`<button data-
 <select id="preset" aria-label="Board size and difficulty" hidden></select><button class="primary" data-command="new">New game</button></fieldset>`:
  `<div class="readout"><strong id="turn" role="status">Loading…</strong><span id="detail"></span></div><div id="tools"></div><button id="reset" class="primary" disabled>New game</button>`;
  page(g.url,gameTitle(g),gameDescription(g),`<div class="game">${heading(g)}
-<section id="table" data-title="${g.id}">${board}<div class="panel"><img src="${g.pic}" alt="">${tools}${g.duel?roomPanel:''}</div></section>
+<section id="table" data-title="${g.id}">${board}${g.duel?lobbyArt(g):''}<div class="panel"><img src="${g.pic}" alt="">${tools}${g.duel?roomPanel:''}</div></section>
 <div class="copy"><h2>How to play ${g.name}</h2><p>${g.desc} ${g.controls}</p><p>${g.tips}</p>
-${g.duel?'<h2>Play a friend online</h2><p>Choose Online and create a private room. Send the link or code to one friend. They can open the link and press Join, or enter the code in this game. The host moves first. Use Quick chat to send preset messages and emojis.</p><p>Rooms last three hours. Refresh in the same tab to reconnect. Leaving ends the room for both players. For one screen, choose 2 players.</p>':''}${g.group?'<p>Restart restores the starting position. Press N for a new board or U to undo a move. Use the board picker to try other variations where available.</p>':''}
+${g.duel?onlineGuide(g):''}${g.group?'<p>Restart restores the starting position. Press N for a new board or U to undo a move. Use the board picker to try other variations where available.</p>':''}
 ${gameGuide(g)}<h2>Game credits</h2>${g.group?puzzleCredit:credit(g)}</div></div>`+next(g,g.group?puzzles:[...classics,catalog[2]]),g);
 }
 page('/about/','About PlayingMonkey','Learn about our games, daily challenges, credits and licenses.',`<article class="game copy"><h1>About PlayingMonkey</h1><p><strong>Less work. More monkey business.</strong></p><p>Choose from 50 free games with no account or download. Try a quick arcade run, share a challenge or take your time with a puzzle.</p>
 <h2>Daily challenges</h2><p>Daily Run combines three of our 12 arcade games. Pick a custom lineup and race your friends on the same course. Scores are self-reported and saved in your browser.</p>
-<h2 id="licenses">Board classics and licenses</h2><p>These four games use open-source rules libraries with PlayingMonkey artwork and controls. Play Chess and Four in a Row on one device or invite a friend to a private online room.</p>${classics.map(credit).join('')}
+<h2 id="licenses">Board classics and licenses</h2><p>These four games use open-source rules libraries with PlayingMonkey artwork and controls. Play all four online with a friend or find an opponent. Chess and Four in a Row also support two players on one screen.</p>${classics.map(credit).join('')}
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
 informationPages(page,{email, advertising, sponsor, analytics});

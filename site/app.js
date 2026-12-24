@@ -126,7 +126,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if ($('#modal').open) return;
-  if (e.key === '/' && e.target !== search) {
+  if (e.key === '/' && !e.target.closest('input,textarea,select,[contenteditable]')) {
     e.preventDefault();
     $('#searchBtn').click();
   }

@@ -2,9 +2,20 @@
 // There is no shared "latest" pointer or overwrite of an existing game file.
 export const lifetime=3*60*60*1000;
 
+// The filesystem emulator checks a condition before an asynchronous rename.
+// Order writes to a key within this process. Storage conditions still protect
+// the same key across independent function instances.
+const pending=new Map();
+export async function conditionalWrite(store,key,value,options) {
+  const result=(pending.get(key)??Promise.resolve()).catch(()=>{}).then(()=>store.setJSON(key,value,options));
+  pending.set(key,result);
+  try { return await result; }
+  finally { if (pending.get(key)===result) pending.delete(key); }
+}
+
 export async function append(store,code,revision,room) {
   if (Date.now()>=room.expires) return false;
-  const result=await store.setJSON(code+'/'+revision,room,{onlyIfNew:true});
+  const result=await conditionalWrite(store,code+'/'+revision,room,{onlyIfNew:true});
   return result.modified;
 }
 
@@ -28,6 +39,17 @@ export async function expire(store,now=Date.now()) {
   const {blobs}=await store.list();
   const rooms=new Map();
   for (const {key} of blobs) {
+    if (key.startsWith('queue/')) {
+      const slot=await store.getWithMetadata(key,{type:'json'});
+      if (slot?.data.code && slot.data.expires<=now)
+        await conditionalWrite(store,key,{expires:0},{onlyIfMatch:slot.etag});
+      continue;
+    }
+    if (key.startsWith('live/') || key.startsWith('reports/')) {
+      const record=await store.get(key,{type:'json'});
+      if (record?.expires<=now) await store.delete(key);
+      continue;
+    }
     if (!/^[A-HJ-NP-Z2-9]{10}\/\d+$/.test(key)) continue;
     const [code]=key.split('/');
     if (!rooms.has(code)) rooms.set(code,[]);

@@ -1,79 +1,160 @@
-// One seat per browser tab. The invite contains a room code, never the seat key.
-export function rooms({restart,apply,toast}) {
+// One seat per browser tab. Invitations never contain the player's seat key.
+export function rooms({restart,apply,finish,toast}) {
   const el=id=>document.getElementById(id);
   const game=el('table').dataset.title;
-  const colors=game==='chess'?['White','Black']:['Gold','Coral'];
+  const colors=game==='chess'?['White','Black']:game==='four-in-a-row'?['Gold','Coral']:['Mint','Violet'];
   const key=code=>'pixelrush-seat:'+game+':'+code;
   const initial=new URLSearchParams(location.hash.slice(1)).get('room')||'';
   const normalize=s=>s.trim().toUpperCase().replace(/[ -]/g,'');
-  const codeInput=el('roomCode');
-  const note=el('roomNote');
-  let activity=Date.now();
+  const codeInput=el('roomCode'), note=el('roomNote');
+  let activity=Date.now(), pulseAt=0, peer='';
   let active=false, room=null, token, timer, sending=false, polling=false;
-  let generation=0, offline=false, failures=0, lastChat, leaveConfirm;
+  let generation=0, offline=false, failures=0, lastChat, confirmation, confirmTimer, muted=false, reportId;
   const turn=()=>room?.joined && !room.done && !room.closed && room.moves.length%2===room.seat;
   const canMove=()=>turn() && !offline && !sending;
   const invite=()=>location.origin+location.pathname+'#room='+room.code;
+  const opponent=()=>room.random?'Opponent':'Friend';
   function saved(code) {
     try { return sessionStorage.getItem(key(code)); } catch { return null; }
+  }
+  function cancelConfirm() {
+    clearTimeout(confirmTimer);
+    confirmation=null;
+  }
+  function cancelReport() {
+    reportId=null;
+    el('reportForm').hidden=true;
+    el('reportPreview').textContent='';
+  }
+  function resetChat() {
+    cancelReport();
+    el('messages').replaceChildren();
+    el('chatText').value='';
+    el('chat').querySelector('details').open=false;
+    lastChat=null;
   }
   function setActive(value) {
     generation++;
     clearTimeout(timer);
-    clearTimeout(leaveConfirm);
+    cancelConfirm();
     active=value;
-    sending=polling=offline=false;
+    sending=polling=offline=muted=false;
     room=null;
-    failures=0;
-    lastChat=null;
+    failures=pulseAt=0;
+    peer='';
     note.textContent='';
     el('onlinePanel').hidden=!active;
     el('table').classList.toggle('online',active);
+    el('table').classList.toggle('waiting',active);
     el('lobby').hidden=false;
     el('match').hidden=true;
     el('inviteUrl').hidden=true;
-    el('messages').replaceChildren();
-    el('chat').querySelector('details').open=false;
-    el('leaveRoom').textContent='Leave room';
-    el('createRoom').disabled=false;
-    el('joinRoom').querySelector('button').disabled=false;
+    resetChat();
+    busy(false);
     if (!value && location.hash.startsWith('#room=')) history.replaceState(null,'',location.pathname);
+  }
+  function busy(value) {
+    for (const b of el('lobby').querySelectorAll('button')) b.disabled=value;
+    el('onlinePanel').setAttribute('aria-busy',value);
+  }
+  function toggleMute(value) {
+    muted=value;
+    try { sessionStorage.setItem(key(room.code)+':mute',String(value)); } catch {}
+    cancelReport();
+    lastChat=null;
+    render();
+  }
+  function chat() {
+    const {messages,seat,opted,typingEnabled}=room;
+    const list=el('messages'), details=el('chat').querySelector('details');
+    el('muteChat').textContent=muted?'Unmute':'Mute';
+    el('muteChat').setAttribute('aria-pressed',muted);
+    details.hidden=el('enableText').hidden=muted || room.closed;
+    el('enableText').textContent=opted?'Turn text off':'Allow text chat';
+    el('sendText').hidden=muted || room.closed || !typingEnabled;
+    el('chatHint').textContent=muted?'Incoming messages hidden.':room.closed?'Room closed. You can still report a message.':typingEnabled?
+      'Keep contact details private.':opted?'Waiting for the other player to allow text.':'Both players must allow text chat.';
+    const latest=messages.at(-1);
+    const stamp=latest?.id??latest?.time??0;
+    if (stamp===lastChat) return;
+    lastChat=stamp;
+    list.replaceChildren();
+    if (muted) return;
+    for (const m of messages) {
+      const line=document.createElement('div'), text=document.createElement('span');
+      const own=m.seat===seat;
+      text.textContent=(own?'You':opponent())+' · '+m.text;
+      line.append(text);
+      if (!own && m.id) {
+        const report=document.createElement('button');
+        report.textContent='Report';
+        report.onclick=()=>{
+          reportId=m.id;
+          el('reportPreview').textContent='Report “'+m.text+'” to the site operator?';
+          el('reportForm').hidden=false;
+          el('reportReason').focus();
+        };
+        line.append(report);
+      }
+      list.append(line);
+    }
+    list.scrollTop=list.scrollHeight;
   }
   function render() {
     if (!room) return;
-    const {joined,seat,closed,done,messages}=room;
+    const {joined,seat,closed,done,round,offer,random}=room;
+    el('table').classList.toggle('waiting',!joined && !closed);
+    const searching=random && !joined && !closed;
     const status=offline?'Reconnecting…':closed?'Room closed':done?'Game over':
-      !joined?'Waiting for friend':turn()?'Your turn':'Friend’s turn';
-    el('connection').textContent=colors[seat]+' · '+status;
-    el('connection').classList.toggle('live',!offline && !closed);
-    el('invite').hidden=joined || closed;
-    el('chat').hidden=!joined || closed;
+      searching?'Finding opponent…':!joined?'Waiting for friend':turn()?'Your turn':opponent()+'’s turn';
+    el('connection').textContent=searching?status:colors[seat]+' · '+status;
+    el('connection').classList.toggle('live',!offline && !closed && joined);
+    el('invite').hidden=joined || closed || random;
+    el('searching').hidden=!searching;
+    el('matchInfo').hidden=!joined || closed;
+    el('chat').hidden=!joined || (closed && !room.messages.length);
+    el('round').textContent='Round '+round;
+    el('peer').textContent=opponent()+' · '+(offline?'Unknown':peer==='online'?'Online':peer==='away'?'Away':'Connecting');
+    el('peer').classList.toggle('present',peer==='online' && !offline);
     el('codeText').textContent=room.code;
-    if (closed || done) el('leaveRoom').textContent='Back to lobby';
-    const recent=messages.at(-1);
-    if (recent && recent.time!==lastChat) {
-      lastChat=recent.time;
-      el('messages').replaceChildren(...messages.slice(-2).map(message=>{
-        const line=document.createElement('div');
-        line.textContent=(message.seat===seat?'You':'Friend')+' · '+message.text;
-        return line;
-      }));
-    }
+    el('rematch').hidden=!done || closed;
+    el('rematch').disabled=offer===seat || offline;
+    el('rematch').textContent=offer===seat?'Rematch requested':offer!=null?'Accept rematch':'Rematch';
+    el('resign').hidden=!joined || done || closed;
+    el('resign').disabled=offline;
+    el('resign').textContent=confirmation==='resign'?'Confirm resign?':'Resign';
+    el('leaveRoom').textContent=closed?'Back to lobby':offline?(confirmation==='leave'?'Leave this tab?':'Leave room'):searching?'Cancel search':done?'Back to lobby':
+      confirmation==='leave'?'End room for both?':'Leave room';
+    if (joined) chat();
+    if (room.resigned!=null) finish(colors[1-room.resigned]+' wins',colors[room.resigned]+' resigned');
+    else if (closed && !done) finish('Room closed','Return to the lobby to play again.');
   }
   function accept(data) {
-    const first=!room;
-    const count=room?.moves.length||0;
+    const first=!room, newRound=first || data.round!==room.round;
+    const count=newRound?0:room.moves.length;
+    if (newRound || room.joined!==data.joined || room.done!==data.done || data.moves.length>count) {
+      cancelConfirm();
+      activity=Date.now();
+    }
     room=data;
-    if (first || room.moves.length>count) activity=Date.now();
+    if (data.peer) { peer=data.peer; pulseAt=peer==='joining'?0:Date.now(); }
     if (first) {
-      try { sessionStorage.setItem(key(room.code),token); }
-      catch { toast('Keep this page open. Tab storage is unavailable.'); }
+      try {
+        sessionStorage.setItem(key(room.code),token);
+        muted=sessionStorage.getItem(key(room.code)+':mute')==='true';
+      } catch { toast('Keep this page open. Tab storage is unavailable.'); }
       history.replaceState(null,'',invite());
       el('lobby').hidden=true;
       el('match').hidden=false;
-      restart();
     }
-    for (const move of room.moves.slice(count)) apply(move);
+    if (newRound) {
+      resetChat();
+      restart();
+      if (!first) toast('New round · You play '+colors[room.seat]);
+    }
+    if (room.puzzle) {
+      if (room.moves.length>count) apply(room.moves.at(-1));
+    } else for (const move of room.moves.slice(count)) apply(move);
     offline=false;
     failures=0;
     render();
@@ -83,13 +164,15 @@ export function rooms({restart,apply,toast}) {
     if (!room || room.closed || document.hidden) return;
     const idle=Date.now()-activity;
     if (idle>300000 || (room.done && idle>60000)) {
-      if (!room.done) el('connection').textContent='Paused · Tap to reconnect';
+      el('connection').textContent='Paused · Tap to reconnect';
+      el('connection').classList.remove('live');
+      el('peer').textContent='';
       return;
     }
-    const wait=idle>90000?10000:offline?Math.min(20000,1200*2**failures):room.done?6000:!room.joined?2500:turn()?3000:1500;
+    const wait=offline?Math.min(20000,1200*2**failures):idle>90000?10000:!room.joined?2500:turn()?3000:1500;
     timer=setTimeout(()=>request('sync'),wait);
   }
-  // An action supersedes any in-flight read. Discard late snapshots on leave.
+  // Actions supersede reads. Never apply an older response to a new room.
   async function request(action,extra={}) {
     const sync=action==='sync';
     if (sending || (sync && (polling || !room || room.closed))) return;
@@ -97,29 +180,31 @@ export function rooms({restart,apply,toast}) {
     clearTimeout(timer);
     polling=sync;
     sending=!sync;
-    if (!sync) { activity=Date.now(); note.textContent=''; }
-    if (!room) {
-      el('createRoom').disabled=true;
-      el('joinRoom').querySelector('button').disabled=true;
-      note.textContent=action==='create'?'Creating room…':'Connecting…';
-    }
+    if (!sync) { activity=Date.now(); note.textContent=''; busy(true); }
+    if (!room) note.textContent=action==='create'?'Creating room…':'Connecting…';
     try {
       const response=await fetch('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({game,token,action,code:room?.code,revision:room?.revision,...extra}),signal:AbortSignal.timeout(12000)});
+        body:JSON.stringify({game,token,action,code:room?.code,revision:room?.revision,round:room?.round,
+          pulse:Date.now()-pulseAt>=15000,...extra}),signal:AbortSignal.timeout(12000)});
       const data=await response.json();
       if (ticket!==generation) return;
       if (!response.ok) {
         if (response.status>=500) throw Error('Disconnected');
-        if (room && [403,404].includes(response.status)) {
-          room.closed=true;
-          offline=false;
-          render();
+        if (room && [403,404].includes(response.status) && ['sync','move','leave'].includes(action)) {
+          if (room.random && !room.joined) exit();
+          else {room.closed=true;room.messages=[];offline=false;render();}
         }
         note.textContent=data.error;
         return;
       }
       if (action==='leave') return exit();
-      if (!room || offline || action==='move') note.textContent='';
+      if (action==='report') {
+        toggleMute(true);
+        note.textContent='Message reported. Incoming chat muted.';
+        return;
+      }
+      if (!room || offline || !sync || room.round!==data.round) note.textContent='';
+      if (action==='chat' && extra.text===el('chatText').value) el('chatText').value='';
       accept(data);
     } catch {
       if (ticket!==generation) return;
@@ -127,49 +212,51 @@ export function rooms({restart,apply,toast}) {
         offline=true;
         failures++;
         render();
-        note.textContent='Checking the last move. Keep this tab open.';
+        note.textContent='Connection lost. Keep this tab open to retry.';
       } else note.textContent='Couldn’t connect. Check your network and try again.';
     } finally {
       if (ticket===generation) {
         sending=polling=false;
-        el('createRoom').disabled=false;
-        el('joinRoom').querySelector('button').disabled=false;
+        busy(false);
         schedule();
       }
     }
   }
-  function enter(create=false) {
+  function enter(action) {
     if (sending || room) return;
-    const code=normalize(codeInput.value);
-    if (!create && !/^[A-HJ-NP-Z2-9]{10}$/.test(code)) {
+    const code=normalize(codeInput.value), join=action==='join';
+    if (join && !/^[A-HJ-NP-Z2-9]{10}$/.test(code)) {
       note.textContent='Enter the 10-character room code.';
       return;
     }
-    token=(!create && saved(code)) || Array.from(crypto.getRandomValues(new Uint8Array(24)),
+    token=(join && saved(code)) || Array.from(crypto.getRandomValues(new Uint8Array(24)),
       n=>n.toString(16).padStart(2,'0')).join('');
-    // A repeated join with the same key recovers a lost response.
-    if (!create) try { sessionStorage.setItem(key(code),token); } catch {}
-    request(create?'create':'join',create?{}:{code});
+    if (join) try { sessionStorage.setItem(key(code),token); } catch {}
+    request(action,join?{code}:{});
   }
   function exit() {
-    clearTimeout(leaveConfirm);
-    try { sessionStorage.removeItem(key(room.code)); } catch {}
+    try {
+      sessionStorage.removeItem(key(room.code));
+      sessionStorage.removeItem(key(room.code)+':mute');
+    } catch {}
     history.replaceState(null,'',location.pathname);
     codeInput.value='';
     setActive(true);
     restart();
   }
-  el('leaveRoom').onclick=()=>{
+  function confirmAction(action) {
     if (!room || sending) return;
-    if (room.closed || room.done) return exit();
-    if (el('leaveRoom').textContent!=='End room for both?') {
-      el('leaveRoom').textContent='End room for both?';
-      leaveConfirm=setTimeout(()=>{if (room) render(); if(!room?.done&&!room?.closed)el('leaveRoom').textContent='Leave room';},4000);
-      return;
-    }
-    if (offline) return exit();
-    request('leave');
-  };
+    const confirmed=confirmation===action;
+    cancelConfirm();
+    if (action==='leave' && (room.closed || (offline && confirmed))) return exit();
+    if (confirmed || (!offline && action==='leave' && (room.done || (room.random&&!room.joined)))) return request(action);
+    confirmation=action;
+    render();
+    confirmTimer=setTimeout(()=>{cancelConfirm();render();},4500);
+  }
+  el('leaveRoom').onclick=()=>confirmAction('leave');
+  el('resign').onclick=()=>confirmAction('resign');
+  el('rematch').onclick=()=>request('rematch');
   el('copyRoom').onclick=async()=>{
     const url=invite();
     try { await navigator.clipboard.writeText(url); toast('Invite link copied'); }
@@ -180,17 +267,29 @@ export function rooms({restart,apply,toast}) {
       field.select();
     }
   };
-  el('createRoom').onclick=()=>enter(true);
-  el('joinRoom').onsubmit=e=>{e.preventDefault(); enter();};
+  el('createRoom').onclick=()=>enter('create');
+  el('findMatch').onclick=()=>enter('find');
+  el('joinRoom').onsubmit=e=>{e.preventDefault();enter('join');};
+  el('enableText').onclick=()=>request('consent',{enabled:!room.opted});
+  el('muteChat').onclick=()=>toggleMute(!muted);
+  el('sendText').onsubmit=e=>{
+    e.preventDefault();
+    if (room.typingEnabled && !muted) request('chat',{text:el('chatText').value});
+  };
+  el('reportForm').onsubmit=e=>{
+    e.preventDefault();
+    request('report',{id:reportId,reason:el('reportReason').value});
+  };
+  el('cancelReport').onclick=cancelReport;
   ['Good luck!', 'Nice move!', 'One moment', 'Good game!', '👋', '👏', '🔥', '😅'].forEach((text,index)=>{
     const button=document.createElement('button');
     button.textContent=text;
-    button.onclick=()=>{if (!offline) request('chat',{index});};
+    button.onclick=()=>{if (!offline && !muted) request('chat',{index});};
     el('reactions').append(button);
   });
   function refresh() {
     if (document.hidden) clearTimeout(timer);
-    else if (room) { activity=Date.now(); request('sync'); }
+    else if (room) { activity=Date.now(); pulseAt=0; request('sync'); }
   }
   function interact() {
     if (!room) return;
@@ -213,8 +312,9 @@ export function rooms({restart,apply,toast}) {
     get active(){return active;},
     get seated(){return !!room;},
     get seat(){return room?.seat;},
+    get state(){return room;},
     setActive,canMove,
     move(move){if(canMove())request('move',{move,ply:room.moves.length});},
-    resume(){if(initial && saved(codeInput.value))enter();}
+    resume(){if(initial && saved(codeInput.value))enter('join');}
   };
 }

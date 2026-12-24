@@ -1,6 +1,6 @@
 # PlayingMonkey
 
-[Download the complete project](https://github.com/Mak1003/games/archive/refs/heads/rebrand/playing-monkey.zip) · [Browse game rules](site/catalog.js) · [Browser tests](tests/browser.cjs)
+[Download the complete project](https://github.com/Mak1003/games/archive/refs/heads/phase-2b.zip) · [Browse game rules](site/catalog.js) · [Browser tests](tests/browser.cjs)
 
 ![PlayingMonkey skyline and neon racing car](site/assets/hero.webp)
 
@@ -22,19 +22,56 @@ Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on anoth
 ## What's included
 
 - **12 arcade games with 13 modes.** Sky Hop has Endless Run and Vertical Climb. The other games are Gem Rush, Shadow Dash, Canyon Loop, Rooftop Hoops, Slime Stack, Alpine Rally, Ramen Rush, Orbit Flip, Jelly Pairs, Goal Glow and Neon Drift. Five stages lead into endless play.
-- **Four board classics.** Chess and Four in a Row support computer opponents and two players on one device or online through private rooms. Sudoku and Minesweeper are single-player.
+- **Four board classics.** Chess, Four in a Row, Sudoku and Minesweeper have solo and online modes. Chess and Four in a Row also support two players on one device.
 - **34 portable puzzles.** Each puzzle has a separate game page, instructions, keyboard support and touch controls. Only the selected puzzle loads its WebAssembly module.
 - **Daily Run** combines three arcade rounds of up to 20 seconds each. The lineup changes at midnight UTC. Custom challenges can be shared with a link. Challenge scores are self-reported.
 
-## Phase 2A private rooms
+## Phase 2B online play
 
-In Chess or Four in a Row, choose **Online → Create private room**. Send the link or ten-character code to one friend. The friend opens the link and chooses **Join**, or enters the code in the same game. The host plays White or Gold. Use **Quick chat** for preset messages or emojis. A room lasts three hours. Reload in the original tab to recover a seat. Closing the tab may lose access.
+Open **Online** in Chess, Four in a Row, Sudoku or Minesweeper. Use two independent browsers or a normal and private window on the same test server.
 
-The [browser client](site/classics/online.js) checks for updates about every 1.5–3 seconds in active games. It backs off when idle, stops in hidden tabs and resumes on activity. [The server](server/rooms.mjs) checks a random seat credential, move number and legal moves using the bundled game libraries. Each move, join or chat creates a separate immutable snapshot in Netlify Blobs. A conditional create reserves the next filename. If two actions compete, the second request must pass validation against the new position. Each snapshot includes seat key hashes, moves and the last eight quick messages. Older snapshots keep earlier messages until cleanup. An expiry check blocks late access and a daily function deletes expired records.
+- **Create private room** gives one friend a link or ten-character code. An open private seat is available to whoever joins first. The host starts the first round.
+- **Find opponent** pairs two players looking for the same game on the same server. Cancel to leave the queue. A search expires after one minute. There is no bot fallback. Closing the tab without cancelling may leave a ticket until it times out.
+- **Resign** requires confirmation and awards the round to the other player. **Rematch** starts only after both players agree. They swap sides, a fresh board opens, and the chat history clears from the screen. Leaving closes the room. Rematches keep the original three-hour expiry.
+- **Sudoku** alternates one digit at a time. Correct entries claim a square, wrong answers pass the turn. Most squares wins. **Minesweeper** alternates reveals on a shared field. The first pick is safe. Blanks spread to neighboring tiles. Each safe tile scores one point. A mine loses immediately, otherwise the higher score wins when the field is clear. These rules apply only online.
+- Use **Quick chat** for preset messages and emojis. Both players must choose **Allow text chat** before sending a custom message. Either can turn it off. **Mute** hides messages in this tab and survives a refresh. **Report** beside an opponent’s message saves that message for operator review and mutes chat locally.
 
-Run `npm run test:rooms` for isolated API checks. With the local server running and Chromium installed, run `npm run test:online` to exercise two independent browsers. The test creates real rooms at the configured `BASE_URL`, so use localhost by default.
+### Try Phase 2B beside the existing VM service
 
-Deploy the entire repository to Netlify with Functions and Blobs available. The Netlify runtime supplies storage access directly. No SQL database, migration or manually configured token is needed. Production uses a private site-wide store, with separate deploy-scoped storage for previews. Only the room function handles player requests. A static upload alone cannot serve `/api/rooms`. Monitor function usage and storage limits as more people play.
+In the Ubuntu SSH session with Node 24, use a separate folder and a temporary room store. Leave this terminal running.
+
+```sh
+git clone --depth 1 --branch phase-2b https://github.com/Mak1003/games.git ~/playingmonkey-2b &&
+  cd ~/playingmonkey-2b &&
+  PORT=3001 node scripts/local.mjs
+```
+
+In a new Windows PowerShell window, use the existing VirtualBox SSH forwarding rule and key. Keep this window open too.
+
+```powershell
+ssh -N -i "$HOME\.ssh\playingmonkey" -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -p 2223 -L 127.0.0.1:3032:127.0.0.1:3001 mak@127.0.0.1
+```
+
+Open [the test site](http://127.0.0.1:3032/) in one regular window and one private window. Select the same game in both, then choose **Online → Find opponent** within one minute of each other. Try **Allow text chat** in both windows. This address is private to the Windows computer. Use Ctrl+C in both terminals to finish. The service on port 3000 and its SQLite database are independent of this preview.
+
+### How rooms work
+
+The [browser client](site/classics/online.js) stores a random seat key in the current tab. Refresh the original tab to reconnect. The browser polls about every 1.5–3 seconds during play, backs off while idle and suspends in hidden tabs. A recent heartbeat indicates an online player. The Away indicator appears after about 45 seconds without a heartbeat, including background tabs. It does not end the round.
+
+[Room actions](server/rooms.mjs) check the seat, round and turn on the server. [Puzzle rules](server/duels.mjs) send only public game state. Room revisions are write-once. Simultaneous writers compete to reserve the same revision, then recheck the winning state. A conditional update replaces the per-game queue pointer. Separate presence entries expire with the room.
+
+For local testing use `npm start` with in-memory storage. For a dedicated private Ubuntu VM with Node 24 use `node scripts/local.mjs --persist` to keep SQLite in `~/.local/state/playingmonkey/rooms.sqlite`. The server listens only on loopback. Avoid running multiple test servers against the same database. Netlify uses Functions and Blobs with a private production store and deploy-scoped preview stores. A static upload cannot serve `/api/rooms`.
+
+### Operator checks before launch
+
+Typed chat accepts up to 120 characters and shares a two-second cooldown with quick replies. Basic screening blocks common links and contact patterns. It cannot reliably recognize abuse or personal details. Review the safety policy for the intended audience and assign someone to handle reports before enabling public testing. Reports do not trigger an email or automatically ban a person.
+
+The last eight messages are visible in the current room. Older revisions may contain earlier messages until cleanup. Reports include the selected message, game, reason, timestamp and reported seat hash, keyed by room and message ID. Reports expire after seven days. Expired records are pruned hourly in the local server and daily by the scheduled Netlify function. Keep backups and report output private.
+
+- On the persistent Ubuntu server, run `npm run rooms:reports` privately as the service user to read unexpired reports. Local memory-only tests lose all reports at shutdown.
+- On Netlify an authorized operator can review the private `reports/` prefix in the `pixelrush-rooms-v1` store. There is no public report-reading endpoint.
+- Test with `npm run test:rooms` (memory and Blobs emulator) and `npm run test:vm` (isolated Node 24 SQLite home, recovery and report review). Run `npm run test:online` with Chromium and a local server. It creates matches, messages and test reports at `BASE_URL`. Use a disposable local database.
+- Check function and storage usage during a pilot. Matching, chat and presence use server requests. An emulator cannot establish production capacity or concurrency guarantees.
 
 ## Edit and rebuild
 

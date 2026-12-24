@@ -6,14 +6,17 @@ import {memoryStore} from './memory-store.mjs';
 import {expire} from '../server/snapshots.mjs';
 import {handleRoom} from '../server/rooms.mjs';
 
-const store=memoryStore();
-setInterval(()=>expire(store),3600000).unref();
+const persistent = process.argv.includes('--persist');
+const store = persistent ? (await import('./sqlite-store.mjs')).sqliteStore() : memoryStore();
+// Clear expired matches on boot, including time spent with the VM powered off.
+if (persistent) await expire(store);
+setInterval(()=>expire(store).catch(err=>console.error('Room cleanup failed',err.code)),3600000).unref();
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.wasm':'application/wasm',
   '.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.woff2':'font/woff2','.json':'application/json',
   '.xml':'application/xml','.txt':'text/plain','.png':'image/png'};
 const site=resolve('site');
 const port=Number(process.env.PORT||3000);
-createServer(async(req,res)=>{
+const server=createServer(async(req,res)=>{
   try {
     const url=new URL(req.url,'http://'+req.headers.host);
     if(url.pathname==='/api/rooms'){
@@ -33,4 +36,7 @@ createServer(async(req,res)=>{
     res.writeHead(404,{'Content-Type':'text/html'});
     res.end(await readFile('site/404.html'));
   }
-}).listen(port,'127.0.0.1',()=>console.log('PlayingMonkey ready at http://127.0.0.1:'+port));
+});
+server.listen(port,'127.0.0.1',()=>{
+  console.log('PlayingMonkey ready at http://127.0.0.1:'+server.address().port);
+});

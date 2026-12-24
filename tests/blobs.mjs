@@ -1,4 +1,5 @@
 // Use the SDK's local emulator. Never connect to a deployed store.
+import {queueChecks} from './phase2b.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {mkdtemp,rm} from 'node:fs/promises';
@@ -25,6 +26,7 @@ try {
   assert.equal((await store.list()).blobs.length,12);
   await expire(store,initial.expires);
   assert.equal((await store.list()).blobs.length,0);
+  await queueChecks(store);
   console.log('Netlify Blobs emulator passed create-only writes, reconnect and cleanup.');
 } finally {
   await server.stop();
