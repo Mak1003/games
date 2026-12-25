@@ -2,10 +2,10 @@ import {replay} from './effects.js';
 import {names} from './party.js';
 import {sides} from './strategy.js';
 // One seat per browser tab. Invitations never contain the player's seat key.
-export function rooms({restart,apply,finish,toast}) {
+export function rooms({restart,colourPreference,apply,finish,toast}) {
   const el=id=>document.getElementById(id);
   const game=el('table').dataset.title;
-  const colors=el("table").classList.contains("party")?names:sides[game] || (game==='chess'?['White','Black']:game==='four-in-a-row'?['Gold','Coral']:['Mint','Violet']);
+  let colors=el("table").classList.contains("party")?names:sides[game] || (game==='chess'?['White','Black']:game==='four-in-a-row'?['Gold','Coral']:['Mint','Violet']);
   const key=code=>'pixelrush-seat:'+game+':'+code;
   const normalize=s=>s.trim().toUpperCase().replace(/[ -]/g,'');
   const valid=code=>/^[A-HJ-NP-Z2-9]{10}$/.test(code);
@@ -117,7 +117,7 @@ export function rooms({restart,apply,finish,toast}) {
     for (const m of messages) {
       const line=document.createElement('div'), text=document.createElement('span');
       const own=m.seat===seat;
-      text.textContent=(own?'You':room.party?names[m.seat]:opponent())+' · '+m.text;
+      text.textContent=(own?'You':room.party?colors[m.seat]:opponent())+' · '+m.text;
       line.append(text);
       if (!own && m.id) {
         const report=document.createElement('button');
@@ -161,12 +161,12 @@ export function rooms({restart,apply,finish,toast}) {
       confirmation==='leave'?'End room for both?':'Leave room';
     if (room.capacity) {
       if (!joined && !closed && !offline)
-        el('connection').textContent=(searching?'Searching':'Waiting')+' · '+room.taken+' / '+room.capacity+' players';
+        el('connection').textContent=(room.colour!=null?names[room.colour]+' · ':'')+(searching?'Searching':'Waiting')+' · '+room.taken+' / '+room.capacity+' players';
       if (room.party) {
         const {out,turn:current}=room.party;
         const votes=room.votes;
         if (!offline && !closed && !done)
-          el('connection').textContent='You’re '+names[seat]+' · '+(out.includes(seat)?'Watching':turn()?'Your turn':names[current]+' to play');
+          el('connection').textContent='You’re '+colors[seat]+' · '+(out.includes(seat)?'Watching':turn()?'Your turn':colors[current]+' to play');
         const count=room.online?.filter((live,i)=>live&&!out.includes(i)).length;
         el('peer').textContent=offline?'Reconnecting…':count===undefined?'Connecting…':count+' online';
         el('peer').classList.toggle('present',!offline && count>1);
@@ -192,6 +192,7 @@ export function rooms({restart,apply,finish,toast}) {
     if (data.online) pulseAt=Date.now();
     else if (data.capacity && !newRound) data.online=room.online;
     room=data;
+    if(room.party?.colours)colors=room.party.colours.map(i=>names[i]);
     if (data.peer) { peer=data.peer; pulseAt=peer==='joining'?0:Date.now(); }
     if (first) {
       restoring=false;
@@ -322,7 +323,9 @@ export function rooms({restart,apply,finish,toast}) {
     token=(join && saved(code)) || Array.from(crypto.getRandomValues(new Uint8Array(24)),
       n=>n.toString(16).padStart(2,'0')).join('');
     if (join) try { sessionStorage.setItem(key(code),token); } catch {}
-    request(action,join?{code}:{capacity:Number(el('playerCount')?.value||2)});
+    const options=join?{code}:{capacity:Number(el('playerCount')?.value||2)};
+    if(colourPreference)options.colour=colourPreference();
+    request(action,options);
   }
   function exit() {
     forget(room.code);

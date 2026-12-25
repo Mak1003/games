@@ -10,6 +10,32 @@ const act=async(p,selector)=>{
   if(p.viewportSize().width<500)await target.tap();
   else await target.press('Enter');
 };
+async function localLudo(p){
+  await p.goto(url+'/games/ludo/');
+  await act(p,'.colourRow [aria-label="Green"]');
+  assert.equal(await p.locator('#turn').textContent(),'Green’s turn');
+  assert.ok(await p.locator('.colourRow button').evaluateAll(bs=>bs.every(b=>b.offsetWidth===b.offsetHeight)));
+  // Fix only local dice for this test. Online dice remain server-generated.
+  const roll=async n=>{
+    await p.evaluate(value=>{Math.random=()=>(value-.5)/6;},n);
+    await act(p,'#rollDice:enabled');
+  };
+  for(let i=0;i<10;i++){
+    await roll(6);
+    await act(p,'.picks button:first-child');
+  }
+  await roll(2);
+  assert.equal(await p.locator('.picks').count(),0);
+  assert.match(await p.innerText('#detail'),/home! Roll again/);
+  assert.match(await p.innerText('.roster .current'),/1\/4 home/);
+  assert.equal(await p.locator('#rollDice').isEnabled(),true);
+  await roll(6);
+  await act(p,'.picks button:nth-child(2)');
+  await roll(3);
+  assert.equal(await p.locator('.picks').count(),0);
+  assert.match(await p.innerText('#detail'),/Pawn 2 moved/);
+  assert.equal(await p.innerText('#turn'),'Red’s turn');
+}
 async function game(pages,id){
   const host=pages[0];
   await Promise.all(pages.map(async p=>{
@@ -18,6 +44,11 @@ async function game(pages,id){
     await act(p,'.choices button:nth-child(2)');
     await p.selectOption('#playerCount','3');
     assert.equal(await p.locator('.roster>div').count(),3);
+    if(id==='ludo'){
+      await act(p,'.colourRow [aria-label="Blue"]');
+      assert.deepEqual(await p.locator('.colourValue').allTextContents(),['Blue','Green','Gold']);
+      assert.equal(await p.locator('#turn').textContent(),'Blue’s turn');
+    }
     if(id==='crazy-eights'){
       assert.equal(await p.locator('.hand button').count(),0);
       await act(p,'.reveal');
@@ -26,6 +57,7 @@ async function game(pages,id){
     await act(p,'.choices button:nth-child(3)');
     await p.selectOption('#playerCount','4');
   }));
+  if(id==='ludo')await act(host,'.colourRow [aria-label="Blue"]');
   await act(host,'#createRoom');
   await host.locator('#codeText:visible').waitFor();
   const code=await host.locator('#codeText').textContent();
@@ -36,12 +68,13 @@ async function game(pages,id){
       await p.locator('#roomCode:visible').waitFor();
       assert.equal(await p.inputValue('#roomCode'),code);
     }else await p.fill('#roomCode',code);
+    if(id==='ludo')await act(p,'.colourRow [aria-label="'+['Gold','Red','Green'][i]+'"]');
     await act(p,'#joinRoom button');
   }));
   await Promise.all(pages.map(async p=>{
     await p.locator('.roster>div:nth-child(4)').waitFor();
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow');
-    assert.equal(await p.locator('#turn').textContent(),'Red’s turn');
+    assert.equal(await p.locator('#turn').textContent(),id==='ludo'?'Blue’s turn':'Red’s turn');
   }));
   const names=await Promise.all(pages.map(p=>p.locator('#connection').textContent()));
   assert.equal(new Set(names.map(n=>n.split(' · ')[0])).size,4);
@@ -72,7 +105,7 @@ async function game(pages,id){
   await host.locator('.roster>div:nth-child(4)').waitFor();
   assert.equal(await host.locator('#detail').textContent(),after);
   assert.deepEqual(await host.locator('.hand').allTextContents(),hand);
-  assert.match(await host.locator('#connection').textContent(),/You’re Red/);
+  assert.match(await host.locator('#connection').textContent(),id==='ludo'?/You’re Blue/:/You’re Red/);
   if(id==='snakes-and-ladders'){
     await act(pages[1],'#chat summary');
     await act(pages[1],'#reactions button');
@@ -121,6 +154,10 @@ async function queue(pages){
       p.setDefaultTimeout(24000);
       return p;
     }));
+    if(!process.env.ONLY||process.env.ONLY.split(',').includes('ludo')){
+      await Promise.all(pages.slice(0,2).map(localLudo));
+      console.log('Ludo keyboard and touch forced moves and bonus roll passed');
+    }
     for(const id of ['ludo','snakes-and-ladders','memory-match','crazy-eights']){
       if(!process.env.ONLY||process.env.ONLY.split(',').includes(id))await game(pages,id);
     }

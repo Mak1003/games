@@ -1,4 +1,4 @@
-import {partyGames,newParty,advanceParty,partyView,withdraw} from '../site/classics/party.js';
+import {names,setColour,partyGames,newParty,advanceParty,partyView,withdraw} from '../site/classics/party.js';
 import {games,position,advance} from '../site/classics/strategy.js';
 import {newPuzzle,playPuzzle} from './duels.mjs';
 import {append,latest,lifetime,conditionalWrite} from './snapshots.mjs';
@@ -52,18 +52,30 @@ function play(room, move) {
 const capacity=room=>room.party?.size??2;
 const occupied=room=>room.players.filter(Boolean).length;
 const full=room=>occupied(room)===capacity(room);
-function reserve(room,key) {
+function unavailable(room,colour) {
+  if (colour===undefined) return null;
+  // Rooms created before colour selection used the default seat order.
+  room.party.colours??=[0,1,2,3];
+  const taken=room.players.flatMap((key,i)=>key?[room.party.colours[i]]:[]);
+  if (!taken.includes(colour)) return null;
+  const free=names.filter((_,i)=>!taken.includes(i));
+  return fail(409,names[colour]+' is taken. Choose another colour from '+free.join(', ')+'.');
+}
+function reserve(room,key,colour) {
   const gap=room.players.indexOf(null);
   const seat=gap<0?room.players.length:gap;
+  if (colour!==undefined) setColour(room.party.colours,seat,colour);
   room.players[seat]=key;
   return seat;
 }
 function startRound(game,round=1,size=2) {
   return {round,moves:[],done:false,resigned:null,offer:null,puzzle:newPuzzle(game),strategy:position(game),party:newParty(game,size,randomInt),votes:[]};
 }
-function newRoom(game,key,random=false,size=2) {
-  return {game,expires:Date.now()+lifetime,players:[key],messages:[],closed:false,
+function newRoom(game,key,random=false,size=2,colour) {
+  const room={game,expires:Date.now()+lifetime,players:[],messages:[],closed:false,
     random,searchUntil:random?Date.now()+60000:null,text:Array(size).fill(false),...startRound(game,1,size)};
+  reserve(room,key,colour);
+  return room;
 }
 
 async function view(store,code,room,seat,revision,data) {
@@ -76,6 +88,7 @@ async function view(store,code,room,seat,revision,data) {
     state.capacity=capacity(room);
     state.votes=room.votes;
     if (joined) state.party=partyView(room.party,seat);
+    else if (room.party.colours) state.colour=room.party.colours[seat];
   }
   if (room.strategy) state.strategy=room.strategy;
   if (random && !joined) state.searchUntil=searchUntil;
@@ -115,13 +128,15 @@ async function findMatch(store,data,key) {
         const {room,revision}=entry;
         const existing=room.players.indexOf(key);
         if (existing!==-1) return view(store,code,room,existing,revision,data);
-        const seat=reserve(room,key);
+        const conflict=unavailable(room,data.colour);
+        if (conflict) return conflict;
+        const seat=reserve(room,key,data.colour);
         if (await append(store,code,revision+1,room))
           return view(store,code,room,seat,revision+1,data);
         continue;
       }
     }
-    const code=roomCode(), room=newRoom(data.game,key,true,size);
+    const code=roomCode(), room=newRoom(data.game,key,true,size,data.colour);
     if (!await append(store,code,0,room)) continue;
     const result=await conditionalWrite(store,slot,{code,expires:room.searchUntil},
       old?{onlyIfMatch:old.etag}:{onlyIfNew:true});
@@ -146,11 +161,13 @@ async function run(store,data) {
   if (['create','find'].includes(action) && data.capacity!==undefined &&
       !(partyGames.includes(game)?[2,3,4]:[2]).includes(data.capacity))
     return fail(400,'Choose a supported player count.');
+  if (data.colour!==undefined && (game!=='ludo'||![0,1,2,3].includes(data.colour)))
+    return fail(400,'Choose a valid Ludo colour.');
   const key=digest(token);
   if (action==='find') return findMatch(store,data,key);
   if (action==='create') {
     const id=roomCode();
-    const room=newRoom(game,key,false,data.capacity);
+    const room=newRoom(game,key,false,data.capacity,data.colour);
     if (!await append(store,id,0,room)) return fail(409,'Try creating a new room.');
     return view(store,id,room,0,0,data);
   }
@@ -168,7 +185,9 @@ async function run(store,data) {
     if (seat===-1) {
       if (action!=='join') return fail(403,'This seat is unavailable.');
       if (room.random || room.closed || joined) return fail(409,'Room full or closed. Ask for a new invitation.');
-      seat=reserve(room,key);
+      const conflict=unavailable(room,data.colour);
+      if (conflict) return conflict;
+      seat=reserve(room,key,data.colour);
     } else if (room.random && !joined && room.searchUntil<=Date.now()) {
       return fail(404,'No opponent found this time. Search again or invite a friend.');
     } else if (action==='sync' || action==='join') {
@@ -216,7 +235,14 @@ async function run(store,data) {
           room.text.push(room.text.shift());
           room.messages=[];
           seat=room.players.indexOf(key);
-          Object.assign(room,startRound(game,room.round+1,capacity(room)));
+          const nextRound=startRound(game,room.round+1,capacity(room));
+          if (room.party.colours) {
+            const order=room.party.colours.slice();
+            const first=order.shift();
+            order.splice(capacity(room)-1,0,first);
+            nextRound.party.colours=order;
+          }
+          Object.assign(room,nextRound);
         }
       } else if (room.offer===seat) return view(store,code,room,seat,revision,data);
       else if (room.offer==null) room.offer=seat;

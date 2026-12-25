@@ -1,6 +1,6 @@
-import {advanceParty,botMove,jumps,movable,names,newParty,partyView,playable,safe,sector,suit,track} from './party.js';
+import {advanceParty,botMove,jumps,movable,names as labels,setColour,newParty,partyView,playable,safe,sector,suit,track} from './party.js';
 
-const colors=['#ff536b','#27d79e','#ffcb42','#509aff'];
+const palette=['#ff536b','#27d79e','#ffcb42','#509aff'];
 const suits=['♠','♥','♣','♦'],suitNames=['Spades','Hearts','Clubs','Diamonds'];
 const rank=c=>['A',2,3,4,5,6,7,8,9,10,'J','Q','K'][c%13];
 const faces=['★','♥','☀','♞','⚡','♫','◆','☂'];
@@ -29,7 +29,7 @@ function position(size,seat,n,k){
   const a=n<0?yard(corner,k):n<=50?path[track(size,seat,n)]:rotate([n-50,7],corner);
   return a.map(v=>v*40+20);
 }
-function ludoMap(size){
+function ludoMap(size,colors){
   let s='<rect width="600" height="600" fill="#e8ebff"/>';
   const corners=size===2?[colors[0],colors[2],colors[1],colors[3]]:colors;
   for(let i=0;i<4;i++){
@@ -86,7 +86,7 @@ function snakeMap(){
   return s;
 }
 const snakesArt=snakeMap();
-function note(v){
+function note(v,names){
   const m=v.last;
   if(!m)return v.pawns?'Roll a six to leave the yard.':v.places?'Roll to race to 100.':v.faces?'Flip two cards to find a pair.':'Match the rank or suit. Eights are wild.';
   const who=names[m.seat];
@@ -94,8 +94,9 @@ function note(v){
   if(v.pawns){
     if(v.roll)return 'Rolled '+v.roll+' · Choose a glowing pawn';
     if(m.event==='skip')return who+' rolled '+m.die+' · No move';
+    if(m.to===56)return who+' brought pawn '+(m.pawn+1)+' home! Roll again.';
     if(m.captures)return who+' captured '+m.captures+' · Roll again';
-    return who+' moved pawn '+(m.pawn+1)+(m.to===56?' home!':m.die===6?' · Roll again':'');
+    return who+' rolled '+m.die+' · Pawn '+(m.pawn+1)+' moved'+(m.die===6?' · Roll again':'');
   }
   if(v.places)return who+' rolled '+m.die+' · '+(m.from===m.to?'Overshot 100':m.land<m.to?'Climbed to '+m.to:m.land>m.to?'Slid to '+m.to:'Square '+m.to);
   if(v.faces)return {pair:'Pair found! Pick again.',flip:'Choose a second card.',miss:'No pair · Pick any unclaimed card.'}[m.event];
@@ -114,8 +115,57 @@ function animatePath(el,steps){
   el.animate(frames,{duration:Math.min(1000,210*steps.length),easing:'ease-in-out'});
 }
 
-export function partyBoard({id,size,online,bot,board,tools,status,fx,button,delay}){
+// In shared-screen play, choosing a colour swaps it with its current owner.
+// Online, an unselected preference means any available colour.
+function colourPicker(tools,count,prefs,remote,redraw){
+  const picker=add(tools,'ludoColours');
+  const updates=[];
+  for(let seat=0;seat<count;seat++){
+    const row=add(picker,'colourRow');
+    const title=count===1?'Your colour':'Player '+(seat+1);
+    row.setAttribute('role','group');
+    row.setAttribute('aria-label',title);
+    add(row,'colourTitle',title);
+    const value=add(row,'colourValue');
+    const update=()=>{
+      const current=remote?prefs.online:prefs.local[seat];
+      value.textContent=labels[current]??'Any';
+      value.style.color=palette[current]??'';
+      row.querySelectorAll('button').forEach((b,i)=>{
+        b.setAttribute('aria-pressed',String(i===current));
+        b.textContent=i===current?'✓':'';
+      });
+    };
+    palette.forEach((tone,i)=>{
+      const b=document.createElement('button');
+      b.type='button';
+      b.ariaLabel=labels[i];
+      b.style.setProperty('--tone',tone);
+      b.onclick=()=>{
+        if(remote)prefs.online=prefs.online===i?undefined:i;
+        else setColour(prefs.local,seat,i);
+        for(const refresh of updates)refresh();
+        redraw?.();
+      };
+      row.append(b);
+    });
+    updates.push(update);
+    update();
+  }
+  return picker;
+}
+export function partyBoard({id,size,online,bot,board,tools,status,fx,button,delay,prefs}){
+  if(online.active&&!online.state?.party){
+    if(id==='ludo'&&!online.seated)colourPicker(tools,1,prefs,true);
+    return;
+  }
   const local=online.active?null:newParty(id,size);
+  let picker;
+  if(local?.pawns){
+    local.colours=prefs.local;
+    picker=colourPicker(tools,bot?1:size,prefs,false,()=>paint());
+  }
+  let names=labels,colors=palette;
   const pass=local&&!bot&&local.hands;
   const controls=add(tools,'partyActions');
   const roster=add(tools,'roster');
@@ -141,11 +191,11 @@ export function partyBoard({id,size,online,bot,board,tools,status,fx,button,dela
   }
   function race(changed){
     const m=v.last,die=v.roll||m?.die||1;
-    svg(board,v.pawns?ludoMap(v.size):snakesArt);
+    svg(board,v.pawns?ludoMap(v.size,colors):snakesArt);
     const row=add(controls,'diceRow');
     const cube=add(row,'cube');
     for(let n=0;n<9;n++)add(cube,[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][die].includes(n)?'pip':'');
-    if(changed&&m.die&&m.event!=='move')cube.classList.add('rolling');
+    if(changed&&m.die&&(m.event!=='move'||m.automatic))cube.classList.add('rolling');
     if(!v.roll){
       const roll=button(row,'Roll dice',()=>play('roll'));
       roll.id='rollDice';
@@ -244,12 +294,17 @@ export function partyBoard({id,size,online,bot,board,tools,status,fx,button,dela
   }
   function paint(changed=false){
     v=local?partyView(local,mine()):online.state.party;
+    if(v.colours){
+      names=v.colours.map(i=>labels[i]);
+      colors=v.colours.map(i=>palette[i]);
+      if(v.last&&picker){picker.remove();picker=null;}
+    }
     const done=v.winner!==null;
     enabled=!done&&!curtain&&v.turn===mine();
     const wasFocused=board.contains(document.activeElement)||controls.contains(document.activeElement);
     board.replaceChildren();controls.replaceChildren();roster.replaceChildren();
     const title=done?v.winner<0?'Draw':names[v.winner]+' wins!':curtain?'Pass to '+names[v.turn]:names[v.turn]+'’s turn';
-    const detail=done?v.out.length?'Start a new room to play again.':local?'Play another round?':'Vote for a rematch to rotate seats.':note(v);
+    const detail=done?v.out.length?'Start a new room to play again.':local?'Play another round?':'Vote for a rematch to rotate seats.':note(v,names);
     for(let i=0;i<v.size;i++){
       const score=v.pawns?v.pawns[i].filter(n=>n===56).length+'/4 home':v.places?'Sq. '+v.places[i]:v.faces?v.scores[i]+' pts':v.counts[i]+' cards';
       const label=names[i]+((bot||!local)&&mine()===i?' · You':'');

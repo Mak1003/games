@@ -1,6 +1,6 @@
 // Only the selected game's library is loaded.
 const board=$('#board'), tools=$('#tools'), reset=$('#reset');
-let online, applyRemote, fx;
+let online, applyRemote, fx, colourPreference;
 let bot=true, locked=false, over=false, start, shortcut, pending;
 function status(title,detail,done=false){
   if(done&&!over&&!['Mine hit','Room closed','Draw'].includes(title))fx.burst(board,'#baff55',52,150);
@@ -367,6 +367,8 @@ async function boot(){
     case 'ludo':case 'snakes-and-ladders':case 'memory-match':case 'crazy-eights':{
       const {partyBoard}=await import('./party-board.js');
       let size=4;
+      const prefs={local:[0,1,2,3],online:undefined};
+      if(id==='ludo')colourPreference=()=>prefs.online;
       $('#table').classList.add('party');
       start=()=>{
         const mode=online.active?2:bot?0:1;
@@ -388,8 +390,7 @@ async function boot(){
           label.append(select);
           tools.append(label);
         }
-        if(online.active&&!online.state?.party)return;
-        applyRemote=partyBoard({id,size,online,bot,board,tools,status,fx,button,
+        applyRemote=partyBoard({id,size,online,bot,board,tools,status,fx,button,prefs,
           delay:(fn,ms)=>{pending=setTimeout(fn,ms);}});
       };
       break;
@@ -420,7 +421,7 @@ async function boot(){
   }
   if($('#onlinePanel')){
     const {rooms}=await import('./online.js');
-    online=rooms({restart,apply:m=>applyRemote(m),toast,finish:(title,detail)=>{
+    online=rooms({restart,colourPreference,apply:m=>applyRemote(m),toast,finish:(title,detail)=>{
       tools.querySelector('.promote')?.remove();
       for (const b of tools.querySelectorAll('.digits button')) b.disabled=true;
       status(title,detail,true);

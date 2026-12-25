@@ -1,6 +1,12 @@
 // Shared rules. Online games supply server randomness and send only partyView.
 export const partyGames=['ludo','snakes-and-ladders','memory-match','crazy-eights'];
 export const names=['Red','Green','Gold','Blue'];
+// Colours follow players. Track positions are determined by seat, independently.
+export function setColour(colours,seat,colour){
+  const other=colours.indexOf(colour);
+  if(other<0)throw new Error('Unknown Ludo colour');
+  [colours[seat],colours[other]]=[colour,colours[seat]];
+}
 export const jumps={3:22,8:30,20:41,28:55,50:69,58:77,71:92,81:99,
   17:5,34:12,48:26,62:39,74:53,88:67,95:73,98:78};
 export const sector=(size,seat)=>size===2?seat*2:seat;
@@ -20,7 +26,7 @@ export function newParty(game,size,rng=random){
   const p={game,size,turn:0,winner:null,out:[],last:null};
   const seats=fn=>Array.from({length:size},fn);
   switch(game){
-    case 'ludo':return {...p,pawns:seats(()=>[-1,-1,-1,-1]),roll:0};
+    case 'ludo':return {...p,colours:[0,1,2,3],pawns:seats(()=>[-1,-1,-1,-1]),roll:0};
     case 'snakes-and-ladders':return {...p,places:seats(()=>0)};
     case 'memory-match':return {...p,layout:shuffle(Array.from({length:16},(_,i)=>i%8),rng),
       owners:Array(16).fill(null),scores:seats(()=>0),open:[]};
@@ -72,16 +78,21 @@ export function movable(progress,roll){
 }
 function ludo(p,move,rng){
   const seat=p.turn,pawns=p.pawns[seat];
-  if(!p.roll){
+  const automatic=!p.roll;
+  if(automatic){
     if(move!=='roll')return false;
     p.roll=1+rng(6);
-    p.last={seat,event:'roll',die:p.roll};
-    if(!pawns.some(n=>movable(n,p.roll))){
-      p.last.event='skip';
-      if(p.roll!==6)next(p);
-      p.roll=0;
+    const choices=pawns.flatMap((n,i)=>movable(n,p.roll)?[i]:[]);
+    if(choices.length!==1){
+      p.last={seat,event:choices.length?'roll':'skip',die:p.roll};
+      if(!choices.length){
+        if(p.roll!==6)next(p);
+        p.roll=0;
+      }
+      return true;
     }
-    return true;
+    // Resolve a forced move in the roll itself, including captures and bonuses.
+    move=choices[0];
   }
   const die=p.roll;
   if(!Number.isInteger(move)||move<0||move>=4||!movable(pawns[move],die))return false;
@@ -95,10 +106,10 @@ function ludo(p,move,rng){
       if(n>=0&&n<=50&&track(p.size,i,n)===index){others[j]=-1;captures++;}
     });
   });
-  p.last={seat,event:'move',die,from,to,pawn:move,captures};
+  p.last={seat,event:'move',die,from,to,pawn:move,captures,automatic};
   p.roll=0;
   if(pawns.every(n=>n===56))p.winner=seat;
-  else if(die!==6&&!captures)next(p);
+  else if(die!==6&&!captures&&to!==56)next(p);
   return true;
 }
 function snakes(p,move,rng){
