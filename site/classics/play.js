@@ -72,7 +72,7 @@ function grid(width,height,play){
   return cells;
 }
 document.addEventListener('keydown',e=>{
-  if(!shortcut||locked||over||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.target.closest('input,dialog')||$('#content').hidden)return;
+  if(!shortcut||locked||over||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.target.closest('input,textarea,select,dialog')||$('#content').hidden)return;
   if(shortcut(e.key))e.preventDefault();
 });
 const chessmen={

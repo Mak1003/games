@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 88" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="sky" cx=".5" cy="1" r=".8">
+      <stop stop-color="#fa7896"/><stop offset=".31" stop-color="#a14ecd"/><stop offset=".65" stop-color="#52309b"/><stop offset="1" stop-color="#211748"/>
+    </radialGradient>
+    <linearGradient id="leaf" x2="0" y2="1">
+      <stop stop-color="#4be5a4"/><stop offset="1" stop-color="#168983"/>
+    </linearGradient>
+    <g id="edge">
+      <path fill="#352077" d="M0 36Q35 29 60 48Q77 30 100 46Q113 44 118 53Q134 48 149 61L189 76H0Z"/>
+      <path fill="#241949" d="M0 42Q29 26 58 53Q77 40 85 56Q114 47 127 67L0 75Z"/>
+      <path fill="#11132e" d="M0 0H72Q68 9 50 7L53 11Q31 16 24 9Q27 20 14 29L12 21Q6 39 0 40Z"/>
+      <path fill="none" stroke="#178776" stroke-width="2" d="M-4 26Q21 14 37-5M36 0Q67 25 92-7M75 0Q92 28 114-4"/>
+      <path fill="url(#leaf)" d="M29 3Q12-2 4 13Q18 13 29 3M27 6Q32 13 23 24Q17 13 27 6M47 5Q70 4 71 18Q56 16 47 5M82 8Q80 20 69 23Q69 15 82 8M102 8Q101 18 113 21Q112 10 102 8"/>
+      <path fill="#132243" d="M74 73Q63 52 67 42Q77 47 80 58Q84 37 102 35Q98 53 85 62Q94 55 107 58L97 69Z"/>
+      <path fill="#15766a" d="M0 77V50Q14 55 15 75Q16 62 35 62L23 81ZM100 81Q89 65 96 56Q107 65 105 75Q112 55 131 59Q128 69 111 77Z"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H380V88H0Z"/>
+  <g fill="#fff294">
+    <path d="m118 26 1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6ZM262 39l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6Z"/>
+    <circle cx="147" cy="16" r="1.3"/><circle cx="237" cy="21" r="1.3"/><circle cx="81" cy="31" r="1.8"/><circle cx="298" cy="24" r="1.8"/><circle cx="127" cy="48" r="1.4"/><circle cx="267" cy="26" r="1"/>
+  </g>
+  <use href="#edge"/><use href="#edge" transform="translate(380) scale(-1 1)"/>
+  <path fill="#11121e" d="M0 64Q93 77 148 68T380 65V88H0Z"/>
+  <path stroke="#412458" stroke-width="8" d="M0 70H380"/>
+  <path stroke="#70db96" stroke-width="4" d="M0 66H380"/>
+  <path fill="url(#leaf)" d="M0 65h74Q68 74 58 71Q54 82 47 78Q41 68 33 73Q24 85 17 73Q9 68 0 75ZM87 65h40q-12 3-14 12-6-1-8-7-9 4-18-5ZM380 65h-87q12 13 24 7 9 12 18 3 10-7 19-1 10 8 26-1ZM277 65h-46q14 11 23 5 8 13 10 1Z"/>
+</svg>

@@ -1,0 +1,99 @@
+/* A wider rail for joined games. Keep the full-width layout on phones. */
+@media(min-width:801px){
+  body:not(.bigBoard) .game:has(#table.online #chat:not([hidden])){max-width:1180px}
+  #table.online:has(#match:not([hidden]) #chat:not([hidden])){
+    grid-template-columns:minmax(0,1fr) clamp(306px,32vw,398px);gap:clamp(15px,2vw,28px);
+    overflow:clip
+  }
+  /* Keep a growing chat log from moving the board under a player's pointer. */
+  #table.online:not(.waiting) #board{position:sticky;top:18px;margin-block:0;align-self:start}
+  .bigBoard #table.online:not(.waiting) #board{top:74px}
+}
+#chat{display:grid;min-width:0;padding:0 13px 13px;gap:10px;border:1px solid #46415e;border-radius:18px;background:#11121e;grid-template-columns:minmax(0,1fr)}
+#messages{display:grid;gap:7px;font-size:15px;overflow-wrap:anywhere;max-height:169px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#61528b transparent}
+#messages>div{display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.45}
+#messages span{padding:8px 12px;border-radius:13px 13px 13px 3px;color:#eee8ff;background:#302650;min-width:0;white-space:normal}
+#messages .mine{justify-content:flex-end}
+#messages .mine span{color:#e4ffd5;background:#21392f;border-radius:13px 13px 3px 13px}
+#messages button{flex:none;background:none;color:#c5b7ee;font-size:12px;height:36px;padding:3px}
+#sendText{min-width:0;border:1px solid #615c83;border-radius:15px;background:#1d1d30;transition:border-color .15s}
+#sendText:focus-within{border-color:var(--lime);box-shadow:0 0 0 3px #baff5517}
+#chatText{display:block;font:16px/1.5 DM,sans-serif;color:#fff;width:100%;min-height:100px;max-height:40dvh;resize:vertical;padding:13px 14px;border:0;background:transparent;outline:none;caret-color:var(--lime)}
+#chatText::placeholder{color:#b3b2ca}
+.sendBar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px 8px 14px}
+#chatCount{font-size:13px;font-variant-numeric:tabular-nums;color:#c1bfd7}
+#chatCount.limit{color:#ffc495}
+#sendText button{height:44px;padding:0 18px;border-radius:11px;font-size:15px;gap:7px}
+#chat summary{cursor:pointer;color:var(--lime);font-weight:750;font-size:15px;padding:8px 3px}
+#chat .chatControls{display:grid;grid-template-columns:1.5fr 1fr;gap:7px}
+#chat .chatControls button{padding:3px;font-size:14px;height:auto;min-height:42px}
+#chatHint{padding-inline:2px}
+#jungle{position:relative;margin:0 -13px -7px;height:88px;overflow:hidden;border-radius:17px 17px 0 0;pointer-events:none;
+  background:url(/assets/chat-canopy.svg) center/100% 100% no-repeat;container-type:inline-size}
+.jungleTitle{position:absolute;inset:0 0 17px;display:flex;align-items:center;justify-content:center;gap:.22em;
+  font:clamp(16px,6.6cqw,24px) Russo,DM,sans-serif;letter-spacing:-.03em;text-shadow:0 2px #261351,0 3px 8px #341068}
+.jungleTitle span{color:var(--lime)}
+.treetop{position:absolute;inset:0 6px;container-type:inline-size}
+.far .treetop{transform:scaleX(-1)}
+.banana{position:absolute;right:8px;top:13px;width:42px;filter:drop-shadow(0 0 7px #ffb90090)}
+.runner{width:64px;position:absolute;bottom:20px;left:0}
+.monkey{width:100%;display:block;overflow:visible;transform-origin:50% 96%}
+.tail{transform-origin:37px 52px}
+.frontArm{transform-origin:36px 41px}
+.backArm{transform-origin:47px 42px}
+.frontFoot{transform-origin:36px 53px}
+.backFoot{transform-origin:43px 54px}
+.monkeyHead{transform-origin:43px 42px}
+/* Short speed streaks and a burst around the banana, all inside the banner. */
+.runner:before,.treetop:after{content:"";position:absolute;opacity:0;pointer-events:none}
+.runner:before{left:-20px;top:55%;width:25px;height:2px;border-radius:2px;background:#f2e4ff;box-shadow:8px -6px #baff55,-6px 6px #a186ff}
+.treetop:after{right:30px;top:32px;width:5px;height:5px;border-radius:1px;background:#fff;
+  box-shadow:0 -18px #ffffae,14px -12px #f9bf40,17px 3px #ffffae,10px 16px #ffa952,-9px 15px #eeff70,-18px 1px #f9bf40,-12px -12px #fff}
+@media(prefers-reduced-motion:no-preference){
+  #jungle.running .runner:before{animation:speedLines 1.32s}
+  #jungle.running .treetop:after{animation:bananaBurst 1.32s}
+  #jungle.typing .monkey{animation:monkeyHop .54s}
+  #jungle.typing .frontArm{animation:monkeyWave .27s 2}
+  #jungle.typing .monkeyHead{animation:headTilt .54s}
+  #jungle.running .runner{animation:canopyDash 1.32s cubic-bezier(.32,0,.52,1)}
+  #jungle.running .monkey{animation:bananaJump 1.32s}
+  #jungle.running .jungleTitle{animation:clearTrail 1.32s}
+  #jungle.running .banana{animation:collect 1.32s both}
+  #jungle.running :is(.frontArm,.backFoot){animation:stride .24s linear 5}
+  #jungle.running :is(.backArm,.frontFoot){animation:stride .24s linear -.12s 5}
+  #jungle.running .tail{animation:tailSwing .3s ease-in-out 4}
+  #jungle.running .monkeyHead{animation:headTilt .3s 4}
+}
+@keyframes monkeyHop{
+  15%{transform:scale(1.08,.85)}
+  45%{transform:translateY(-8px) rotate(-5deg)}
+  75%{transform:scale(1.08,.89)}
+}
+@keyframes monkeyWave{50%{transform:rotate(92deg)}}
+@keyframes headTilt{50%{transform:rotate(9deg)}}
+@keyframes canopyDash{
+  0%,8%{transform:translateX(0)}
+  88%,100%{transform:translateX(calc(100cqw - 100%))}
+}
+@keyframes bananaJump{
+  7%,37%,74%,91%{transform:scale(1.05,.88)}
+  14%,29%,82%{transform:translateY(-4px) rotate(8deg)}
+  22%{transform:scale(1.02,.98)}
+  54%{transform:translateY(-15px) rotate(-7deg) scale(.86)}
+  65%{transform:translateY(-12px) rotate(9deg) scale(.9)}
+}
+@keyframes stride{25%{transform:rotate(57deg)}75%{transform:rotate(-58deg)}}
+@keyframes tailSwing{50%{transform:rotate(30deg)}}
+@keyframes clearTrail{18%,73%{opacity:0;transform:translateY(-12px) scale(.85)}}
+@keyframes collect{
+  0%,61%{transform:none;opacity:1}
+  72%{transform:scale(1.3) rotate(-18deg);opacity:1}
+  82%,100%{transform:translateY(-16px) scale(.3) rotate(35deg);opacity:0}
+}
+
+@keyframes speedLines{12%,80%{opacity:0;transform:scaleX(.3)}27%,66%{opacity:.85;transform:scaleX(1)}}
+@keyframes bananaBurst{
+  70%{opacity:0;transform:scale(.25)}
+  76%{opacity:1}
+  98%{opacity:0;transform:scale(1.72) rotate(36deg)}
+}

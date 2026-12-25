@@ -23,7 +23,15 @@ module.exports=party=>`
     </div>
     <button id="rematch" class="primary" hidden>Rematch</button>
     <div id="chat" hidden>
+      <div id="jungle" aria-hidden="true"></div>
       <div id="messages" role="log" aria-label="Recent messages"></div>
+      <form id="sendText" hidden>
+        <textarea id="chatText" rows="3" aria-label="Chat message" aria-describedby="chatHint" placeholder="Type a message…" enterkeyhint="send" autocomplete="off" maxlength="120" required></textarea>
+        <div class="sendBar">
+          <span id="chatCount">0 / 120</span>
+          <button class="primary" disabled>Send<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 9-18 9 3-9zM6 12h14"/></svg></button>
+        </div>
+      </form>
       <details>
         <summary>Quick chat</summary>
         <div id="reactions"></div>
@@ -33,10 +41,6 @@ module.exports=party=>`
         <button id="muteChat" aria-pressed="false">Mute</button>
       </div>
       <small id="chatHint"></small>
-      <form id="sendText" hidden>
-        <input id="chatText" aria-label="Chat message" placeholder="Message…" autocomplete="off" maxlength="120" required>
-        <button>Send</button>
-      </form>
       <form id="reportForm" hidden>
         <small id="reportPreview"></small>
         <select id="reportReason" aria-label="Report reason"><option>Harassment</option><option>Spam</option><option>Unsafe content</option></select>

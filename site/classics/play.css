@@ -65,7 +65,7 @@
 #table.online #tools:empty,#table.online:has(#lobby:not([hidden])) .readout,
 #table.online:has(#match:not([hidden]) #invite:not([hidden])) .readout{display:none}
 
-#onlinePanel,#lobby,#match,#invite,#chat{display:grid;gap:11px;min-width:0}
+#onlinePanel,#lobby,#match,#invite{display:grid;gap:11px;min-width:0}
 #onlinePanel button{padding-inline:8px;font-size:14px}
 #onlinePanel small{color:#c5c5d7;font-size:13px;line-height:1.5}
 #onlinePanel small:empty,#messages:empty{display:none}
@@ -78,13 +78,11 @@
 #roomCode::placeholder{text-transform:none;letter-spacing:normal;color:#abaac1}
 .or{display:flex;align-items:center;gap:10px;font-size:13px;color:#afaec6}
 .or:before,.or:after{content:'';height:1px;background:#45465c;flex:1}
-#invite,#chat{padding:16px;border-radius:16px;background:#11121e;border:1px solid #38394c}
+#invite{padding:16px;border-radius:16px;background:#11121e;border:1px solid #38394c}
 #codeText{font:clamp(19px,2vw,23px) Russo,DM,sans-serif;letter-spacing:.1em}
 #connection{display:flex;align-items:center;gap:9px;font-weight:750;font-size:15px}
 #connection:before{content:'';width:8px;height:8px;border-radius:50%;background:#ffbc5a;box-shadow:0 0 0 4px #ffbc5a1a;margin-left:4px}
 #connection.live:before{background:var(--lime);box-shadow:0 0 0 4px #baff5520}
-#messages{display:grid;gap:5px;font-size:14px;color:#dbd7f3;overflow-wrap:anywhere}
-#chat summary{cursor:pointer;color:var(--lime);font-weight:750;font-size:14px;padding:6px}
 #reactions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
 #reactions button:nth-child(-n+4){grid-column:span 2;font-size:13px;padding:0}
 #reactions button:nth-child(n+5){font-size:20px}
@@ -119,19 +117,9 @@
 #peer.present:before{background:#73e8b2}
 #searching{background:#11121e;padding:14px;border-radius:12px}
 #searching:before{display:block;content:'';background:linear-gradient(90deg,#9484be,var(--lime));height:3px;border-radius:8px;margin-bottom:12px}
-#chat{padding:12px;gap:8px}
-#chat summary{padding:9px 4px}
-#messages{max-height:126px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-#messages>div{display:flex;align-items:center;justify-content:space-between;gap:6px;line-height:1.45}
-#messages button{flex:none;background:none;color:#c5b7ee;font-size:12px;height:34px;padding:4px}
-#chat .chatControls,#roomActions,#sendText,#reportForm{display:grid;grid-template-columns:1fr 1fr;gap:7px;min-width:0}
-#chat .chatControls{grid-template-columns:1.5fr 1fr}
-#chat .chatControls button{padding:3px;font-size:13px;height:auto;min-height:38px}
-#chatHint{font-size:12px}
+#roomActions,#reportForm{display:grid;grid-template-columns:1fr 1fr;gap:7px;min-width:0}
 #roomActions #resign{color:#ffa69f;background:#422c3c}
 #resign[hidden]+#leaveRoom,#reportForm :is(small,select){grid-column:1/-1}
-#sendText{grid-template-columns:minmax(0,1fr) auto}
-#sendText button{color:var(--lime);padding:0 14px}
 #reportForm{padding-top:10px;border-top:1px solid #414258;overflow-wrap:anywhere}
 #reportForm button{font-size:13px;padding:3px}
 #reportForm #submitReport{background:#653240;color:#ffd9db}

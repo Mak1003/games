@@ -10,7 +10,7 @@
     "test": "node tests/site.cjs && node tests/production.cjs",
     "test:browser": "node tests/browser.cjs",
     "test:rooms": "node tests/rooms.mjs && node tests/phase2b.mjs && node tests/strategy.mjs && node tests/party.mjs && node tests/blobs.mjs",
-    "test:online": "node tests/online.cjs && node tests/duels.cjs",
+    "test:online": "node tests/online.cjs && node tests/duels.cjs && node tests/chat.cjs",
     "test:party": "node tests/party.cjs",
     "test:vm": "node tests/virtualbox.mjs",
     "test:reconnect": "node tests/reconnect.cjs",

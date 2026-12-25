@@ -114,7 +114,7 @@ ${pub && indexable?`<meta name="google-adsense-account" content="${pub}">`:''}
 ${analytics && indexable?`<script defer src="/analytics.js" data-id="${analytics}"></script>`:''}
 <link rel="icon" href="/assets/playing-monkey.svg"><link rel="preload" as="font" href="/assets/dm-sans.woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/russo-one.woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">${css}${g?.engine==='party'?'<link rel="stylesheet" href="/classics/party.css">':''}
+<link rel="stylesheet" href="/style.css">${css}${g?.duel?'<link rel="stylesheet" href="/classics/chat.css">':''}${g?.engine==='party'?'<link rel="stylesheet" href="/classics/party.css">':''}
 <script type="application/ld+json">${JSON.stringify(schema)}</script>
 ${['catalog','app',...scripts].map(file=>`<script defer src="/${file}.js"></script>`).join('')}
 </head><body>

@@ -1,9 +1,12 @@
+import {jungleChat} from './jungle.js';
 import {replay} from './effects.js';
 import {names} from './party.js';
 import {sides} from './strategy.js';
 // One seat per browser tab. Invitations never contain the player's seat key.
 export function rooms({restart,colourPreference,apply,finish,toast}) {
   const el=id=>document.getElementById(id);
+  const jungle=jungleChat(el('jungle'));
+  const draft=el('chatText'), composer=el('sendText');
   const game=el('table').dataset.title;
   let colors=el("table").classList.contains("party")?names:sides[game] || (game==='chess'?['White','Black']:game==='four-in-a-row'?['Gold','Coral']:['Mint','Violet']);
   const key=code=>'pixelrush-seat:'+game+':'+code;
@@ -54,10 +57,20 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
     el('reportForm').hidden=true;
     el('reportPreview').textContent='';
   }
+  function updateDraft() {
+    el('chatCount').textContent=draft.value.length+' / '+draft.maxLength;
+    el('chatCount').classList.toggle('limit',draft.value.length===draft.maxLength);
+    composer.querySelector('button').disabled=!draft.value.trim();
+  }
+  function clearDraft() {
+    draft.value='';
+    updateDraft();
+  }
   function resetChat() {
     cancelReport();
     el('messages').replaceChildren();
-    el('chatText').value='';
+    clearDraft();
+    jungle.reset();
     el('chat').querySelector('details').open=false;
     lastChat=null;
   }
@@ -105,18 +118,22 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
     details.hidden=muted || room.closed || out.includes(seat);
     el('enableText').hidden=details.hidden || out.length>0;
     el('enableText').textContent=opted?'Turn text off':'Allow text chat';
-    el('sendText').hidden=muted || room.closed || !typingEnabled;
+    composer.hidden=muted || room.closed || !typingEnabled;
     el('chatHint').textContent=muted?'Incoming messages hidden.':room.closed?'Room closed. You can still report a message.':out.length?'Text chat is off after a player leaves.':typingEnabled?
       'Keep contact details private.':room.party?'Everyone must allow text chat.':opted?'Waiting for the other player to allow text.':'Both players must allow text chat.';
     const latest=messages.at(-1);
     const stamp=latest?.id??latest?.time??0;
     if (stamp===lastChat) return;
+    // Restoring an existing log (including unmute) is not a new message.
+    if (muted || room.closed) jungle.reset();
+    else if (latest && lastChat!=null) jungle.run();
     lastChat=stamp;
     list.replaceChildren();
     if (muted) return;
     for (const m of messages) {
       const line=document.createElement('div'), text=document.createElement('span');
       const own=m.seat===seat;
+      if (own) line.className='mine';
       text.textContent=(own?'You':room.party?colors[m.seat]:opponent())+' · '+m.text;
       line.append(text);
       if (!own && m.id) {
@@ -245,6 +262,7 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
   async function request(action,extra={}) {
     const sync=action==='sync', resumeSeat=action==='resume';
     if (sending || (sync && (polling || !room || room.closed))) return;
+    const submitted=action==='chat' && extra.text!=null ? draft.value : null;
     const ticket=++generation;
     clearTimeout(timer);
     polling=sync;
@@ -281,7 +299,7 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
         return;
       }
       if (!room || offline || !sync || room.round!==data.round) note.textContent='';
-      if (action==='chat' && extra.text===el('chatText').value) el('chatText').value='';
+      if (submitted===draft.value) clearDraft();
       accept(data);
     } catch {
       if (ticket!==generation) return;
@@ -362,9 +380,20 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
   el('joinRoom').onsubmit=e=>{e.preventDefault();enter('join');};
   el('enableText').onclick=()=>request('consent',{enabled:!room.opted});
   el('muteChat').onclick=()=>toggleMute(!muted);
-  el('sendText').onsubmit=e=>{
+  draft.oninput=()=>{
+    updateDraft();
+    if (draft.value && !composer.hidden) jungle.hop();
+  };
+  draft.onkeydown=e=>{
+    if (e.key!=='Enter' || e.shiftKey || e.isComposing || e.keyCode===229) return;
     e.preventDefault();
-    if (room.typingEnabled && !muted) request('chat',{text:el('chatText').value});
+    if (!e.repeat && draft.value.trim()) composer.requestSubmit();
+  };
+  composer.onsubmit=e=>{
+    e.preventDefault();
+    // The server accepts a single line, including when pasting a multiline draft.
+    const text=draft.value.replace(/[\r\n]+/g,' ').trim();
+    if (text && room?.typingEnabled && !composer.hidden) request('chat',{text});
   };
   el('reportForm').onsubmit=e=>{
     e.preventDefault();
