@@ -4,7 +4,7 @@ export const names=['Red','Green','Gold','Blue'];
 // Colours follow players. Track positions are determined by seat, independently.
 export function setColour(colours,seat,colour){
   const other=colours.indexOf(colour);
-  if(other<0)throw new Error('Unknown Ludo colour');
+  if(other<0)throw new Error('Unknown player colour');
   [colours[seat],colours[other]]=[colour,colours[seat]];
 }
 export const jumps={3:22,8:30,20:41,28:55,50:69,58:77,71:92,81:99,
@@ -23,10 +23,10 @@ function shuffle(list,rng){
   return list;
 }
 export function newParty(game,size,rng=random){
-  const p={game,size,turn:0,winner:null,out:[],last:null};
+  const p={game,size,colours:[0,1,2,3],turn:0,winner:null,out:[],last:null};
   const seats=fn=>Array.from({length:size},fn);
   switch(game){
-    case 'ludo':return {...p,colours:[0,1,2,3],pawns:seats(()=>[-1,-1,-1,-1]),roll:0};
+    case 'ludo':return {...p,pawns:seats(()=>[-1,-1,-1,-1]),roll:0};
     case 'snakes-and-ladders':return {...p,places:seats(()=>0)};
     case 'memory-match':return {...p,layout:shuffle(Array.from({length:16},(_,i)=>i%8),rng),
       owners:Array(16).fill(null),scores:seats(()=>0),open:[]};
@@ -129,6 +129,12 @@ function memory(p,i){
   if(p.open.includes(i))return false;
   p.open.push(i);
   p.last={seat:p.turn,event:'flip',index:i};
+  // The last two unclaimed tiles are a guaranteed pair. Only the first tap matters.
+  if(p.open.length===1 && p.owners.filter(owner=>owner===null).length===2){
+    p.last.partner=p.owners.findIndex((owner,j)=>owner===null && i!==j);
+    p.open.push(p.last.partner);
+    p.last.automatic=true;
+  }
   if(p.open.length===2){
     const [a,b]=p.open;
     if(p.layout[a]===p.layout[b]){

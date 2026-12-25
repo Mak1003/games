@@ -1,7 +1,11 @@
 // Deterministic, shared rules. Only the server's position is used for room moves.
 // Empty squares are 0, sides are 1/2 and crowned checkers are 3/4.
 export const games=['checkers','reversi','gomoku','dots-and-boxes'];
-export const sides={checkers:['Ruby','Ice'],reversi:['Ink','Pearl'],gomoku:['Amber','Jade'],'dots-and-boxes':['Cyan','Pink']};
+export const sides={
+  chess:['White','Black'],'four-in-a-row':['Gold','Coral'],
+  sudoku:['Mint','Violet'],minesweeper:['Mint','Violet'],
+  checkers:['Ruby','Ice'],reversi:['Ink','Pearl'],gomoku:['Amber','Jade'],'dots-and-boxes':['Cyan','Pink']
+};
 export const owner=value=>value?(value-1)%2:-1;
 const range=n=>Array.from({length:n},(_,i)=>i);
 const axes=[[1,0],[0,1],[1,1],[1,-1]];
@@ -117,6 +121,21 @@ export function advance(p,m){
     for(const j of made)cells[j]=turn+1;
     if(!made.length)p.turn=1-turn;
     if(!legal(p).length)compare(p);
+  }
+  return true;
+}
+
+// Finish forced continuations of the same turn, never a new player's opening.
+// Keep the path so a complete jump sequence can animate as one player action.
+export function playTurn(p,move){
+  const side=p.turn;
+  if(!advance(p,move))return false;
+  p.followUps=[];
+  while(p.winner===null && p.turn===side){
+    const options=legal(p);
+    if(options.length!==1)break;
+    advance(p,options[0]);
+    p.followUps.push(options[0]);
   }
   return true;
 }

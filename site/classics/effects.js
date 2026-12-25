@@ -32,6 +32,23 @@ export function glide(from,to,node,jump=false) {
   effect.onfinish=()=>to.style.removeProperty('z-index');
   if(jump)burst(to,'#ffcf5b',14,235);
 }
+export function jumps(path,node){
+  if(!node||catchingUp||reduced.matches)return;
+  const end=path.at(-1),frames=[],duration=320;
+  const at=(x,y,scale=1)=>({transform:'translate('+x+'px,'+y+'px) scale('+scale+')'});
+  for(let i=0;i<path.length;i++){
+    const tile=path[i],x=tile.offsetLeft-end.offsetLeft,y=tile.offsetTop-end.offsetTop;
+    if(i){
+      const prev=path[i-1];
+      frames.push(at(x+(prev.offsetLeft-tile.offsetLeft)/2,y+(prev.offsetTop-tile.offsetTop)/2-tile.clientHeight*.6,1.2));
+      burst(tile,'#ffcf5b',12,duration*i-60);
+    }
+    frames.push(at(x,y));
+  }
+  end.style.zIndex='4';
+  const flight=node.animate(frames,{duration:duration*(path.length-1)});
+  flight.onfinish=flight.oncancel=()=>end.style.removeProperty('z-index');
+}
 export function burst(node,color,count=16,delay=0) {
   if(catchingUp||reduced.matches||!node)return;
   const rect=node.getBoundingClientRect(),root=document.querySelector('#table');

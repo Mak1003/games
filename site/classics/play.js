@@ -1,6 +1,19 @@
 // Only the selected game's library is loaded.
 const board=$('#board'), tools=$('#tools'), reset=$('#reset');
-let online, applyRemote, fx, colourPreference;
+let online, applyRemote, fx, colourPicker;
+const prefs={local:[0,1,2,3],online:undefined};
+const human=()=>prefs.local[0];
+function chooseSides(){
+  if(online.seated)return;
+  const count=online.active||bot?1:2;
+  colourPicker(tools,$('#table').dataset.title,count,prefs,online.active,online.active?null:(seat,i)=>{
+    restart();
+    tools.querySelectorAll('.colourRow')[seat].querySelectorAll('button')[i].focus({preventScroll:true});
+  });
+}
+function lockSides(){
+  tools.querySelector('.colourPicker')?.remove();
+}
 let bot=true, locked=false, over=false, start, shortcut, pending;
 function status(title,detail,done=false){
   if(done&&!over&&!['Mine hit','Room closed','Draw'].includes(title))fx.burst(board,'#baff55',52,150);
@@ -49,6 +62,7 @@ function opponent(){
     online.setActive(i===2);
     restart();
   });
+  chooseSides();
 }
 function reply(action){
   locked=true;
@@ -86,8 +100,10 @@ const chessmen={
 function chess(Chess){
   opponent();
   const game=new Chess();
+  const myColour=human()?'b':'w';
+  const computerTurn=()=>bot&&game.turn()!==myColour;
   const squares=Array.from({length:64},(_,i)=>'abcdefgh'[i%8]+(8-Math.floor(i/8)));
-  if(online.seat===1)squares.reverse();
+  if(online.seat===1 || (bot&&human()===1))squares.reverse();
   const cells=grid(8,8,select);
   let from,legal=[],last;
   function paint(){
@@ -104,23 +120,27 @@ function chess(Chess){
       b.ariaLabel=square+(p?(p.color==='w'?' white ':' black ')+chessmen[p.type][0]:' empty');
     });
     const white=game.turn()==='w',mate=game.isCheckmate(),end=game.isGameOver();
-    status(mate?(white?'Black':'White')+' wins':end?'Draw':!white&&bot?'Thinking…':(white?'White':'Black')+' to move',
+    status(mate?(white?'Black':'White')+' wins':end?'Draw':computerTurn()?'Thinking…':(white?'White':'Black')+' to move',
       mate?'Checkmate':end?(game.isStalemate()?'Stalemate':'Game drawn'):
       (game.isCheck()?'Check · ':'')+(last?'Last move '+last.san:'Choose a piece to begin'),end);
   }
   applyRemote=str=>move({from:str.slice(0,2),to:str.slice(2,4),promotion:str[4]},true);
   function move(m,remote=false){
     if(online.active&&!remote)return online.move(m.from+m.to+(m.promotion||''));
+    if(!remote&&!computerTurn())lockSides();
     last=game.move(m);
     legal=[];from=null;paint();beep(over?880:last.captured?350:530);
     const target=cells[squares.indexOf(last.to)];
     fx.glide(cells[squares.indexOf(last.from)],target,target.firstChild,last.piece==='n');
     if(last.captured)fx.burst(target,'#ffc95c',14,140);
-    if(bot&&!over&&game.turn()==='b')reply(()=>{
+    playComputer();
+  }
+  function playComputer(){
+    if(!over&&computerTurn())reply(()=>{
       const value={p:1,n:3,b:3,r:5,q:9,k:0};
       const options=game.moves({verbose:true}).map(choice=>{
         game.move(choice);
-        const unsafe=game.isAttacked(choice.to,'w');
+        const unsafe=game.isAttacked(choice.to,myColour);
         game.undo();
         const score=(value[choice.captured]||0)+(choice.promotion?value[choice.promotion]-1:0)
           +(choice.san.includes('#')?100:choice.san.includes('+')?.5:0)
@@ -150,16 +170,19 @@ function chess(Chess){
     paint();
   }
   paint();
+  playComputer();
 }
 function four(Game){
   opponent();
   const game=new Game();
+  const myColour=human()?'red':'yellow';
+  const computerTurn=()=>bot&&game.currentTurn!==myColour;
   const cols=grid(7,1,drop);
   cols.forEach((b,i)=>b.innerHTML='<i></i>'.repeat(6)+'<span>'+(i+1)+'</span>');
   function paint(result,column){
     const gold=game.currentTurn==='yellow',win=result?.status==='win',draw=result?.status==='draw';
     const player=gold?'Gold':'Coral';
-    status(win?player+' wins':draw?'Draw':!gold&&bot?'Thinking…':player+' to move',win?'Four in a row':draw?'Board full':'Pick a column to drop a disc',win||draw);
+    status(win?player+' wins':draw?'Draw':computerTurn()?'Thinking…':player+' to move',win?'Four in a row':draw?'Board full':'Pick a column to drop a disc',win||draw);
     cols.forEach((b,c)=>{
       const names=[];
       game.currentBoard.forEach((row,r)=>{
@@ -182,12 +205,17 @@ function four(Game){
       if(!game.currentBoard[0][col])online.move(col);
       return;
     }
+    const manual=!remote&&!computerTurn();
     const result=game.playMove(col);
     if(result.status==='invalid')return;
+    if(manual)lockSides();
     paint(result,col);beep(over?880:350+col*40);
-    if(!over&&bot&&game.currentTurn==='red')reply(()=>{
+    playComputer();
+  }
+  function playComputer(){
+    if(!over&&computerTurn())reply(()=>{
       const available=[3,2,4,1,5,0,6].filter(c=>!game.currentBoard[0][c]);
-      for(const color of ['red','yellow']){
+      for(const color of [game.currentTurn,myColour]){
         const best=available.find(c=>{
           const trial=new Game();
           trial.currentBoard=game.currentBoard.map(row=>row.slice());
@@ -201,6 +229,7 @@ function four(Game){
   }
   shortcut=key=>{if(/^[1-7]$/.test(key)){cols[key-1].click();return true}};
   paint();
+  playComputer();
 }
 const row=i=>Math.floor(i/9), col=i=>i%9, box=i=>Math.floor(row(i)/3)*3+Math.floor(col(i)/3);
 const related=(i,j)=>row(i)===row(j)||col(i)===col(j)||box(i)===box(j);
@@ -216,6 +245,7 @@ function puzzleDuel(isSudoku) {
       restart();
     });
     if (!online.active) return false;
+    chooseSides();
   }
   const names=['Mint','Violet'];
   let selected=null;
@@ -367,8 +397,6 @@ async function boot(){
     case 'ludo':case 'snakes-and-ladders':case 'memory-match':case 'crazy-eights':{
       const {partyBoard}=await import('./party-board.js');
       let size=4;
-      const prefs={local:[0,1,2,3],online:undefined};
-      if(id==='ludo')colourPreference=()=>prefs.online;
       $('#table').classList.add('party');
       start=()=>{
         const mode=online.active?2:bot?0:1;
@@ -399,7 +427,7 @@ async function boot(){
       const {arena}=await import('./arena.js');
       start=()=>{
         opponent();
-        applyRemote=arena({id,online,bot,grid,tools,status,reply,fx});
+        applyRemote=arena({id,online,bot,human:human(),lockSides,grid,tools,status,reply,fx});
       };
       break;
     }
@@ -421,7 +449,8 @@ async function boot(){
   }
   if($('#onlinePanel')){
     const {rooms}=await import('./online.js');
-    online=rooms({restart,colourPreference,apply:m=>applyRemote(m),toast,finish:(title,detail)=>{
+    ({colourPicker}=await import('./colours.js'));
+    online=rooms({restart,colourPreference:()=>prefs.online,apply:m=>applyRemote(m),toast,finish:(title,detail)=>{
       tools.querySelector('.promote')?.remove();
       for (const b of tools.querySelectorAll('.digits button')) b.disabled=true;
       status(title,detail,true);

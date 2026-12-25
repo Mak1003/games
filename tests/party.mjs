@@ -83,6 +83,11 @@ for(const game of partyGames){
   s.places[2]=99;
   advanceParty(s,'roll',()=>4);
   assert.equal(s.places[2],99);
+  assert.equal(s.turn,0);
+  s.places[0]=94;
+  assert.ok(advanceParty(s,'roll',()=>5));
+  assert.equal(s.winner,0);
+  assert.equal(advanceParty(s,'roll'),false);
 }
 {
   const store=memoryStore(),call=api(store,'memory-match');
@@ -114,11 +119,14 @@ for(const game of partyGames){
   assert.equal((await store.get('reports/'+code+'/'+id)).reported,room.players[2]);
   const layout=room.party.layout;
   for(let i=0;i<8;i++){
-    for(const move of [layout.indexOf(i),layout.lastIndexOf(i)]){
+    for(const move of i===7?[layout.indexOf(i)]:[layout.indexOf(i),layout.lastIndexOf(i)]){
       state=await call('a','move',code,{move,ply:state.moves.length});
-      assert.equal(state.party.faces.filter(n=>n!==null).length,state.moves.length);
+      assert.equal(state.party.faces.filter(n=>n!==null).length,state.moves.length+Number(i===7));
     }
   }
+  assert.equal(state.moves.length,15);
+  assert.equal(state.party.last.automatic,true);
+  assert.equal(state.party.scores[0],8);
   assert.equal(state.party.winner,0);
   for(const p of seats.slice(0,3))assert.equal((await call(p,'rematch',code)).round,1);
   const again=await call(seats[3],'rematch',code);
@@ -148,8 +156,8 @@ for(const game of partyGames){
   const win=await call('d','resign',code);
   assert.equal(win.party.winner,(await call('e','sync',code)).seat);
 }
-{
-  const call=api(memoryStore(),'ludo');
+for(const game of partyGames){
+  const call=api(memoryStore(),game);
   await call('a','create',null,{colour:4},400);
   const {code}=await call('a','create',null,{capacity:3,colour:3});
   await call('b','join',code,{colour:3},409);
@@ -164,6 +172,7 @@ for(const game of partyGames){
   const other=await call('b','find',null,{colour:3});
   assert.equal(other.code,queue.code);
   assert.deepEqual(other.party.colours.slice(0,2),[1,3]);
+  if(game!=='ludo')continue;
   await call('a','move',code,{move:6,ply:0},422);
   const state=await call('a','move',code,{move:'roll',ply:0});
   assert.ok(state.party.last.die>=1&&state.party.last.die<=6);
@@ -175,7 +184,7 @@ console.log('Group seating, matchmaking, rejoin, private cards, consent, reports
 // Drive server matches using only the state available to the current seat.
 for(const game of partyGames){
   const call=api(memoryStore(),game);
-  const {code}=await call('a','create',null,{capacity:4,colour:game==='ludo'?3:undefined});
+  const {code}=await call('a','create',null,{capacity:4,colour:3});
   let state;
   for(const p of 'bcd')state=await call(p,'join',code);
   while(!state.done){
@@ -191,11 +200,9 @@ for(const game of partyGames){
     const after=await call(p,'rematch',code);
     if(p==='d'){
       assert.equal(after.round,2);
-      if(game==='ludo'){
-        const host=await call('a','sync',code);
-        assert.equal(host.seat,3);
-        assert.equal(host.party.colours[host.seat],3);
-      }
+      const host=await call('a','sync',code);
+      assert.equal(host.seat,3);
+      assert.equal(host.party.colours[host.seat],3);
     }
   }
   console.log(game,'full four-seat API match and rematch passed in',state.moves.length,'actions');

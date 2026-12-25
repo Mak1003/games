@@ -61,14 +61,3 @@
  #table.party .choices{grid-row:auto}
  #table.party #reset{padding-inline:10px}
 }
-.ludoColours{display:grid;gap:5px}
-.colourRow{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,44px);align-items:center;column-gap:4px;padding:6px 8px;background:#111226b3;border:1px solid #ffffff14;border-radius:15px}
-.colourTitle,.colourValue{grid-column:1;padding-left:4px}
-.colourTitle{grid-row:1;align-self:end;color:#dbddf2;font-size:13px}
-.colourValue{grid-row:2;align-self:start;font-size:15px;font-weight:800}
-#table .colourRow button{grid-row:1/3;position:relative;isolation:isolate;height:44px;border-radius:50%;font:900 18px DM,sans-serif;color:#111425;background:transparent}
-#table .colourRow button:before{content:'';position:absolute;inset:6px;z-index:-1;border-radius:50%;background:radial-gradient(circle at 36% 12%,#ffffff80,transparent 46%),var(--tone);box-shadow:inset 0 -4px #0002,inset 0 1px #fff8}
-#table .colourRow button[aria-pressed=true]:before{outline:2px solid white;outline-offset:2px}
-#table .colourRow button:focus-visible{outline:2px dashed var(--lime)}
-#table .colourRow button:hover:before{filter:brightness(1.15)}
-@media(max-width:360px){.colourRow{column-gap:1px;padding:4px}.colourTitle{font-size:12px}}

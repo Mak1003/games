@@ -1,6 +1,6 @@
-import {advanceParty,botMove,jumps,movable,names as labels,setColour,newParty,partyView,playable,safe,sector,suit,track} from './party.js';
+import {advanceParty,botMove,jumps,movable,names as labels,newParty,partyView,playable,safe,sector,suit,track} from './party.js';
 
-const palette=['#ff536b','#27d79e','#ffcb42','#509aff'];
+import {colourPicker,palette} from './colours.js';
 const suits=['♠','♥','♣','♦'],suitNames=['Spades','Hearts','Clubs','Diamonds'];
 const rank=c=>['A',2,3,4,5,6,7,8,9,10,'J','Q','K'][c%13];
 const faces=['★','♥','☀','♞','⚡','♫','◆','☂'];
@@ -115,55 +115,16 @@ function animatePath(el,steps){
   el.animate(frames,{duration:Math.min(1000,210*steps.length),easing:'ease-in-out'});
 }
 
-// In shared-screen play, choosing a colour swaps it with its current owner.
-// Online, an unselected preference means any available colour.
-function colourPicker(tools,count,prefs,remote,redraw){
-  const picker=add(tools,'ludoColours');
-  const updates=[];
-  for(let seat=0;seat<count;seat++){
-    const row=add(picker,'colourRow');
-    const title=count===1?'Your colour':'Player '+(seat+1);
-    row.setAttribute('role','group');
-    row.setAttribute('aria-label',title);
-    add(row,'colourTitle',title);
-    const value=add(row,'colourValue');
-    const update=()=>{
-      const current=remote?prefs.online:prefs.local[seat];
-      value.textContent=labels[current]??'Any';
-      value.style.color=palette[current]??'';
-      row.querySelectorAll('button').forEach((b,i)=>{
-        b.setAttribute('aria-pressed',String(i===current));
-        b.textContent=i===current?'✓':'';
-      });
-    };
-    palette.forEach((tone,i)=>{
-      const b=document.createElement('button');
-      b.type='button';
-      b.ariaLabel=labels[i];
-      b.style.setProperty('--tone',tone);
-      b.onclick=()=>{
-        if(remote)prefs.online=prefs.online===i?undefined:i;
-        else setColour(prefs.local,seat,i);
-        for(const refresh of updates)refresh();
-        redraw?.();
-      };
-      row.append(b);
-    });
-    updates.push(update);
-    update();
-  }
-  return picker;
-}
 export function partyBoard({id,size,online,bot,board,tools,status,fx,button,delay,prefs}){
   if(online.active&&!online.state?.party){
-    if(id==='ludo'&&!online.seated)colourPicker(tools,1,prefs,true);
+    if(!online.seated)colourPicker(tools,id,1,prefs,true);
     return;
   }
   const local=online.active?null:newParty(id,size);
   let picker;
-  if(local?.pawns){
+  if(local){
     local.colours=prefs.local;
-    picker=colourPicker(tools,bot?1:size,prefs,false,()=>paint());
+    picker=colourPicker(tools,id,bot?1:size,prefs,false,()=>paint());
   }
   let names=labels,colors=palette;
   const pass=local&&!bot&&local.hands;
@@ -254,7 +215,7 @@ export function partyBoard({id,size,online,bot,board,tools,status,fx,button,dela
       b.ariaLabel='Card '+(i+1)+(up?' · '+faces[face]:' · Hidden')+(owner!==null?' · '+names[owner]:'');
       b.disabled=!enabled||owner!==null||(v.open.length===1&&v.open[0]===i);
       if(up)b.style.setProperty('--tone',colors[owner??face%4]);
-      if(changed&&v.last.index===i){
+      if(changed&&(v.last.index===i||v.last.partner===i)){
         fx.flip(b,0);
         if(owner!==null)fx.burst(b,colors[owner]);
       }

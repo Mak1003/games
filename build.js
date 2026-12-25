@@ -135,14 +135,14 @@ function gameGuide(g){
  <p class="browseLinks"><a href="/games/">All games</a> / <a href="${categoryUrl(g.cat)}">${g.cat} games ${ico('arrow',17)}</a></p>`;
 }
 function onlineGuide(g) {
-  if(g.engine==='party')return `<h2>Play with two to four players</h2><p>Choose Computer to play against bots, or Pass &amp; play to take turns on one device. For separate screens, choose Online and select a room size. Select <strong>Find players</strong> to meet others looking for the same game and room size. You can also create a private room and send the same link or code to each friend. Play starts when every seat is filled.</p>
+  if(g.engine==='party')return `<h2>Play with two to four players</h2><p>Choose Computer to play against bots, or Pass &amp; play to take turns on one device. Pick a colour before the first move. On a shared screen, choosing another player’s colour swaps the two. For separate screens, choose Online and select a room size and an available colour. Leave it on Any for automatic assignment. Select <strong>Find players</strong> to meet others looking for the same game and room size. You can also create a private room and send the same link or code to each friend. Play starts when every seat is filled.</p>
   <p>Refresh the original tab to reconnect. Quick chat uses preset replies. Everyone must allow text chat before anyone can type. Keep contact details private. Mute hides incoming messages. Report flags a message for review.</p>
-  <p>Rooms last three hours. If someone resigns or leaves during play, text chat stops and the remaining players continue. The last player left wins. If everyone stays, vote for a rematch to rotate seats and play again.</p>`;
+  <p>Rooms last three hours. If someone resigns or leaves during play, text chat stops and the remaining players continue. The last player left wins. If everyone stays, vote for a rematch to rotate the starting player and keep your colours.</p>`;
   const rules={
     sudoku:'Take turns filling one empty square. A correct digit earns a point. A mistake passes the turn without filling the square. The higher score wins when the grid is complete.',
     minesweeper:'Take turns opening a square. The first pick is safe. Each safe square revealed earns a point, including those opened together. A mine loses the round. If all safe squares open, the higher score wins. Flags are for solo play.'
   };
-  return `<h2>Play online</h2><p>Choose Online and Find opponent to play a stranger, or create a private room and share the invite link or code with one friend. The host opens the first round. ${rules[g.id]||'For a shared screen, choose 2 players.'}</p>
+  return `<h2>Play online</h2><p>Choose Online and Find opponent to play a stranger, or create a private room and share the invite link or code with one friend. Choose a side before joining or leave it on Any. The first colour shown moves first. If both players leave it on Any, the host opens. ${rules[g.id]||'For a shared screen, choose 2 players.'}</p>
   <p>Quick chat sends preset replies. Both players must allow text chat before typing. Keep contact details private. Use Mute to hide incoming messages, or Report next to a message to flag it for review.</p>
   <p>Resign to finish a round. Both players can choose a rematch to swap sides. Rooms last three hours in total. Refresh the original tab to reconnect. Leaving closes the room for both players.</p>`;
 }

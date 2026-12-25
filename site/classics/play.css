@@ -219,7 +219,7 @@
 #board .drop{animation:drop .45s cubic-bezier(.38,.03,.72,.66)}
 #board i.line{box-shadow:inset 0 -.8cqw #0002,0 0 2cqw #fefcae}
 body.bigBoard{overflow:hidden}
-.bigBoard .game{position:fixed;inset:0;z-index:80;overflow:auto;max-width:none;margin:0;padding:12px 3vw;background:#10111a}
+.bigBoard .game:has(#table){position:fixed;inset:0;z-index:80;overflow:auto;max-width:none;margin:0;padding:12px 3vw;background:#10111a}
 .bigBoard .game .heading{position:sticky;top:0;z-index:3;background:#10111af7;margin:0 auto 9px;max-width:1500px}
 .bigBoard .game h1{font-size:25px}
 .bigBoard .game .copy{display:none}
@@ -231,8 +231,32 @@ body.bigBoard{overflow:hidden}
  #table,.bigBoard #table{grid-template-columns:100%;padding:10px;gap:19px;max-width:none}
  #board,#table[data-title=four-in-a-row] #board,.bigBoard #table #board{max-width:none}
  .side{padding:7px 10px}
- .bigBoard .game{padding:6px}
+ .bigBoard .game:has(#table){padding:6px}
  .bigBoard #table{padding:4px;border:none;background:none}
  .panel .choices{grid-row:1}
 }
 @media(prefers-reduced-motion:reduce){#table *,#table #board .drop{animation:none!important;transition:none!important}}
+
+/* Shared player colours */
+.colourPicker{display:grid;gap:5px}
+.colourRow{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,44px);align-items:center;column-gap:4px;padding:6px 8px;background:#111226b3;border:1px solid #ffffff14;border-radius:15px}
+.colourTitle,.colourValue{grid-column:1;padding-left:4px}
+.colourTitle{grid-row:1;align-self:end;color:#dbddf2;font-size:13px}
+.colourValue{grid-row:2;align-self:start;font-size:15px;font-weight:800}
+#table .colourRow button{grid-row:1/3;position:relative;isolation:isolate;height:44px;border-radius:50%;font:900 18px DM,sans-serif;color:#111425;background:transparent}
+#table .colourRow button:before{content:'';position:absolute;inset:6px;z-index:-1;border-radius:50%;background:radial-gradient(circle at 36% 12%,#ffffff80,transparent 46%),var(--tone);box-shadow:inset 0 -4px #0002,inset 0 1px #fff8}
+#table .colourRow button[aria-pressed=true]:before{outline:2px solid white;outline-offset:2px}
+#table .colourRow button:focus-visible{outline:2px dashed var(--lime)}
+#table .colourRow button:hover:before{filter:brightness(1.15)}
+@media(max-width:360px){.colourRow{column-gap:1px;padding:4px}.colourTitle{font-size:12px}}
+
+.duelColours .colourRow{grid-template-columns:minmax(72px,1fr) repeat(2,minmax(0,1fr));gap:0 5px}
+#table .duelColours .colourRow button{gap:6px;background:#25263b;border:1px solid #ffffff21;border-radius:11px;font:700 14px DM,sans-serif;color:#e8e8f4}
+#table .duelColours .colourRow button:before{position:static;flex:none;width:18px;height:18px;outline:1px solid #ffffff5c;outline-offset:0;border-radius:50%}
+#table .duelColours .colourRow button[aria-pressed=true]{border-color:var(--lime);background:#28372b;color:var(--lime)}
+.duelColours .colourValue{color:#fff}
+.openingSide{color:#c8c9da;font-size:13px;padding:1px 5px}
+@media(max-width:360px){
+ #table .duelColours .colourRow button{gap:4px;font-size:13px}
+ .duelColours .colourRow{column-gap:3px}
+}

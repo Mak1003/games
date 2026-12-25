@@ -32,7 +32,7 @@ Open **Online** in any of the twelve multiplayer games. Each player needs a sepa
 
 ### Group games
 
-For Ludo, Snakes and Ladders, Memory Match and Crazy Eights, choose two, three or four players. Create one room and share the same invitation with everyone, or use **Find players** to match by game and group size. The last seat starts play. Leaving before the start frees the seat. During play, resignation or leaving removes the player from the rotation and disables typed chat. One remaining player wins. Refresh the same tab to recover a seat. Closing a tab without leaving can stall a turn until that player returns or the room expires.
+For Ludo, Snakes and Ladders, Memory Match and Crazy Eights, choose two, three or four players. Create one room and share the same invitation with everyone, or use **Find players** to match by game and group size. Choose a colour before joining or use Any. The server reserves a unique colour per player, even after a rematch rotates the opening seat. Play begins when every seat is filled. Leaving before the start frees the seat. During play, resignation or leaving removes the player from the rotation and disables typed chat. One remaining player wins. Refresh the same tab to recover a seat. Closing a tab without leaving can stall a turn until that player returns or the room expires.
 
 [Group rules](site/classics/party.js) use server dice and shuffles for online matches. A browser receives its own hand, other hand sizes and public moves. Hidden Memory Match symbols stay on the server until turned up. Crazy Eights hides the next hand between turns on a shared screen. A completed group can rotate seats by unanimous vote if everyone stayed.
 
@@ -40,7 +40,7 @@ Run `node tests/party.mjs` for the group rules and room tests. With the test ser
 
 ### Two-player rooms and shared controls
 
-- **Create private room** gives one friend a link or ten-character code. An open private seat is available to whoever joins first. The host starts the first round.
+- **Create private room** gives one friend a link or ten-character code. An open private seat is available to whoever joins first. Choose a side before creating or joining a room. The first colour in the picker opens. If both choose Any, the host starts. The computer opens if you pick the second side in local play.
 - **Find opponent** pairs two players looking for the same game on the same server. Cancel to leave the queue. A search expires after one minute. There is no bot fallback. Closing the tab without cancelling may leave a ticket until it times out.
 - **Resign** requires confirmation and awards the round to the other player. **Rematch** starts only after both players agree. They swap sides, a fresh board opens, and the chat history clears from the screen. Leaving closes the room. Rematches keep the original three-hour expiry.
 - **Sudoku** alternates one digit at a time. Correct entries claim a square, wrong answers pass the turn. Most squares wins. **Minesweeper** alternates reveals on a shared field. The first pick is safe. Blanks spread to neighboring tiles. Each safe tile scores one point. A mine loses immediately, otherwise the higher score wins when the field is clear. These rules apply only online.

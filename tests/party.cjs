@@ -44,11 +44,9 @@ async function game(pages,id){
     await act(p,'.choices button:nth-child(2)');
     await p.selectOption('#playerCount','3');
     assert.equal(await p.locator('.roster>div').count(),3);
-    if(id==='ludo'){
-      await act(p,'.colourRow [aria-label="Blue"]');
-      assert.deepEqual(await p.locator('.colourValue').allTextContents(),['Blue','Green','Gold']);
-      assert.equal(await p.locator('#turn').textContent(),'Blue’s turn');
-    }
+    await act(p,'.colourRow [aria-label="Blue"]');
+    assert.deepEqual(await p.locator('.colourValue').allTextContents(),['Blue','Green','Gold']);
+    assert.equal(await p.locator('#turn').textContent(),id==='crazy-eights'?'Pass to Blue':'Blue’s turn');
     if(id==='crazy-eights'){
       assert.equal(await p.locator('.hand button').count(),0);
       await act(p,'.reveal');
@@ -57,7 +55,7 @@ async function game(pages,id){
     await act(p,'.choices button:nth-child(3)');
     await p.selectOption('#playerCount','4');
   }));
-  if(id==='ludo')await act(host,'.colourRow [aria-label="Blue"]');
+  await act(host,'.colourRow [aria-label="Blue"]');
   await act(host,'#createRoom');
   await host.locator('#codeText:visible').waitFor();
   const code=await host.locator('#codeText').textContent();
@@ -68,16 +66,16 @@ async function game(pages,id){
       await p.locator('#roomCode:visible').waitFor();
       assert.equal(await p.inputValue('#roomCode'),code);
     }else await p.fill('#roomCode',code);
-    if(id==='ludo')await act(p,'.colourRow [aria-label="'+['Gold','Red','Green'][i]+'"]');
+    await act(p,'.colourRow [aria-label="'+['Gold','Red','Green'][i]+'"]');
     await act(p,'#joinRoom button');
   }));
   await Promise.all(pages.map(async p=>{
     await p.locator('.roster>div:nth-child(4)').waitFor();
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow');
-    assert.equal(await p.locator('#turn').textContent(),id==='ludo'?'Blue’s turn':'Red’s turn');
+    assert.equal(await p.locator('#turn').textContent(),'Blue’s turn');
   }));
   const names=await Promise.all(pages.map(p=>p.locator('#connection').textContent()));
-  assert.equal(new Set(names.map(n=>n.split(' · ')[0])).size,4);
+  assert.deepEqual(names.map(n=>n.split(' · ')[0]),['You’re Blue','You’re Gold','You’re Red','You’re Green']);
   if(id==='memory-match'){
     await act(host,'.tile');
     await pages[1].locator('.tile.face').waitFor();
@@ -90,7 +88,7 @@ async function game(pages,id){
       await act(host,'.hand button:enabled');
       if(wild)await act(host,'.suitPicker button');
     }else await act(host,'.stock');
-    await pages[1].locator('#turn',{hasText:'Green'}).waitFor();
+    await pages[1].locator('#turn',{hasNotText:'Blue'}).waitFor();
   }else{
     await act(host,'#rollDice');
     await pages[1].waitForFunction(()=>/rolled|Rolled/.test(document.querySelector('#detail').textContent));
@@ -105,7 +103,7 @@ async function game(pages,id){
   await host.locator('.roster>div:nth-child(4)').waitFor();
   assert.equal(await host.locator('#detail').textContent(),after);
   assert.deepEqual(await host.locator('.hand').allTextContents(),hand);
-  assert.match(await host.locator('#connection').textContent(),id==='ludo'?/You’re Blue/:/You’re Red/);
+  assert.match(await host.locator('#connection').textContent(),/You’re Blue/);
   if(id==='snakes-and-ladders'){
     await act(pages[1],'#chat summary');
     await act(pages[1],'#reactions button');

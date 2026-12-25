@@ -1,5 +1,5 @@
 import {names,setColour,partyGames,newParty,advanceParty,partyView,withdraw} from '../site/classics/party.js';
-import {games,position,advance} from '../site/classics/strategy.js';
+import {games,sides,position,playTurn} from '../site/classics/strategy.js';
 import {newPuzzle,playPuzzle} from './duels.mjs';
 import {append,latest,lifetime,conditionalWrite} from './snapshots.mjs';
 import {createHash, randomBytes, randomInt} from 'node:crypto';
@@ -25,7 +25,7 @@ function play(room, move) {
     return true;
   }
   if (room.strategy) {
-    if (!advance(room.strategy,move)) return false;
+    if (!playTurn(room.strategy,move)) return false;
     room.done=room.strategy.winner!==null;
   } else if (room.game === 'chess') {
     if (typeof move !== 'string' || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)) return false;
@@ -54,6 +54,11 @@ const occupied=room=>room.players.filter(Boolean).length;
 const full=room=>occupied(room)===capacity(room);
 function unavailable(room,colour) {
   if (colour===undefined) return null;
+  if (!room.party) {
+    if (!room.players[colour] || room.openSide) return null;
+    const labels=sides[room.game];
+    return fail(409,labels[colour]+' is taken. Choose '+labels[1-colour]+' or Any.');
+  }
   // Rooms created before colour selection used the default seat order.
   room.party.colours??=[0,1,2,3];
   const taken=room.players.flatMap((key,i)=>key?[room.party.colours[i]]:[]);
@@ -62,9 +67,12 @@ function unavailable(room,colour) {
   return fail(409,names[colour]+' is taken. Choose another colour from '+free.join(', ')+'.');
 }
 function reserve(room,key,colour) {
+  // An uncommitted host can yield the opening side to the joining player.
+  if (room.openSide && colour===0) room.players.unshift(null);
+  delete room.openSide;
   const gap=room.players.indexOf(null);
   const seat=gap<0?room.players.length:gap;
-  if (colour!==undefined) setColour(room.party.colours,seat,colour);
+  if (room.party && colour!==undefined) setColour(room.party.colours,seat,colour);
   room.players[seat]=key;
   return seat;
 }
@@ -74,7 +82,12 @@ function startRound(game,round=1,size=2) {
 function newRoom(game,key,random=false,size=2,colour) {
   const room={game,expires:Date.now()+lifetime,players:[],messages:[],closed:false,
     random,searchUntil:random?Date.now()+60000:null,text:Array(size).fill(false),...startRound(game,1,size)};
-  reserve(room,key,colour);
+  if (room.party) reserve(room,key,colour);
+  else {
+    // The seat determines the pieces, score and opening order in fixed-side games.
+    room.players=colour===1?[null,key]:[key];
+    room.openSide=colour===undefined;
+  }
   return room;
 }
 
@@ -140,7 +153,7 @@ async function findMatch(store,data,key) {
     if (!await append(store,code,0,room)) continue;
     const result=await conditionalWrite(store,slot,{code,expires:room.searchUntil},
       old?{onlyIfMatch:old.etag}:{onlyIfNew:true});
-    if (result.modified) return view(store,code,room,0,0,data);
+    if (result.modified) return view(store,code,room,room.players.indexOf(key),0,data);
     await store.delete(code+'/0'); // This ticket never entered the queue.
   }
   return fail(409,'Matchmaking is busy. Try again.');
@@ -161,15 +174,15 @@ async function run(store,data) {
   if (['create','find'].includes(action) && data.capacity!==undefined &&
       !(partyGames.includes(game)?[2,3,4]:[2]).includes(data.capacity))
     return fail(400,'Choose a supported player count.');
-  if (data.colour!==undefined && (game!=='ludo'||![0,1,2,3].includes(data.colour)))
-    return fail(400,'Choose a valid Ludo colour.');
+  if (data.colour!==undefined && !(partyGames.includes(game)?[0,1,2,3]:[0,1]).includes(data.colour))
+    return fail(400,'Choose a valid player colour.');
   const key=digest(token);
   if (action==='find') return findMatch(store,data,key);
   if (action==='create') {
     const id=roomCode();
     const room=newRoom(game,key,false,data.capacity,data.colour);
     if (!await append(store,id,0,room)) return fail(409,'Try creating a new room.');
-    return view(store,id,room,0,0,data);
+    return view(store,id,room,room.players.indexOf(key),0,data);
   }
   if (typeof code!=='string'||!/^[A-HJ-NP-Z2-9]{10}$/.test(code)) return fail(400,'Check the 10-character code.');
   let hint=data.revision;

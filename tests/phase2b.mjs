@@ -124,5 +124,33 @@ async function check() {
     assert.equal(room.seat,0);
   }
   console.log('Phase 2B queue races, presence, consent, abuse reports, retention, rematches and both puzzle finishes passed.');
+  // A fixed side controls move authority, independent of who created the room.
+  for(const game of ['chess','four-in-a-row','sudoku','minesweeper','checkers','reversi','gomoku','dots-and-boxes']){
+    const call=api(memoryStore(),game);
+    for(const colour of [-1,2,'1',null])await call('a','create',null,{colour},400);
+    const host=await call('a','create',null,{colour:1});
+    const {code}=host;
+    assert.equal(host.seat,1);
+    assert.equal(host.joined,false);
+    await call('b','join',code,{colour:1},409);
+    assert.equal((await call('b','join',code,{colour:0})).seat,0);
+    assert.equal((await call('a','join',code,{colour:0})).seat,1);
+    await call('a','move',code,{ply:0,move:0},409);
+    if(game==='chess')await call('b','move',code,{ply:0,move:'e2e4'});
+    await call('a','resign',code);
+    await call('b','rematch',code);
+    assert.equal((await call('a','rematch',code)).seat,0);
+    const flexible=await call('c','find');
+    const guest=await call('d','find',null,{colour:0});
+    assert.equal(guest.code,flexible.code);
+    assert.equal(guest.seat,0);
+    assert.equal((await call('c','sync',guest.code)).seat,1);
+    const first=await call('e','find',null,{colour:0});
+    await call('f','find',null,{colour:0},409);
+    const last=await call('f','find');
+    assert.equal(last.code,first.code);
+    assert.equal(last.seat,1);
+  }
+  console.log('Fixed colours, flexible seats, conflicts, turn ownership and rematches passed in eight duels.');
 }
 if (process.argv[1]?.endsWith('/phase2b.mjs')) await check();

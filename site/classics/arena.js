@@ -1,8 +1,9 @@
-import {position,advance,legal,choose,scores,sides,isBox,owner} from './strategy.js';
+import {position,playTurn,legal,choose,scores,sides,isBox,owner} from './strategy.js';
 
-export function arena({id,online,bot,grid,tools,status,reply,fx}){
+export function arena({id,online,bot,human,lockSides,grid,tools,status,reply,fx}){
   const dots=id==='dots-and-boxes', check=id==='checkers', five=id==='gomoku';
   const names=sides[id];
+  const computerTurn=()=>bot&&p.turn!==human;
   let p=online.state?.strategy??position(id), selected=null, last=null;
   const n=p.size;
   const labels={checkers:'Pieces',reversi:'Discs',gomoku:'Stones','dots-and-boxes':'Boxes'};
@@ -40,8 +41,9 @@ export function arena({id,online,bot,grid,tools,status,reply,fx}){
     const pieces=new Set(check?moves.map(v=>Math.floor(v/64)):[]);
     const forcing=check&&moves.some(v=>Math.abs(Math.floor(v/64)-v%64)>9);
     const totals=scores(p), win=p.winner!==null;
-    const playing=online.active?online.seat===p.turn:!bot||p.turn===0;
+    const playing=online.active?online.seat===p.turn:!computerTurn();
     if(p.chain!==null)selected=p.chain;
+    else if(playing&&pieces.size===1)selected=[...pieces][0];
     [...tally.children].forEach((side,i)=>{
       side.classList.toggle('activeSide',win?p.winner===i:i===p.turn);
       const value=side.querySelector('strong');
@@ -80,7 +82,10 @@ export function arena({id,online,bot,grid,tools,status,reply,fx}){
         if(i%2)fx.draw(b,row%2);
         else {fx.pop(b);fx.burst(b,side?'#ff5bac':'#38f4ff');}
       }else if(check){
-        fx.glide(cells[Math.floor(move/64)],b,b.firstChild,Math.abs(Math.floor(move/64)-i)>9);
+        if(p.followUps?.length){
+          const path=[cells[Math.floor(move/64)],cells[move%64],...p.followUps.map(m=>cells[m%64])];
+          fx.jumps(path,b.firstChild);
+        }else fx.glide(cells[Math.floor(move/64)],b,b.firstChild,Math.abs(Math.floor(move/64)-i)>9);
       }else if(old)fx.flip(b.firstChild,Math.hypot(col-move%n,row-Math.floor(move/n)));
       else {fx.pop(b.firstChild);fx.burst(b,side?'#94ffe1':'#ffd686',8);}
     });
@@ -90,16 +95,24 @@ export function arena({id,online,bot,grid,tools,status,reply,fx}){
       dots?extra?'Box captured · Play again':'Connect two neighboring dots':
       five?'Line up five stones in any direction':extra?'Opponent has no move · Play again':'Place a disc on a marked square';
     const detail=check?(p.winner===-1?'80 quiet moves':'No legal moves left'):five?(p.line.length?'Five in a row':'Board full'):'Final score · '+count;
-    status(win?p.winner===-1?'Draw':names[p.winner]+' wins':bot&&p.turn?'Thinking…':names[p.turn]+' to move',win?detail:help,win);
+    status(win?p.winner===-1?'Draw':names[p.winner]+' wins':computerTurn()?'Thinking…':names[p.turn]+' to move',win?detail:help,win);
   }
   function update(move,remote=false){
     const before=p.cells.slice();
     if(remote)p=online.state.strategy;
-    else if(!advance(p,move))return;
+    else {
+      const manual=!computerTurn();
+      if(!playTurn(p,move))return;
+      if(manual)lockSides();
+    }
     selected=null;
-    last=check?move%64:move;
+    const final=p.followUps?.at(-1)??move;
+    last=check?final%64:final;
     paint(move,before);
-    if(bot&&p.turn===1&&p.winner===null)reply(()=>update(choose(p)));
+    playComputer();
+  }
+  function playComputer(){
+    if(computerTurn()&&p.winner===null)reply(()=>update(choose(p)));
   }
   function pick(i){
     let move=i;
@@ -117,5 +130,6 @@ export function arena({id,online,bot,grid,tools,status,reply,fx}){
     else update(move);
   }
   paint();
+  playComputer();
   return move=>update(move,true);
 }

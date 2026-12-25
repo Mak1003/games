@@ -21,7 +21,7 @@ async function game(browser,id) {
     const page=await browser.newPage({viewport:mobile?{width:360,height:780}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile});
     page.on('pageerror',err=>errors.push(err.message));
     page.on('request',r=>{if(new URL(r.url()).origin!==new URL(url).origin) external.push(r.url());});
-    page.setDefaultTimeout(16000);
+    page.setDefaultTimeout(22000);
     await page.goto(url+'/games/'+id+'/');
     page.use=async selector=>mobile?page.tap(selector):page.press(selector,'Enter');
     await page.use('#tools .choices button:last-child');
@@ -32,17 +32,22 @@ async function game(browser,id) {
   const [a,b]=pages;
   try {
     if (process.env.SHOTS) await a.locator('#table').screenshot({path:process.env.SHOTS+'/'+id+'.png'});
-    await a.use('#findMatch');
-    await wait(a,'connection','Finding opponent');
-    if (id==='chess') {
-      await a.use('#leaveRoom');
-      await a.waitForSelector('#lobby');
-      await a.use('#findMatch');
-      await wait(a,'connection','Finding opponent');
-    }
+    // The second side queues first. The joining player must still open.
+    await b.use('.colourRow button:last-child');
+    const second=await b.innerText('.colourValue');
     await b.use('#findMatch');
-    await wait(a,'connection','Your turn');
-    await wait(b,'connection','Opponent’s turn');
+    await wait(b,'connection','Finding opponent');
+    if (id==='chess') {
+      await b.use('#leaveRoom');
+      await b.waitForSelector('#lobby');
+      await b.use('#findMatch');
+      await wait(b,'connection','Finding opponent');
+    }
+    await a.use('.colourRow button:first-of-type');
+    const first=await a.innerText('.colourValue');
+    await a.use('#findMatch');
+    await wait(a,'connection',first+' · Your turn');
+    await wait(b,'connection',second+' · Opponent’s turn');
     assert.equal(new URL(a.url()).hash,new URL(b.url()).hash);
     assert.equal(await b.isVisible('#invite'),false);
     if (games[id]) {

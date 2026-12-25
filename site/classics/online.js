@@ -8,7 +8,7 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
   const jungle=jungleChat(el('jungle'));
   const draft=el('chatText'), composer=el('sendText');
   const game=el('table').dataset.title;
-  let colors=el("table").classList.contains("party")?names:sides[game] || (game==='chess'?['White','Black']:game==='four-in-a-row'?['Gold','Coral']:['Mint','Violet']);
+  let colors=sides[game]??names;
   const key=code=>'pixelrush-seat:'+game+':'+code;
   const normalize=s=>s.trim().toUpperCase().replace(/[ -]/g,'');
   const valid=code=>/^[A-HJ-NP-Z2-9]{10}$/.test(code);
@@ -206,6 +206,7 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
       activity=Date.now();
     }
     const started=data.party && !room?.joined;
+    const switched=room && data.seat!==room.seat;
     if (data.online) pulseAt=Date.now();
     else if (data.capacity && !newRound) data.online=room.online;
     room=data;
@@ -222,7 +223,7 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
       el('lobby').hidden=true;
       el('match').hidden=false;
     }
-    if (newRound || started) {
+    if (newRound || started || switched) {
       resetChat();
       restart();
       if (!first && newRound) toast('New round · You play '+colors[room.seat]);
@@ -342,7 +343,7 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
       n=>n.toString(16).padStart(2,'0')).join('');
     if (join) try { sessionStorage.setItem(key(code),token); } catch {}
     const options=join?{code}:{capacity:Number(el('playerCount')?.value||2)};
-    if(colourPreference)options.colour=colourPreference();
+    options.colour=colourPreference();
     request(action,options);
   }
   function exit() {
