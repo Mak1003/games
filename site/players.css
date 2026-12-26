@@ -1,0 +1,60 @@
+#profile span{font-size:14px;white-space:nowrap}
+#profile .pm-monkey,.pm-monkey{width:40px;height:40px;object-fit:contain;border-radius:50%;background:#30214b;border:2px solid #a884f7;padding:2px;flex:none}
+.pm-1{filter:hue-rotate(-75deg)}
+.pm-2{filter:hue-rotate(56deg)}
+.pm-3{filter:hue-rotate(108deg)}
+.pm-4{filter:hue-rotate(155deg)}
+.pm-5{filter:hue-rotate(-32deg) saturate(.5) brightness(1.2)}
+#modal.pm-open{padding:0;width:min(490px,94vw);max-width:none;max-height:91dvh;overscroll-behavior:contain;scrollbar-width:thin;background:#181922}
+#modal.pm-open .close{z-index:1;top:12px;right:12px;background:#10111dcc}
+.pm-cover{background:linear-gradient(90deg,#100926bb,#1009294d),url(/assets/chat-canopy.svg) center/cover;display:flex;gap:16px;align-items:center;padding:26px 42px 26px 24px;overflow-wrap:anywhere}
+.pm-cover .pm-monkey{width:74px;height:74px;background:#22153a;border:3px solid var(--lime);box-shadow:0 4px 20px #0a08166b}
+.pm-cover small{font-size:11px;letter-spacing:2px;font-weight:900;color:var(--lime)}
+.pm-cover h2{font:26px Russo,DM,sans-serif;margin-top:4px;text-shadow:0 2px 5px #101124}
+.pm-content{padding:22px 24px 8px}
+.pm button,.pm a.pm-main{border-radius:11px;min-height:42px;padding:8px 13px;font-size:14px;background:#303242}
+.pm button:hover{background:#424559}
+.pm .pm-main,.pm a.pm-main,.pm .pm-main:hover{background:var(--lime);color:#11151c}
+.pm .pm-main:hover{filter:brightness(1.1)}
+.pm .pm-danger{color:#ffacb1}
+.pm .pm-link,.pm .pm-link:hover{color:var(--lime);background:none;margin:auto;padding-inline:0}
+.pm .pm-link:hover{text-decoration:underline}
+.pm-tabs{display:flex;gap:4px;border-bottom:1px solid #373948;padding:8px 12px}
+.pm-tabs button{flex:1;background:transparent;color:#c5c4d4;padding:6px}
+.pm .pm-on,.pm .pm-on:hover{background:#3b3159;color:#decbff}
+.pm h3{font-size:19px;letter-spacing:-.5px}
+.pm p{font-size:14px;line-height:1.45;margin:7px 0 12px}
+.pm form{display:grid;gap:12px;margin:16px 0 4px}
+.pm form input{min-width:0;background:#11121c;padding:13px}
+.pm fieldset{border:none;padding:0;margin:0;min-width:0}
+.pm legend{font-size:14px;font-weight:700;margin-bottom:9px}
+.pm-avatars{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.pm-avatars label{position:relative;cursor:pointer}
+.pm-avatars img{display:block;width:100%;height:auto;border:0;aspect-ratio:1;opacity:.68}
+.pm-avatars input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;height:100%;z-index:1}
+.pm-avatars input:checked+img,.pm-avatars input:focus-visible+img{opacity:1;outline:3px solid var(--lime);outline-offset:1px}
+.pm-opt{display:flex;align-items:center;gap:10px;font-size:14px;margin:8px 0}
+.pm-opt input{width:20px;height:20px;flex:none;accent-color:var(--lime)}
+.pm-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;text-align:center;color:#c8c8d6;font-size:14px}
+.pm-stats div{padding:12px;border:1px solid #363848;border-radius:14px;background:linear-gradient(145deg,#2c2b3f,#22232f)}
+.pm-stats b{display:block;font:25px Russo,DM,sans-serif;color:white;margin-bottom:3px}
+.pm-stats div:nth-child(2) b,.pm-win,#pm-note{color:var(--lime)}
+.pm-row,.pm-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pm-row{margin-top:8px;min-height:46px;padding:6px 0;justify-content:space-between;font-size:15px}
+.pm-row span{flex:1;min-width:75px;font-weight:700;overflow-wrap:anywhere}
+.pm-row small{display:block;color:#bbbccc;font-size:13px;font-weight:500;margin-top:2px}
+.pm-row .pm-actions{margin-left:auto}
+.pm-row strong{min-width:30px;color:#c2afff}
+.pm form.pm-add{grid-template-columns:minmax(0,1fr) auto;margin:10px 0 18px}
+.pm-footer{border-top:1px solid #353744;margin-top:16px;padding-top:4px}
+#pm-note:not(:empty){padding-bottom:14px;font-size:14px;font-weight:650}
+@media(max-width:1140px){#profile span{display:none}}
+@media(max-width:480px){
+  .pm-cover{padding:20px 44px 20px 16px;gap:11px}
+  .pm-cover .pm-monkey{width:54px;height:54px}
+  .pm-cover h2{font-size:21px}
+  .pm-content{padding:15px 14px 6px}
+  .pm .pm-tabs button,.pm-actions button{font-size:13px;padding:6px}
+  .pm-avatars{gap:6px}
+  .pm-stats div{padding:10px 4px}
+}

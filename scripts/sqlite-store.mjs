@@ -4,10 +4,12 @@ import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 
-export function sqliteStore() {
+import {playerStore} from './players.mjs';
+
+export function sqliteStore({players=false,temporary=false}={}) {
   const dir = join(homedir(), '.local', 'state', 'playingmonkey');
-  mkdirSync(dir, {recursive:true, mode:0o700});
-  const db = new DatabaseSync(join(dir, 'rooms.sqlite'));
+  if(!temporary)mkdirSync(dir, {recursive:true, mode:0o700});
+  const db = new DatabaseSync(temporary?':memory:':join(dir,players?'pilot.sqlite':'rooms.sqlite'));
   db.exec(`
     PRAGMA busy_timeout=3000;
     PRAGMA secure_delete=ON;
@@ -16,6 +18,7 @@ export function sqliteStore() {
       body TEXT NOT NULL
     ) WITHOUT ROWID;
   `);
+  const accounts=players?playerStore(db):null;
   // An insert either claims a new revision or leaves the existing one intact.
   const insert = db.prepare('INSERT INTO snapshots VALUES (?, ?) ON CONFLICT(key) DO NOTHING');
   const update = db.prepare('UPDATE snapshots SET body=? WHERE key=? AND body=?');
@@ -24,6 +27,7 @@ export function sqliteStore() {
   const list = db.prepare('SELECT key FROM snapshots WHERE substr(key,1,length(?))=?');
   const remove = db.prepare('DELETE FROM snapshots WHERE key=?');
   return {
+    accounts,
     async get(key) {
       const row = read.get(key);
       return row ? JSON.parse(row.body) : null;
@@ -37,7 +41,18 @@ export function sqliteStore() {
         return {modified:update.run(JSON.stringify(value),key,options.onlyIfMatch).changes===1};
       if (key.startsWith('live/')) return {modified:heartbeat.run(key,JSON.stringify(value)).changes===1};
       if (!options?.onlyIfNew) throw Error('Room snapshots are write-once');
-      return {modified:insert.run(key, JSON.stringify(value)).changes === 1};
+      const save=()=>insert.run(key,JSON.stringify(value)).changes===1;
+      if(!accounts || !value.accounts)return {modified:save()};
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const modified=save();
+        if(modified)accounts.record(key.split('/')[0],value);
+        db.exec('COMMIT');
+        return {modified};
+      } catch(error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
     },
     async list({prefix=''}={}) {
       return {blobs:list.all(prefix, prefix)};

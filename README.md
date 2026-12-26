@@ -1,6 +1,6 @@
 # PlayingMonkey
 
-[Download the complete project](https://github.com/Mak1003/games/archive/refs/heads/phase-2b.zip) · [Browse game rules](site/catalog.js) · [Browser tests](tests/browser.cjs)
+[Download the complete project](https://github.com/Mak1003/games/archive/refs/heads/phase-2c.zip) · [Browse game rules](site/catalog.js) · [Browser tests](tests/browser.cjs)
 
 ![PlayingMonkey skyline and neon racing car](site/assets/hero.webp)
 
@@ -25,6 +25,28 @@ Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on anoth
 - **Twelve multiplayer games.** Ludo, Snakes and Ladders, Memory Match and Crazy Eights have 2–4 seats, with computer, pass-and-play and online modes. Chess, Four in a Row, Checkers, Reversi, Gomoku and Dots and Boxes support online play, two players on one device and a computer opponent. Sudoku and Minesweeper have solo and online modes.
 - **34 portable puzzles.** Each puzzle has a separate game page, instructions, keyboard support and touch controls. Only the selected puzzle loads its WebAssembly module.
 - **Daily Run** combines three arcade rounds of up to 20 seconds each. The lineup changes at midnight UTC. Custom challenges can be shared with a link. Challenge scores are self-reported.
+
+## Phase 2C private player pilot
+
+Use Node 24. Run `npm run pilot` for an in-memory server, or use the SSH command below for a separate persistent Ubuntu test. The normal site and the Netlify functions keep their existing guest-only behavior. The pilot binds to loopback, requires a matching browser origin and uses an HTTP-only session cookie. Only use it on your own machine or through SSH. Cookies on a hostname can reach other ports on that hostname. Use a dedicated browser profile and throwaway credentials.
+
+### Try on the Ubuntu VM
+
+Run this from **Windows PowerShell**. It creates a separate checkout on first use. It verifies the player API in a temporary home before starting the pilot. Keep this window open and stop with Ctrl+C.
+
+```powershell
+ssh -t -i "$HOME\.ssh\playingmonkey" -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -p 2223 -L 127.0.0.1:3033:127.0.0.1:3001 mak@127.0.0.1 'set -e; if [ ! -d ~/playingmonkey-2c ]; then git clone --branch phase-2c --single-branch https://github.com/Mak1003/games.git ~/playingmonkey-2c; fi; cd ~/playingmonkey-2c; git pull --ff-only; bash ops/virtualbox/phase-2c.sh'
+```
+
+1. Open [the player pilot](http://127.0.0.1:3033/) in a regular window and a separate private window. Two ordinary tabs share an account.
+2. Use the monkey icon and **Create an account**. Pick different nicknames. **Edit profile** changes the avatar and lets each player opt into rankings.
+3. Under **Friends**, send a request using the other nickname. Refresh Friends in the other window to accept.
+4. Start a private online match, select **Invite friends** and send the invitation. In the other window refresh Friends and open the invite. It opens a new tab. The invitation doesn’t reserve a seat. It disappears when the room fills or closes, or after 15 minutes.
+5. Play a round to completion. Check **Profile** for totals and the last ten results, then **Rankings** for the top 50 by wins on this server. Weeks begin on Monday at midnight UTC. Guest matches, quits and resignations don’t count. All seats must be held by distinct signed-in players when claimed. Room rules and guest browser saves stay unchanged.
+
+The VM pilot uses `~/.local/state/playingmonkey/pilot.sqlite`, separate from the running Phase 2B server and its backups. It stores nicknames, salted scrypt password verifiers, selected avatars, hashed seven-day sessions, friend links, invites, results and private pilot rooms. Delete a profile from **Edit profile** with its password. Room snapshots retain numeric seat references until normal cleanup. Reports retain their seven-day expiry. There is no email or password recovery. The existing backup timer only covers Phase 2B.
+
+Run `npm run test:players` with Node 24 for isolated registration, session, access, restart, match, ranking and deletion checks. Run `npm run test:player-ui` with Playwright and Chromium for a desktop and mobile-sized match. Before public release, select shared account storage and HTTPS session settings, plan recovery, moderation and abuse controls, review the privacy notice, and verify backups and physical devices. The pilot does not detect collusion or multiple accounts held by one person.
 
 ## Phase 2B online play
 

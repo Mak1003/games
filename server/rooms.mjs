@@ -37,6 +37,7 @@ function play(room, move) {
       if (result.promotion !== str[4]) return false;
     }
     room.done = game.isGameOver();
+    if(room.done && room.accounts)room.winner=game.isCheckmate()?room.moves.length%2:-1;
   } else {
     if (!Number.isInteger(move) || move<0 || move>6) return false;
     const game = new Four();
@@ -44,6 +45,7 @@ function play(room, move) {
     const {status}=game.playMove(move);
     if (status==='invalid') return false;
     room.done = status==='win' || status==='draw';
+    if(room.done && room.accounts)room.winner=status==='win'?room.moves.length%2:-1;
   }
   room.moves.push(move);
   return true;
@@ -66,7 +68,15 @@ function unavailable(room,colour) {
   const free=names.filter((_,i)=>!taken.includes(i));
   return fail(409,names[colour]+' is taken. Choose another colour from '+free.join(', ')+'.');
 }
-function reserve(room,key,colour) {
+// Associate only server-identified accounts. Keep them out of public views.
+function assign(room,key,account){
+  if(account){
+    room.accounts??={};
+    room.accounts[key]=account;
+  }
+}
+function reserve(room,key,colour,account) {
+  assign(room,key,account);
   // An uncommitted host can yield the opening side to the joining player.
   if (room.openSide && colour===0) room.players.unshift(null);
   delete room.openSide;
@@ -79,9 +89,10 @@ function reserve(room,key,colour) {
 function startRound(game,round=1,size=2) {
   return {round,moves:[],done:false,resigned:null,offer:null,puzzle:newPuzzle(game),strategy:position(game),party:newParty(game,size,randomInt),votes:[]};
 }
-function newRoom(game,key,random=false,size=2,colour) {
+function newRoom(game,key,random=false,size=2,colour,account) {
   const room={game,expires:Date.now()+lifetime,players:[],messages:[],closed:false,
     random,searchUntil:random?Date.now()+60000:null,text:Array(size).fill(false),...startRound(game,1,size)};
+  assign(room,key,account);
   if (room.party) reserve(room,key,colour);
   else {
     // The seat determines the pieces, score and opening order in fixed-side games.
@@ -126,9 +137,17 @@ async function view(store,code,room,seat,revision,data) {
   return reply(state);
 }
 
-// One short-lived pointer per game. Only its current reader may replace it.
+function seatConflict(room,account,colour){
+  if(account && room.players.some(k=>room.accounts?.[k]===account))
+    return fail(409,'This account already has a seat.');
+  return unavailable(room,colour);
+}
+function wrongAccount(room,key,account){
+  return room.accounts?.[key] && room.accounts[key]!==account;
+}
+
 // Joining and cancelling compete for the same immutable room revision.
-async function findMatch(store,data,key) {
+async function findMatch(store,data,key,account) {
   const size=data.capacity??2;
   const slot='queue/'+data.game+(size>2?'-'+size:'');
   for (let attempt=0;attempt<6;attempt++) {
@@ -139,17 +158,18 @@ async function findMatch(store,data,key) {
       if (entry?.room.random && entry.room.game===data.game && !entry.room.closed &&
           capacity(entry.room)===size && !full(entry.room) && entry.room.searchUntil>Date.now()) {
         const {room,revision}=entry;
+        if(wrongAccount(room,key,account))return fail(409,'Sign back in to use this seat.');
         const existing=room.players.indexOf(key);
         if (existing!==-1) return view(store,code,room,existing,revision,data);
-        const conflict=unavailable(room,data.colour);
+        const conflict=seatConflict(room,account,data.colour);
         if (conflict) return conflict;
-        const seat=reserve(room,key,data.colour);
+        const seat=reserve(room,key,data.colour,account);
         if (await append(store,code,revision+1,room))
           return view(store,code,room,seat,revision+1,data);
         continue;
       }
     }
-    const code=roomCode(), room=newRoom(data.game,key,true,size,data.colour);
+    const code=roomCode(), room=newRoom(data.game,key,true,size,data.colour,account);
     if (!await append(store,code,0,room)) continue;
     const result=await conditionalWrite(store,slot,{code,expires:room.searchUntil},
       old?{onlyIfMatch:old.etag}:{onlyIfNew:true});
@@ -167,7 +187,7 @@ function plainMessage(value) {
   return text.replace(/\s+/g,' ');
 }
 
-async function run(store,data) {
+async function run(store,data,account) {
   const {action,game,token,code}=data;
   if (!['chess','four-in-a-row','sudoku','minesweeper',...games,...partyGames].includes(game) || typeof token!=='string' || !/^[a-f0-9]{48}$/.test(token))
     return fail(400,'Invalid player or game.');
@@ -177,10 +197,10 @@ async function run(store,data) {
   if (data.colour!==undefined && !(partyGames.includes(game)?[0,1,2,3]:[0,1]).includes(data.colour))
     return fail(400,'Choose a valid player colour.');
   const key=digest(token);
-  if (action==='find') return findMatch(store,data,key);
+  if (action==='find') return findMatch(store,data,key,account);
   if (action==='create') {
     const id=roomCode();
-    const room=newRoom(game,key,false,data.capacity,data.colour);
+    const room=newRoom(game,key,false,data.capacity,data.colour,account);
     if (!await append(store,id,0,room)) return fail(409,'Try creating a new room.');
     return view(store,id,room,room.players.indexOf(key),0,data);
   }
@@ -194,13 +214,14 @@ async function run(store,data) {
     room.round??=1;
     room.text??=[false,false];
     const joined=full(room);
+    if(wrongAccount(room,key,account))return fail(409,'Sign back in to use this seat.');
     let seat=room.players.indexOf(key);
     if (seat===-1) {
       if (action!=='join') return fail(403,'This seat is unavailable.');
       if (room.random || room.closed || joined) return fail(409,'Room full or closed. Ask for a new invitation.');
-      const conflict=unavailable(room,data.colour);
+      const conflict=seatConflict(room,account,data.colour);
       if (conflict) return conflict;
-      seat=reserve(room,key,data.colour);
+      seat=reserve(room,key,data.colour,account);
     } else if (room.random && !joined && room.searchUntil<=Date.now()) {
       return fail(404,'No opponent found this time. Search again or invite a friend.');
     } else if (action==='sync' || action==='join') {
@@ -217,6 +238,7 @@ async function run(store,data) {
     } else if ((data.round??1)!==room.round) {
       return fail(409,'A new round has started.');
     } else if (action==='leave' && !joined && room.party && occupied(room)>1) {
+      if(room.accounts)delete room.accounts[key];
       room.players[seat]=null;
       if (await append(store,code,revision+1,room)) return reply({left:true});
       hint=revision+1;
@@ -260,6 +282,7 @@ async function run(store,data) {
       } else if (room.offer===seat) return view(store,code,room,seat,revision,data);
       else if (room.offer==null) room.offer=seat;
       else {
+        delete room.winner;
         room.players.reverse();
         room.text.reverse();
         room.messages=[];
@@ -290,7 +313,7 @@ async function run(store,data) {
   return fail(409,'Room busy. Try again.');
 }
 
-export async function handleRoom(request, openStore) {
+export async function handleRoom(request, openStore, account) {
   if (request.method!=='POST') return fail(405,'Use POST.');
   if (request.headers.get('content-type')?.split(';')[0]!=='application/json') return fail(415,'Use JSON.');
   const origin=request.headers.get('origin');
@@ -303,7 +326,7 @@ export async function handleRoom(request, openStore) {
     data=JSON.parse(body);
   } catch { return fail(400,'Invalid message.'); }
   if (!data || typeof data!=='object') return fail(400,'Invalid message.');
-  try { return await run(openStore(),data); }
+  try { return await run(openStore(),data,account); }
   catch (err) {
     console.error('Room storage unavailable',err.code || err.name);
     return fail(503,'Online play is temporarily unavailable.');
