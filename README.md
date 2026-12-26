@@ -40,9 +40,13 @@ ssh -t -i "$HOME\.ssh\playingmonkey" -o IdentitiesOnly=yes -o ExitOnForwardFailu
 
 1. Open [the player pilot](http://127.0.0.1:3033/) in a regular window and a separate private window. Two ordinary tabs share an account.
 2. Use the monkey icon and **Create an account**. Pick different nicknames. **Edit profile** changes the avatar and lets each player opt into rankings.
-3. Under **Friends**, send a request using the other nickname. Refresh Friends in the other window to accept.
-4. Start a private online match, select **Invite friends** and send the invitation. In the other window refresh Friends and open the invite. It opens a new tab. The invitation doesn’t reserve a seat. It disappears when the room fills or closes, or after 15 minutes.
+3. Under **Friends**, send a request using the other nickname. In the other window, select **Accept** on the monkey popup or accept it in Friends.
+4. Start a private online match, select **Invite friends** and send the invitation. Choose **Open invite** on the popup or in Friends. It opens a new tab. The invitation doesn’t reserve a seat. It disappears when the room fills or closes, or after 15 minutes.
 5. Play a round to completion. Check **Profile** for totals and the last ten results, then **Rankings** for the top 50 by wins on this server. Weeks begin on Monday at midnight UTC. Guest matches, quits and resignations don’t count. All seats must be held by distinct signed-in players when claimed. Room rules and guest browser saves stay unchanged.
+
+Signed-in players receive in-page friend and game alerts. A visible tab checks the private inbox every four seconds and checks again when returning to a hidden tab. A popup can be dismissed without rejecting anything. Pending items stay under Friends and count toward the profile badge. Popups time out after 12 seconds unless hovered or focused. The browser remembers up to 256 opaque event IDs to avoid repeating notifications across pages. No browser push permission is needed. Closed tabs receive no alerts.
+
+A short original monkey call plays when sound is enabled and the browser has allowed audio after a tap or keypress. Muting uses the existing speaker control. Reduced motion keeps the actions visible with a still mascot.
 
 The VM pilot uses `~/.local/state/playingmonkey/pilot.sqlite`, separate from the running Phase 2B server and its backups. It stores nicknames, salted scrypt password verifiers, selected avatars, hashed seven-day sessions, friend links, invites, results and private pilot rooms. Delete a profile from **Edit profile** with its password. Room snapshots retain numeric seat references until normal cleanup. Reports retain their seven-day expiry. There is no email or password recovery. The existing backup timer only covers Phase 2B.
 

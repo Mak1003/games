@@ -45,6 +45,10 @@ export function playerStore(db){
   const sql=q=>db.prepare(q);
   const get=(q,...args)=>sql(q).get(...args);
   const run=(q,...args)=>sql(q).run(...args);
+  // Keep a stable ID across restarts. Re-sending after a decline is a new event.
+  if(!sql('PRAGMA table_info(friends)').all().some(c=>c.name==='notice'))
+    db.exec('ALTER TABLE friends ADD COLUMN notice TEXT');
+  run('UPDATE friends SET notice=hex(randomblob(16)) WHERE notice IS NULL');
   const cookieName=req=>'pm_session_'+(new URL(req.url).port||'local');
   function identify(req){
     const cookie=(req.headers.get('cookie')||'').split(/;\s*/).find(c=>c.startsWith(cookieName(req)+'='));
@@ -75,6 +79,16 @@ export function playerStore(db){
     ids.forEach((id,i)=>run('INSERT OR IGNORE INTO results VALUES(?,?,?,?,?)',match,id,room.game,
       winner===-1?'Draw':i===winner?'Win':'Loss',now));
   }
+  function social(id){
+    const friends=sql(`SELECT p.name,p.avatar,f.accepted,f.notice,(recipient=?) AS incoming FROM friends f
+      JOIN players p ON p.id=CASE WHEN sender=? THEN recipient ELSE sender END
+      WHERE sender=? OR recipient=? ORDER BY p.name`).all(id,id,id,id);
+    const invites=sql(`SELECT p.name,p.avatar,i.code,i.game,i.expires FROM invites i JOIN players p ON p.id=i.sender
+      WHERE i.recipient=? AND i.expires>? ORDER BY i.expires DESC`).all(id,Date.now());
+    for(const item of invites)
+      item.notice=digest(JSON.stringify([item.name,item.code,item.expires,id]));
+    return {friends,invites};
+  }
   function snapshot(id,weekly){
     const now=new Date();
     const monday=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()-(now.getUTCDay()+6)%7);
@@ -84,12 +98,7 @@ export function playerStore(db){
     const me=get('SELECT name,avatar,listed FROM players WHERE id=?',id);
     const stats=get("SELECT count(*) AS played,count(*) FILTER(WHERE outcome='Win') AS wins FROM results WHERE player=?",id);
     const history=sql('SELECT game,outcome,ended FROM results WHERE player=? ORDER BY ended DESC LIMIT 10').all(id);
-    const friends=sql(`SELECT p.name,p.avatar,f.accepted,(recipient=?) AS incoming FROM friends f
-      JOIN players p ON p.id=CASE WHEN sender=? THEN recipient ELSE sender END
-      WHERE sender=? OR recipient=? ORDER BY p.name`).all(id,id,id,id);
-    const invites=sql(`SELECT p.name,p.avatar,i.code,i.game FROM invites i JOIN players p ON p.id=i.sender
-      WHERE i.recipient=? AND i.expires>? ORDER BY i.expires DESC`).all(id,Date.now());
-    return {me,stats,history,friends,invites,board};
+    return {me,stats,history,...social(id),board};
   }
   // Bound the CPU and memory used by sign-in attempts on this private VM.
   let active=0;
@@ -111,7 +120,7 @@ export function playerStore(db){
     const link=get('SELECT * FROM friends WHERE '+where,...pair);
     if(data.action==='request'){
       if(link)reject(409,'Already connected or waiting for a reply.');
-      run('INSERT INTO friends(sender,recipient) VALUES(?,?)',id,other);
+      run('INSERT INTO friends(sender,recipient,notice) VALUES(?,?,hex(randomblob(16)))',id,other);
     }else if(data.action==='accept'){
       if(link?.recipient!==id || link.accepted)reject(403,'No incoming request.');
       run('UPDATE friends SET accepted=1 WHERE sender=? AND recipient=?',other,id);
@@ -147,6 +156,10 @@ export function playerStore(db){
       const session=identify(req);
       let id=session?.id;
       const cookie=(token='')=>cookieName(req)+'='+token+'; HttpOnly; Path=/api; SameSite=Strict; Max-Age='+(token?604800:0);
+      if(action==='inbox'){
+        if(!id)reject(401,'Sign in again to continue.');
+        return reply({name:get('SELECT name FROM players WHERE id=?',id).name,...social(id)});
+      }
       if(action==='view')return reply(snapshot(id,weekly));
       if(action==='register'||action==='login'){
         if(id)reject(409,'Sign out first.');

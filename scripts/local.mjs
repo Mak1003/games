@@ -16,7 +16,7 @@ if(players){
 // Clear expired matches on boot, including time spent with the VM powered off.
 if (persistent) await expire(store);
 setInterval(()=>expire(store).catch(err=>console.error('Room cleanup failed',err.code)),3600000).unref();
-const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.wasm':'application/wasm',
+const types={'.mp3':'audio/mpeg','.html':'text/html','.js':'application/javascript','.css':'text/css','.wasm':'application/wasm',
   '.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.woff2':'font/woff2','.json':'application/json',
   '.xml':'application/xml','.txt':'text/plain','.png':'image/png'};
 const site=resolve('site');
@@ -45,7 +45,7 @@ const server=createServer(async(req,res)=>{
     if(players && extname(file)==='.html'){
       res.setHeader('Cache-Control','no-store');
       const tag='<script defer src="/app.js"></script>';
-      res.end(data.toString().replace(tag,tag+'<link rel="stylesheet" href="/players.css"><script defer src="/players.js"></script>'));
+      res.end(data.toString().replace(tag,tag+'<link rel="stylesheet" href="/players.css"><script defer src="/notices.js"></script><script defer src="/players.js"></script>'));
     }else res.end(data);
   } catch {
     res.writeHead(404,{'Content-Type':'text/html'});

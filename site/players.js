@@ -6,6 +6,8 @@
   const monkey=n=>`<img class="pm-monkey pm-${n}" src="/assets/playing-monkey.svg" alt="">`;
   const gameName=id=>library.find(game=>game.url==='/games/'+id+'/')?.name||id;
   let page='profile',weekly=true,data={board:[]},busy=false,selected=0;
+  const notices=playerNotices({profile,modal,gameName,accept:item=>load('accept',{name:item.name},'Friend added.',true)});
+  let pendingPoll,pollTimer;
   const btn=(action,label,name='',style='')=>`<button type="button" class="${style}" data-do="${action}" data-name="${name}">${label}</button>`;
   const nameField='<input name="name" autocomplete="username" maxlength="18" required placeholder="Player name" aria-label="Player name" autocapitalize="none" spellcheck="false">';
   const pass=creating=>`<input type="password" name="password" autocomplete="${creating?'new':'current'}-password" required minlength="12" maxlength="128" placeholder="Password" aria-label="Password">`;
@@ -35,16 +37,19 @@
   }
   function friends(){
     if(!data.me)return `<h3>Play with friends</h3><p>Sign in before creating a room to send invitations to your friends.</p>${btn('profile','Sign in','','pm-link')}`;
+    return `<h3>Add a friend</h3><form class="pm-add" data-action="request">${nameField.replace('username','off')}<button class="pm-main">Send request</button></form>
+      <div id="pm-social">${socialList()}</div>`;
+  }
+  function socialList(){
     const code=$('#invite')?.getClientRects().length && $('#codeText')?.textContent;
     const rows=data.friends.map(f=>{
       const tools=f.accepted?(code?btn('invite','Invite',f.name,'pm-main'):''):f.incoming?btn('accept','Accept',f.name,'pm-main'):'';
       return `<div class="pm-row">${monkey(f.avatar)}<span>${f.name}<small>${f.accepted?'Friends':f.incoming?'Friend request':'Request sent'}</small></span>
         <div class="pm-actions">${tools}${btn('remove',f.accepted?'Remove':f.incoming?'Decline':'Cancel',f.name)}</div></div>`;
     }).join('');
-    return `<h3>Add a friend</h3><form class="pm-add" data-action="request">${nameField.replace('username','off')}<button class="pm-main">Send request</button></form>
-      ${data.invites.map(i=>`<div class="pm-row">${monkey(i.avatar)}<span>${i.name}<small>${gameName(i.game)}</small></span><a class="pm-main" href="/games/${i.game}/#room=${i.code}" target="_blank" rel="noopener">Open invite ↗</a></div>`).join('')}
+    return `${data.invites.map(i=>`<div class="pm-row">${monkey(i.avatar)}<span>${i.name}<small>${gameName(i.game)}</small></span><a class="pm-main" href="/games/${i.game}/#room=${i.code}" target="_blank" rel="noopener">Open invite ↗</a></div>`).join('')}
       <div class="pm-row"><h3>Your friends</h3>${btn('friends','Refresh')}</div>
-      <p>${code?'Invite a friend to this room. Links last up to 15 minutes.':'Create a private room and choose Invite friends. Refresh here to see new invites and requests.'}</p>${rows}`;
+      <p>${code?'Invite a friend to this room. Links last up to 15 minutes.':'Create a private room and choose Invite friends. New invites and requests appear here automatically.'}</p>${rows}`;
   }
   function rankings(){
     return `<div class="pm-row"><h3>Most wins</h3><div class="pm-actions">${btn('week','This week','',weekly?'pm-on':'')}${btn('all','All time','',weekly?'':'pm-on')}</div></div>
@@ -69,8 +74,55 @@
     profile.title=data.me?.name||'Player hub';
     profile.ariaLabel='Player hub';
   }
-  async function load(action='view',extra={},message=''){
+  function updateSocial(){
+    notices(data);
+    const tab=body.querySelector('.pm-tabs [data-do=friends]');
+    if(!tab || !data.me)return;
+    const count=data.invites.length+data.friends.filter(f=>f.incoming&&!f.accepted).length;
+    tab.textContent='Friends'+(count?' ('+count+')':'');
+    const list=$('#pm-social');
+    if(!list)return;
+    // Keep the name field, caret and any unsaved profile edits intact.
+    list.innerHTML=socialList();
+  }
+  function schedule(delay=4000){
+    clearTimeout(pollTimer);
+    if(data.me && !document.hidden)pollTimer=setTimeout(checkInbox,delay);
+  }
+  async function checkInbox(){
+    if(!data.me || document.hidden || busy || pendingPoll)return;
+    const controller=new AbortController();
+    pendingPoll=controller;
+    const timeout=setTimeout(()=>controller.abort(),10000);
+    let delay=4000;
+    try{
+      const response=await fetch('/api/players',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'inbox'}),signal:controller.signal});
+      const incoming=await response.json();
+      if(controller!==pendingPoll || document.hidden)return;
+      if(response.status===401 || (response.ok && incoming.name!==data.me.name))return load();
+      if(!response.ok)throw Error();
+      const changed=JSON.stringify(incoming.friends)!==JSON.stringify(data.friends) ||
+        JSON.stringify(incoming.invites)!==JSON.stringify(data.invites);
+      data.friends=incoming.friends;
+      data.invites=incoming.invites;
+      if(changed)updateSocial();
+      else notices(data);
+    }catch{delay=12000;}
+    finally{
+      clearTimeout(timeout);
+      if(controller===pendingPoll){pendingPoll=null;schedule(delay);}
+    }
+  }
+  function cancelPoll(){
+    clearTimeout(pollTimer);
+    pendingPoll?.abort();
+    pendingPoll=null;
+  }
+  document.addEventListener('visibilitychange',()=>document.hidden?cancelPoll():schedule(0));
+  async function load(action='view',extra={},message='',quick=false){
     if(busy)return;
+    cancelPoll();
     busy=true;
     modal.setAttribute('aria-busy','true');
     try{
@@ -80,18 +132,25 @@
       if(!response.ok)throw Object.assign(Error(result.error),{expired:response.status===401 && action!=='login'});
       data=result;
       badge();
+      if(quick && page!=='profile'){
+        updateSocial();
+        return true;
+      }
+      notices(data);
       selected=data.me?.avatar??0;
       if(['profile','register','login','logout','delete'].includes(action))page='profile';
       if(modal.open && modal.classList.contains('pm-open'))render(message);
+      return true;
     }catch(error){
       const note=$('#pm-note');
-      if(error.expired){data={board:[]};badge();page='profile';if(note)render(error.message);return;}
+      if(error.expired){data={board:[]};badge();notices(data);page='profile';if(note)render(error.message);return;}
       if(note){
         note.textContent=error.message||'Unable to connect. Try again.';
         modal.scrollTop=0;
       }
     }finally{
       busy=false;
+      schedule();
       modal.removeAttribute('aria-busy');
     }
   }
