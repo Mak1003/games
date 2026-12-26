@@ -38,6 +38,8 @@ Run this from **Windows PowerShell**. It creates a separate checkout on first us
 ssh -t -i "$HOME\.ssh\playingmonkey" -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -p 2223 -L 127.0.0.1:3033:127.0.0.1:3001 mak@127.0.0.1 'set -e; if [ ! -d ~/playingmonkey-2c ]; then git clone --branch phase-2c --single-branch https://github.com/Mak1003/games.git ~/playingmonkey-2c; fi; cd ~/playingmonkey-2c; git pull --ff-only; bash ops/virtualbox/phase-2c.sh'
 ```
 
+If Ubuntu reports that port 3001 is busy, stop your previous SSH session with Ctrl+C if available. To restart a leftover pilot, use `bash ops/virtualbox/phase-2c.sh restart` in the SSH command above. On Ubuntu the launcher runs the account tests first, then checks the listener, user, checkout, Node arguments and open pilot database before sending SIGTERM. It leaves other processes alone. Wait for **PlayingMonkey ready** before opening the browser.
+
 1. Open [the player pilot](http://127.0.0.1:3033/) in a regular window and a separate private window. Two ordinary tabs share an account.
 2. Use the monkey icon and **Create an account**. Pick different nicknames. **Edit profile** changes the avatar and lets each player opt into rankings.
 3. Under **Friends**, send a request using the other nickname. In the other window, select **Accept** on the monkey popup or accept it in Friends.

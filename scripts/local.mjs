@@ -52,6 +52,13 @@ const server=createServer(async(req,res)=>{
     res.end(await readFile('site/404.html'));
   }
 });
+server.on('error',error=>{
+  if(error.code!=='EADDRINUSE')throw error;
+  console.error('Port '+port+' is already in use on 127.0.0.1. Server did not start.');
+  process.exitCode=1;
+});
 server.listen(port,'127.0.0.1',()=>{
   console.log('PlayingMonkey ready at http://127.0.0.1:'+server.address().port);
+  if(players && persistent && port===3001)
+    console.log('Open http://127.0.0.1:3033/ through your SSH tunnel. Press Ctrl+C to stop.');
 });
