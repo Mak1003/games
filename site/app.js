@@ -139,6 +139,14 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target === search && search.value.trim()) $('#results a')?.click();
 });
 if ($('#hero')) {
+  const weekly = $('.weekly');
+  const picks = JSON.parse(weekly.dataset.picks);
+  // The UTC week begins on Monday. Every game gets a turn.
+  const week = Math.floor((Date.now() / 86400000 + 3) / 7);
+  const [url, name, exercise] = picks[week % picks.length];
+  weekly.href = url + '#practice';
+  weekly.querySelector('strong').textContent = 'This week’s challenge';
+  weekly.querySelector('span').textContent = name + ' · ' + exercise;
   const games = [catalog[11], catalog[2], catalog[1], catalog[4]],
     dots = all('.dots button');
   let current = 0;
@@ -181,7 +189,7 @@ if ($('#picks')) {
         $('#picks h2 span').textContent = i ? categories[i] + ' Games' : home ? 'Top Picks' : 'All Games';
         showGames($('#picks .grid'), !i && home ? pool.slice(0, 4) : pool);
         if (home) {
-          $('#collections').hidden = $('#classics').hidden = $('#more').hidden = $('.promo').hidden = !!i;
+          $('#reading').hidden = $('#collections').hidden = $('#classics').hidden = $('#more').hidden = $('.promo').hidden = !!i;
         }
       }),
   );

@@ -6,7 +6,7 @@ const missions = [
   ['gates', [8, 12, 16, 21, 26], 'Jump', 'Grab scrolls in the air. Skim a gate for a bonus.'],
   ['arches', [6, 9, 12, 16, 20], 'Pass', 'Fly through gold rings for bonus points.'],
   ['baskets', [5, 7, 9, 11, 13], 'Sink', 'Release in the green. Just outside it can rattle the rim.'],
-  ['layers', [8, 11, 14, 17, 20], 'Stack', 'A miss knocks off 3 layers. Every 5th perfect drop is golden.'],
+  ['layers', [8, 11, 14, 17, 20], 'Stack', 'A miss knocks off 3 layers. Aim for perfect drops on layers 5, 10, 15 and 20.'],
   ['gates', [8, 12, 16, 20, 25], 'Pass', 'Take coins, dodge rocks, and stay on the road.'],
   ['orders', [5, 7, 9, 11, 13], 'Serve', 'Serve before the bar empties. Faster orders tip more.'],
   ['stars', [12, 17, 23, 30, 38], 'Catch', 'Blue-ringed stars give you a shield.'],

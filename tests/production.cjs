@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {tmpdir} = require('node:os');
 const {spawnSync} = require('node:child_process');
+const {articles}=require('../scripts/articles.cjs');
 const {categoryUrl}=require('../scripts/guides.cjs');
 const {categories,library} = require('../site/catalog');
 const root=fs.mkdtempSync(path.join(tmpdir(),'pixelrush-release-'));
@@ -25,7 +26,7 @@ try {
   for (const file of ['build.js','scripts','site'])
     fs.cpSync(path.join(__dirname,'..',file),path.join(root,file),{recursive:true});
   build();
-  const routes=['/','/games/','/daily-run/','/about/','/contact/','/privacy/','/terms/',...categories.slice(1).map(categoryUrl),...library.map(g=>g.url)];
+  const routes=['/','/games/','/daily-run/','/about/','/contact/','/privacy/','/terms/','/guides/',...articles.map(a=>a.url),...categories.slice(1).map(categoryUrl),...library.map(g=>g.url)];
   const urls=[...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
   const images=new Set(),titles=new Set(),descriptions=new Set();
   assert.deepEqual(urls.sort(),routes.map(r=>origin+r).sort());
@@ -113,7 +114,7 @@ try {
     assert.ok(read(page+'/index.html').includes('mailto:help%2Bgames@example.org'));
   for(const route of [...routes,'/favorites/']){
     const html=read(route+'index.html');
-    const browsing=['/','/games/'].includes(route);
+    const browsing=route==='/';
     assert.equal(html.includes('hidden id="ad"'),browsing,route);
     assert.equal(html.includes('id="adChoices"'),browsing,route);
     assert.equal(html.includes('src="/consent.js"'),browsing,route);
@@ -127,21 +128,21 @@ try {
   assert.match(read('privacy/index.html'),/paid sponsor/);
   assert.equal(fs.existsSync(path.join(site,'ads.txt')),false);
   const netlify={NETLIFY:'true',SITE_URL:'',URL:'https://pixelrush-test.netlify.app'};
-  build({...netlify,CONTEXT:'production',URL:''},/need URL or SITE_URL/);
-  for(const context of ['deploy-preview','branch-deploy']){
-    build({...netlify,...search,...enabled,CONTEXT:context});
-    assert.doesNotMatch(read('index.html'),/google-site-verification|msvalidate\.01|analytics\.js/);
+  for(const context of ['deploy-preview','branch-deploy','production']){
+    build({...netlify,...search,...enabled,CONTEXT:context,SITE_URL:context==='production'?origin:''});
     assert.match(read('_headers'),/X-Robots-Tag: noindex/);
-    assert.doesNotMatch(read('index.html'),/adsbygoogle|consent\.js|google-adsense-account/);
-    assert.equal(fs.existsSync(path.join(site,'ads.txt')),false);
+    assert.match(read('_headers'),/Content-Type: application\/wasm/);
+    for(const route of routes){
+      const html=read(route+'index.html');
+      assert.match(html,/name="robots" content="noindex"/);
+      assert.doesNotMatch(html,/rel="canonical"|google-site-verification|msvalidate\.01|analytics\.js|adsbygoogle|consent\.js|google-adsense-account/);
+    }
+    assert.match(read('privacy/index.html'),/hosts this test version/);
+    assert.doesNotMatch(read('robots.txt'),/Sitemap:/);
+    for(const file of ['ads.txt','sitemap.xml'])assert.equal(fs.existsSync(path.join(site,file)),false);
   }
-  build({...netlify,CONTEXT:'production'});
-  assert.doesNotMatch(read('_headers'),/noindex/);
-  assert.match(read('_headers'),/Content-Type: application\/wasm/);
-  assert.ok(read('robots.txt').includes(netlify.URL+'/sitemap.xml'));
-  assert.ok(read('games/sky-hop/index.html').includes('rel="canonical" href="'+netlify.URL+'/games/sky-hop/"'));
-  build({...netlify,CONTEXT:'production',SITE_URL:origin});
-  assert.ok(read('robots.txt').includes(origin+'/sitemap.xml'));
+  build({...netlify,...sponsor,CONTEXT:'production'});
+  assert.doesNotMatch(read('index.html'),/rel="sponsored/);
   build({SITE_URL:''});
   assert.equal(fs.existsSync(path.join(site,'sitemap.xml')),false);
   assert.doesNotMatch(read('index.html'),/rel="canonical"|rel="sponsored/);

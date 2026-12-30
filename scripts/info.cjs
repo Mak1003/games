@@ -7,12 +7,12 @@ function supportAddress(email) {
   return email;
 }
 
-function informationPages(page, {email, advertising, sponsor, analytics}) {
+function informationPages(page, {email, advertising, sponsor, analytics,preview}) {
   const issues='https://github.com/Mak1003/games/issues';
   const inbox=email ? `<a href="mailto:${email.replaceAll('+','%2B')}">${email}</a>` : '';
   const intro=(label,title)=>`<article class="copy guide"><div class="eyebrow"><i></i>${label}</div><h1>${title}</h1>`;
   const ads=advertising
-    ? 'The homepage and All games page load Google’s advertising tag to check ad choices. Google receives network and browser information when the tag loads. With your permission, Google may use cookies and device identifiers to deliver and measure ads. We request teen-restricted ads for everyone, with interest-based advertising and remarketing disabled. To change permission, select <strong>Ad choices</strong> in the homepage footer when the permission service is available. Global Privacy Control blocks the Google ad tag. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses data</a>.'
+    ? 'The homepage loads Google’s advertising tag to check ad choices. Google receives network and browser information when the tag loads. With your permission, Google may use cookies and device identifiers to deliver and measure ads. We request teen-restricted ads for everyone, with interest-based advertising and remarketing disabled. To change permission, select <strong>Ad choices</strong> in the homepage footer when the permission service is available. Global Privacy Control blocks the Google ad tag. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses data</a>.'
     : sponsor ? 'A paid sponsor link appears on the site. If you visit the sponsor, its own privacy policy applies.'
       : analytics ? 'This version shows no ads.' : 'This version serves games, artwork and fonts locally. It loads no third-party advertising or analytics scripts.';
 
@@ -51,7 +51,7 @@ ${inbox ? '<p>Email '+inbox+' for game support, privacy requests or licensing qu
     <h2>Chat and reporting</h2>
     <p>Quick chat has preset replies. All players must choose to allow typed messages. Avoid sharing personal details. Mute hides incoming messages in this tab. It does not delete them. Report a recent opponent message to flag it for the operator and mute incoming chat. Reports are private, not monitored in real time. They include the message, time, reason, game, room reference and a hash of the reported seat key. They expire after seven days and are removed at the next cleanup. Leave the room if you feel unsafe.</p>
     <h2>Hosting and support</h2>
-    <p><a href="https://www.netlify.com/privacy/">Netlify</a> hosts the public site and receives requests to load pages and games. It may log your IP address, browser details, request time and URL for delivery and security. Netlify’s settings determine how long those logs are kept.</p>
+    <p>${preview?'<a href="https://www.netlify.com/privacy/">Netlify</a> hosts this test version. It may log your IP address, browser details, request time and URL for delivery and security. Netlify’s settings determine how long those logs are kept.':'This version runs on a PlayingMonkey server. Page and game requests reach the server and may appear in access or error logs with your IP address, browser details, request time and URL.'}</p>
     <p>Reports on GitHub are public and subject to <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">GitHub’s privacy statement</a>. Keep personal information out of reports.</p>
 ${inbox ? '<p>We use your email address, message and any attachments you send to investigate and reply. We have no fixed retention period for support messages. You can ask us to delete your correspondence.</p>' : ''}
 ${email.endsWith('@gmail.com')?'<p>Support mail is handled through <a href="https://policies.google.com/privacy">Gmail</a>.</p>':''}

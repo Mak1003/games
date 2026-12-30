@@ -1,6 +1,7 @@
 'use strict';
 // Run after publishing or against a local copy of the production build.
 const assert = require('node:assert/strict');
+const {articles}=require('../scripts/articles.cjs');
 const {categoryUrl}=require('../scripts/guides.cjs');
 const {categories,library, puzzles} = require('../site/catalog');
 const {SITE_URL, BASE_URL=SITE_URL} = process.env;
@@ -18,7 +19,7 @@ async function request(path,status=200) {
   return response;
 }
 async function verify() {
-  const routes=['/','/about/','/contact/','/games/','/privacy/','/terms/','/daily-run/',...categories.slice(1).map(categoryUrl),...library.map(game=>game.url)];
+  const routes=['/','/about/','/contact/','/games/','/privacy/','/terms/','/daily-run/','/guides/',...articles.map(a=>a.url),...categories.slice(1).map(categoryUrl),...library.map(game=>game.url)];
   const images=new Set();
   const robots=await (await request('/robots.txt')).text();
   assert.ok(robots.includes('Sitemap: '+origin+'/sitemap.xml'));
@@ -33,7 +34,7 @@ async function verify() {
       assert.doesNotMatch(response.headers.get('x-robots-tag')||'',/noindex/i);
       const page=await response.text();
       assert.ok(page.includes('property="og:site_name" content="PlayingMonkey"'),path);
-      if (process.env.ADSENSE_ENABLED!=='true' || !['/','/games/'].includes(path))
+      if (process.env.ADSENSE_ENABLED!=='true' || path!=='/')
         assert.doesNotMatch(page,/id="ad"|consent\.js|adsbygoogle|googlesyndication/,path);
       if (process.env.SUPPORT_EMAIL && ['/contact/','/privacy/','/terms/'].includes(path))
         assert.ok(page.includes('mailto:'+process.env.SUPPORT_EMAIL.replaceAll('+','%2B')),path);

@@ -31,6 +31,38 @@ async function suite(browser,phone,set){
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path+' overflow');
   };
   const cell=i=>loc('#board button').nth(i);
+  async function reading(){
+    await go('/');
+    assert.match(await loc('.weekly').getAttribute('href'),/^\/games\/[a-z-]+\/#practice$/);
+    await hit('button.chip[data-cat="1"]');
+    assert.ok(await loc('#reading').isHidden());
+    await hit('button.chip[data-cat="0"]');
+    await hit('#reading .heading a');
+    await page.waitForURL(base+'/guides/');
+    const articles=require('../scripts/articles.cjs').articles;
+    assert.equal(await loc('.storyTile').count(),articles.length);
+    for(const a of articles){
+      await go(a.url);
+      assert.equal(await loc('h1').textContent(),a.title);
+      for(const summary of await loc('.answer summary').all()){
+        await use(summary);
+        assert.ok(await summary.evaluate(el=>el.parentNode.open));
+      }
+      for(const img of await loc('.story figure img').all()){
+        await img.scrollIntoViewIfNeeded();
+        await img.evaluate(el=>el.decode());
+      }
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),a.slug);
+    }
+    for(const id of ['ludo','pattern','gem-rush','sky-hop']){
+      await go('/games/'+id+'/#practice');
+      await hit('#practice summary');
+      assert.ok(await loc('#practice details p').first().isVisible());
+      await hit('.relatedReading');
+      await page.waitForURL(/\/guides\/[a-z-]+\/$/);
+    }
+    console.log(label,'guide navigation, answers and screenshots passed');
+  }
   async function categories(){
     await go('/games/');
     for(const cat of new Set(library.map(g=>g.cat))){
@@ -323,6 +355,7 @@ async function suite(browser,phone,set){
   try{
     if(set===0){
       for(const g of [...catalog,{url:'/games/sky-hop/?mode=climb',i:12}])await check(g.id||'climb',()=>arcade(g));
+      await check('reading',reading);
       await check('branding',branding);
       await check('info',information);
       await check('categories',categories);

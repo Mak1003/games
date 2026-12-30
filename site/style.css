@@ -256,3 +256,78 @@ footer a{min-height:36px}
 #analyticsPrompt>a:hover{color:var(--lime)}
 #analytics .actions{margin-top:12px}
 #analytics button:disabled{opacity:.6}
+
+/* Guides and on-page exercises */
+#reading,.readingRoom section{margin-top:40px}
+#reading{margin-bottom:36px}
+.readingRoom{padding-top:16px}
+.readingRoom h1{margin:10px 0;font:clamp(38px,5vw,64px)/1.1 Russo,DM,sans-serif}
+.readingRoom h2{margin-bottom:17px}
+.readingRoom>p,.libraryNote{color:#c1c2cd;line-height:1.6;margin-top:12px}
+.readingRoom>p:last-child{margin-top:32px}
+.readingRoom>p a,.libraryNote a{color:var(--lime);display:inline}
+.stories{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.storyTile{display:block;border-radius:20px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
+.storyTile:hover{transform:translateY(-3px);border-color:#829950}
+.storyTile img{display:block;width:100%;height:auto;aspect-ratio:2.12;object-fit:cover}
+.storyTile div{padding:20px}
+.storyTile small{color:var(--lime);font-weight:800;font-size:12px;letter-spacing:1.4px;text-transform:uppercase}
+.storyTile h3{font-size:22px;letter-spacing:-.55px;line-height:1.18;margin:9px 0}
+.storyTile p{color:#c6c7d4;font-weight:450;font-size:15px;line-height:1.5}
+.readingRoom section>.storyTile{display:grid;grid-template-columns:1.05fr 1fr;background:linear-gradient(130deg,#382854,#191822)}
+.readingRoom section>.storyTile img{height:100%;aspect-ratio:1.9}
+.readingRoom section>.storyTile h3{font:clamp(25px,3vw,39px)/1.12 Russo,DM,sans-serif}
+.readingRoom section>.storyTile div{padding:clamp(20px,3vw,48px)}
+.weekly{margin-top:16px;padding:17px 22px;border-radius:15px;background:#242035;gap:16px}
+.weekly strong{color:var(--lime)}
+.weekly svg{margin-left:auto;flex:none}
+.practice{scroll-margin-top:100px;border-radius:20px;margin:30px 0;padding:clamp(17px,3vw,29px);border:1px solid #463e60;background:linear-gradient(135deg,#28203f,#191922 82%)}
+.practice h2{margin:10px 0}
+.practice .relatedReading{margin-top:20px;line-height:1.45}
+.practice svg{flex:none}
+.answer{margin-top:15px;padding:0 15px;border-radius:12px;background:#100f19a6;border:1px solid #ffffff20}
+.answer summary{color:var(--lime);font-weight:750;padding:14px 0;cursor:pointer}
+.answer p:first-of-type{margin-top:0}
+.answer p:last-child{margin-bottom:17px}
+.answer summary:hover,.relatedReading:hover{color:white}
+.reference{width:100%;margin:20px 0;border-spacing:0;border:1px solid #363641;border-radius:14px;overflow:hidden;text-align:left;font-variant-numeric:tabular-nums}
+.reference :is(th,td){padding:12px 14px}
+.reference thead{color:var(--lime);background:#282435;text-transform:capitalize}
+.reference tbody tr:nth-child(odd){background:#1b1b24}
+.reference td{color:#dedee8}
+.story{margin-top:0}
+.story .backLink{margin:0 0 26px}
+.story .standfirst{font-size:clamp(18px,2.4vw,21px);line-height:1.5}
+.story .byline{font-size:14px;color:#aaaabb;margin:15px 0 26px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.story figure{margin:24px 0}
+.story figure img{display:block;width:100%;height:auto;border-radius:16px}
+.story figcaption{padding:11px 0 0;color:#b6b5c6;font-size:14px;line-height:1.55}
+.story .actions{margin:34px 0;gap:22px;flex-wrap:wrap}
+.overlap div{display:grid;max-width:436px;grid-template-columns:repeat(8,1fr);gap:4px;margin:4px auto}
+.overlap span{aspect-ratio:1;border-radius:6px;background:#2b2938}
+.overlap .bit1{background:#a494eb}
+.overlap div:last-of-type{margin-top:13px}
+.overlap div:last-of-type .bit1{background:var(--lime)}
+.numberBoard{width:min(100%,430px);border-collapse:collapse;table-layout:fixed;margin:24px auto;background:#f6f6ff;color:#221d39;text-align:center;font-size:clamp(16px,4vw,24px);font-weight:650}
+.numberBoard td{border:1px solid #afaec9;padding:1.35% 0}
+.numberBoard td:nth-child(3n+4){border-left:3px solid #322f48}
+.numberBoard tr:nth-child(3n+4) td{border-top:3px solid #322f48}
+.numberBoard .gap{background:var(--lime)}
+@media(max-width:850px){
+  .stories{gap:12px}.storyTile div{padding:15px}.storyTile h3{font-size:19px}
+}
+@media(max-width:700px){
+  #reading,.readingRoom section{margin-top:29px}
+  .stories,.readingRoom section>.storyTile{grid-template-columns:1fr}
+  .stories .storyTile{display:grid;grid-template-columns:30% 1fr;gap:0}
+  .stories img{height:100%;aspect-ratio:auto;min-height:110px}
+  .stories .storyTile p{display:none}
+  .storyTile small{font-size:10px}
+  .storyTile h3{font-size:17px;margin:5px 0 0}
+  .weekly{display:grid;grid-template-columns:1fr auto;gap:4px;padding:16px}
+  .weekly svg{grid-area:1/2/3}
+  .weekly span{font-size:14px}
+  .reference{font-size:clamp(12px,3.35vw,15px)}
+  .reference :is(th,td){padding:10px 6px}
+  .story .primary{white-space:normal;height:auto;min-height:44px;padding-block:10px}
+}

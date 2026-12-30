@@ -15,9 +15,32 @@ for (const g of catalog) {
   assert.ok(thumb.length < fs.statSync(path.join(root,g.pic)).size, g.id+' thumbnail should be smaller');
   assert.ok(gameGrid.includes(g.thumb+' 380w, '+g.pic+' 760w'), g.id+' missing responsive cover');
 }
+const lessons=require('../scripts/lessons.cjs');
+const {articles,sudoku}=require('../scripts/articles.cjs');
+assert.deepEqual(Object.keys(lessons).sort(),library.map(g=>g.id).sort());
+for(let part=0;part<4;part++)
+  assert.equal(new Set(Object.values(lessons).map(entry=>entry[part])).size,library.length);
+const hub=read('guides/index.html');
+for(const a of articles){
+  assert.ok(hub.includes('href="'+a.url+'"'));
+  const html=read(a.url+'index.html');
+  assert.ok(html.includes('"@type":"Article"') && html.includes('<h1>'+a.title+'</h1>'));
+  assert.doesNotMatch(html,/src="\/(engine|runner|levels)\.js"/);
+}
+const solved=sudoku.map((row,i)=>i===0?'534678912':i===8?'345286179':row);
+for(let i=0;i<9;i++){
+  const digits=Array.from({length:9},(_,n)=>n);
+  const box=digits.map(j=>solved[3*Math.floor(i/3)+Math.floor(j/3)][3*(i%3)+j%3]);
+  for(const group of [[...solved[i]],solved.map(row=>row[i]),box])
+    assert.equal(group.sort().join(''),'123456789');
+  assert.ok([...sudoku[i]].every((d,j)=>d==='.' || d===solved[i][j]));
+}
 for (const [i,g] of library.entries()) {
   assert.equal(i, g.i);
   const page = read(g.url+'index.html');
+  assert.match(page,/id="practice"[^]*<details class="answer">/);
+  assert.ok(page.includes(lessons[g.id][0]) && page.includes(lessons[g.id][2]),g.id);
+  if(i<12) assert.equal(page.match(/<th scope="row">/g).length,5);
   for (const part of ['How to play '+g.name, g.controls, g.tips, '"@type":"VideoGame"'])
     assert.ok(page.includes(part), g.id+' missing '+part);
   assert.equal(fs.readFileSync(path.join(root,g.pic)).toString('ascii',8,12), 'WEBP');

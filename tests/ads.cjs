@@ -79,12 +79,12 @@ async function check(browser,width) {
   await page.evaluate(()=>ready());
   assert.equal(await ad.isVisible(),false);
   assert.equal(await count(),1);
-  for(const route of ['/games/sky-hop/','/daily-run/','/privacy/']) {
+  for(const route of ['/games/','/guides/','/guides/ludo-strategy/','/games/sky-hop/','/daily-run/','/privacy/']) {
     await page.goto(origin+route);
     assert.equal(await page.locator('#ad').count(),0);
   }
   await page.addInitScript(()=>Object.defineProperty(navigator,'globalPrivacyControl',{value:true}));
-  await page.goto(origin+'/games/');
+  await page.goto(origin+'/');
   assert.equal(loads,1);
   assert.equal(await ad.isVisible(),false);
   assert.deepEqual(errors,[]);

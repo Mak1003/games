@@ -6,7 +6,7 @@
 
 PlayingMonkey is a browser arcade with **58 games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The standard build loads its assets locally. It uses browser storage for favorites and arcade progress.
 
-The live arcade is at [playingmonkey.netlify.app](https://playingmonkey.netlify.app/). Browser saves and analytics choices belong to each web address. Players start fresh on the new address and need new invitations for multiplayer rooms. The internal `pixelrush` storage keys remain unchanged.
+Ubuntu is the primary deployment target. Netlify is for testing only. The Phase 2C player pilot remains private over SSH. Browser saves and analytics choices belong to each web address. Players start fresh on the new address and need new invitations for multiplayer rooms. The internal `pixelrush` storage keys remain unchanged.
 
 ## Play locally
 
@@ -25,6 +25,12 @@ Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on anoth
 - **Twelve multiplayer games.** Ludo, Snakes and Ladders, Memory Match and Crazy Eights have 2–4 seats, with computer, pass-and-play and online modes. Chess, Four in a Row, Checkers, Reversi, Gomoku and Dots and Boxes support online play, two players on one device and a computer opponent. Sudoku and Minesweeper have solo and online modes.
 - **34 portable puzzles.** Each puzzle has a separate game page, instructions, keyboard support and touch controls. Only the selected puzzle loads its WebAssembly module.
 - **Daily Run** combines three arcade rounds of up to 20 seconds each. The lineup changes at midnight UTC. Custom challenges can be shared with a link. Challenge scores are self-reported.
+
+## Game guides
+
+See [the guide index](site/guides/index.html) or visit `/guides/` on the running server. Edit the longer walkthroughs in [articles.cjs](scripts/articles.cjs) and game exercises in [lessons.cjs](scripts/lessons.cjs). The build reads arcade targets from `site/levels.js`. The homepage rotates the practice pick on Mondays UTC. The game instructions and guide answers work without scripts.
+
+Run `npm run build` and `npm test`. Commit the generated pages with their sources so the VM checkout can serve them directly. Rehearse a public build in a separate release directory to avoid putting production settings in the private pilot or Git. With a local server running, use `ONLY=reading npm run test:browser` for the guide checks.
 
 ## Phase 2C private player pilot
 
@@ -181,27 +187,27 @@ The 12 illustrated arcade covers (760 × 504 WebP) and the Neon Drift banner are
 
 Host **the contents of `site/` at the root of an HTTPS domain**. The host must serve directory indexes and use `application/wasm` for WebAssembly. A project subdirectory such as `/games/` will conflict with the site's own routes. A Netlify configuration is included.
 
-Set `SITE_URL` to the public HTTPS origin without a path. On Netlify the build can use its `URL` variable. For example, replace the domain here with the actual host.
+Set `SITE_URL` to the public HTTPS origin without a path. For example, replace the domain here with the actual host.
 
 ```sh
 SITE_URL=https://example.com npm run build
 ```
 
-This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 72 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
+This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 80 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
 
 ### Search and sharing
 
-The library links to seven static category pages. Edit the titles, examples and category descriptions in [scripts/guides.cjs](scripts/guides.cjs). Run `npm run social` with the Playwright dependencies after updating artwork or game names. This generates 59 share cards at 1200 × 630 in [site/assets/share](site/assets/share). The images are referenced in social metadata and do not load with the game grid.
+The library links to seven static category pages. Edit the titles, examples and category descriptions in [scripts/guides.cjs](scripts/guides.cjs). Run `npm run social` with the Playwright dependencies after updating artwork or game names. This generates 67 share cards at 1200 × 630 in [site/assets/share](site/assets/share). The images are referenced in social metadata and do not load with the game grid.
 
 See [Phase 1C setup](LAUNCH.md#phase-1c-search-and-measurement) for Search Console and Bing verification, sitemap submission, optional GA4 consent and domain changes. The optional public build variables are `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` and `GA4_ID`. Never use private keys as build identifiers.
 
-### Netlify
+### Netlify testing
 
-When connecting the existing GitHub repository, use the repository root as the base directory. [netlify.toml](netlify.toml) selects Node.js 22, runs `node build.js && npm test` and publishes `site/`. The build uses Netlify’s primary HTTPS address for canonical links and the sitemap unless you supply a different `SITE_URL`. Keep the build command enabled so that Netlify generates these files for the assigned address. Ads and analytics are off by default.
+[netlify.toml](netlify.toml) builds and tests the site. Every build with `NETLIFY=true`, including the default context, emits noindex headers and page metadata. It omits canonical URLs, sitemap, ownership tags, analytics, ads and sponsors. This takes effect on a fresh build. Existing deployments are unaffected until replaced. Do not upload a public build manually to Netlify. Noindex does not restrict access. Use test data only.
 
-The generated [site/_headers](site/_headers) applies security headers and the WebAssembly content type. Netlify branch deploys and deploy previews add an HTTP noindex directive and omit advertising, even if production ad variables are available. The preview URL is still reachable by anyone allowed by your Netlify access settings.
+### Self-hosted release checks
 
-After a production deploy, use the exact public origin to check all 72 pages, sitemap links, response headers, the error page and game resources. Replace the example address with the assigned Netlify hostname or verified custom domain.
+Use the public HTTPS origin to check all 80 routes, sitemap links, response headers, the error page and game resources. Keep the private player pilot and its SQLite files off the public web. Check the reverse proxy separately. The private Nginx setup deliberately sends noindex.
 
 ```sh
 SITE_URL=https://example.com npm run test:hosted
@@ -220,7 +226,7 @@ Before public launch, review the [terms](site/terms/index.html) and [privacy tex
 Ads are off by default. Follow [Phase 1D](LAUNCH.md#phase-1d-adsense) for review, audience safety, consent and rollback.
 
 - Set only `ADSENSE_CLIENT` (a public `ca-pub-` ID with 16 digits) and the production HTTPS origin for AdSense review. This emits the verification meta tag and direct seller record in `ads.txt`. No Google ad script or ad slot loads.
-- Only after approval and consent configuration, set a numeric `ADSENSE_SLOT` and `ADSENSE_ENABLED=true` to allow a single manual placement on the homepage and All games. Leave Auto ads off. Set `ADSENSE_ENABLED=false` and rebuild to pause delivery while retaining verification.
+- Only after approval and consent configuration, set a numeric `ADSENSE_SLOT` and `ADSENSE_ENABLED=true` to allow a single manual placement on the homepage only. Leave Auto ads off. Set `ADSENSE_ENABLED=false` and rebuild to pause delivery while retaining verification.
 - A direct sponsor can instead use `SPONSOR_NAME` and an HTTPS `SPONSOR_URL`. This is a labelled text link. Do not mix it with ad serving.
 
 Run `npm run test:ads` with the browser dependencies installed. The test uses a disposable build and intercepts network requests. It checks simulated consent states, age restrictions, withdrawal, Global Privacy Control and placement on desktop and phone layouts. It never requests real ads.
