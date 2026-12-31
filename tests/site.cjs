@@ -65,7 +65,10 @@ for (const entry of fs.readdirSync(root,{recursive:true})) {
   assert.doesNotMatch(page, /<(?:iframe|script|img)\b[^>]*src="https?:/i);
 }
 assert.match(read('favorites/index.html'), /noindex/);
-for (const g of catalog) assert.ok(fs.existsSync(path.join(root,'assets/scene-'+g.i+'.webp')));
+for (const url of [...catalog.map(g=>g.url),'/daily-run/']) {
+  const page=read(url+'index.html');
+  assert.ok(page.includes('src="/motion.js"') && page.indexOf('/motion.js') < page.indexOf('/engine.js'),url);
+}
 for (const g of puzzles)
   assert.ok(WebAssembly.validate(fs.readFileSync(path.join(root,'vendor/sgt/'+g.id+'.wasm'))),g.id);
 console.log('Verified catalog, local links, artwork, player instructions and WebAssembly.');

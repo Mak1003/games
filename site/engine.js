@@ -302,15 +302,21 @@ function hit(why = 'Collision!', x = 360, y = 200, force = false) {
   popup(why, x, y, '#ff9b89');
   beep(115, 0.24);
 }
+// Scale only the backing store. Input and collisions stay in 720 × 400 units.
+if (window.ResizeObserver) {
+  new ResizeObserver(([entry]) => art.resize(entry.contentRect.width)).observe(canvas);
+}
 function render() {
+  art.begin();
   ctx.save();
   if (!reduced && flash > 0) {
-    ctx.translate(19 * flash * Math.sin(time * 128), 10 * flash * Math.cos(time * 100));
+    ctx.translate(360, 200);
+    ctx.scale(1 + flash * 0.094, 1 + flash * 0.094);
+    ctx.translate(-360 + 19 * flash * Math.sin(time * 128), -200 + 10 * flash * Math.cos(time * 100));
   }
   logic.draw();
   ctx.restore();
-  drawEffects();
-  if (flash > 0.14 && !reduced) rect(0, 0, 720, 400, '#ff284b33');
+  art.effectsLayer();
   missionHud();
   $('#points').textContent =
     points +
@@ -473,93 +479,6 @@ document.addEventListener('keydown', (e) => {
   else logic.key?.(e.key);
 });
 document.addEventListener('keyup', (e) => keys.delete(e.key));
-// Canvas drawing primitives and deterministic backgrounds
-function rect(x, y, w, h, c) {
-  ctx.fillStyle = c;
-  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-}
-function dot(x, y, r, c) {
-  ctx.fillStyle = c;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, T);
-  ctx.fill();
-}
-function poly(c, ...v) {
-  ctx.fillStyle = c;
-  ctx.beginPath();
-  for (let i = 0; i < v.length; i += 2) ctx.lineTo(v[i], v[i + 1]);
-  ctx.closePath();
-  ctx.fill();
-}
-function text(s, x, y, size = 25, c = 'white') {
-  ctx.fillStyle = c;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = 'bold ' + size + 'px DM, sans-serif';
-  ctx.fillText(s, x, y);
-}
-function sky(a, b) {
-  let g = ctx.createLinearGradient(0, 0, 0, 400);
-  g.addColorStop(0, a);
-  g.addColorStop(1, b);
-  rect(0, 0, 720, 400, g);
-}
-function stars() {
-  for (let i = 0; i < 80; i++)
-    rect((i * 257) % 720, (i * i * 17) % 400, 2 + (i % 3), 2 + (i % 3), '#ffffff99');
-}
-function sprite(rows, palette, x, y, k = 4) {
-  rows.forEach((row, j) =>
-    [...row].forEach((ch, i) => {
-      if (palette[ch]) rect(x + (i - row.length / 2) * k, y + (j - rows.length / 2) * k, k, k, palette[ch]);
-    }),
-  );
-}
-function face(x, y, color = '#c4fc5d') {
-  rect(x - 25, y - 9, 50, 23, color);
-  rect(x - 18, y - 17, 36, 10, color);
-  rect(x - 11, y - 5, 5, 9, '#11152a');
-  rect(x + 7, y - 5, 5, 9, '#11152a');
-  rect(x - 3, y + 5, 8, 3, '#11152a');
-}
-function car(x, y, w, color) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(w / 100, w / 100);
-  rect(-49, -9, 98, 25, '#151127');
-  for (let k of [-1, 1]) rect(k * 37 - 10, -6, 20, 25, '#080818');
-  poly(color, -47, -12, -33, -37, 33, -37, 47, -12);
-
-  rect(-38, -35, 76, 37, color);
-  poly('#181538', -35, -15, -28, -33, 28, -33, 35, -15);
-  for (let j = 0; j < 4; j++) rect(-28 - j, -31 + j * 4, 56 + j * 2, 1, '#7865c5');
-  rect(-49, -16, 98, 22, color);
-  rect(-44, -11, 88, 12, '#191738');
-  rect(-41, -9, 28, 7, '#ff3675');
-  rect(13, -9, 28, 7, '#ff3675');
-  rect(-9, -5, 18, 7, '#fff3a7');
-  rect(-48, -21, 96, 5, '#23152e');
-  rect(-47, -23, 94, 3, '#ffc4fe');
-  rect(-49, 4, 98, 3, '#0c0e29');
-  rect(-39, 10, 78, 2, '#f353ff');
-  for (let k of [-1, 1]) {
-    rect(26 * k - 14, -7, 28, 2, '#ffdfc1');
-    rect(26 * k - 14, -4, 28, 1, '#6b1c41');
-    rect(42 * k - 2, -25, 4, 9, '#14122f');
-    dot(k * 28, 11, 4, '#ad8ada');
-    dot(k * 28, 11, 2, '#090a19');
-  }
-  ctx.restore();
-}
-function star(x, y, r) {
-  let v = [];
-  for (let i = 0; i < 10; i++) {
-    let t = (i * T) / 10 - T / 4,
-      k = i % 2 ? r * 0.48 : r;
-    v.push(x + k * Math.cos(t), y + k * Math.sin(t));
-  }
-  poly('#ffdd50', ...v);
-}
 function cursorKey(index, k, cols, rows) {
   const dx = k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0,
     dy = k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0;
@@ -572,6 +491,7 @@ games[0] = () => {
     y = 300,
     v = 0,
     alt = 0,
+    rise = 0,
     platforms = [],
     vx = 0,
     from = 360;
@@ -640,6 +560,7 @@ games[0] = () => {
       }
       if (y < 153) {
         let d = 153 - y;
+        rise += d;
         alt += d;
         points += Math.floor(alt / 5);
         alt %= 5;
@@ -654,58 +575,7 @@ games[0] = () => {
       }
     },
     draw() {
-      scene(0.14, (360 - x) * 0.043, 7 * Math.sin(time * 0.7));
-      for (let p of platforms) {
-        if (p.gone) continue;
-        let l = p.x - width / 2;
-        rect(l + 6, p.y + 6, width - 12, 22, '#48283a');
-        rect(l + 14, p.y + 17, width - 28, 18, '#784336');
-        for (let i = 0; i < width - 20; i += 15) rect(l + 10 + i, p.y + 13, 8, 10, '#b46236');
-        rect(l - 2, p.y - 2, width + 4, 15, '#193449');
-        rect(l, p.y, width, 11, p.fragile ? '#ff5643' : p.moves ? '#34b3ff' : '#43b745');
-        rect(l, p.y, width, 5, p.fragile ? '#ffb562' : p.moves ? '#7dffff' : '#c6ff63');
-        if (p.spring) {
-          rect(p.x - 13, p.y - 10, 26, 8, '#ffd45c');
-          rect(p.x - 9, p.y - 15, 18, 5, '#ff8c19');
-        }
-        if (p.moves) text((p.fragile ? '! ' : '') + (p.right ? '→' : '←'), p.x, p.y + 20, 19);
-        if (p.coin) {
-          ctx.save();
-          ctx.translate(p.x, p.y - 35);
-          ctx.scale(0.28 + 0.72 * Math.abs(Math.cos(time * 4 + p.phase)), 1);
-          dot(0, 0, 15, '#ae5407');
-          dot(0, -1, 13, '#ffca16');
-          dot(0, -2, 10, '#ffed56');
-          rect(-2, -8, 5, 13, '#ff9417');
-          ctx.restore();
-        }
-      }
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(direction() * 0.16);
-      ctx.translate(-x, -y);
-      if (v < 0)
-        for (let d of [-1, 1]) {
-          rect(x + 13 * d - 4, y + 14, 8, 16 + Math.sin(time * 45) * 7, '#ff962e');
-          rect(x + 13 * d - 2, y + 16, 4, 9, '#fef076');
-        }
-      sprite(
-        [
-          '..wwwww..',
-          '.wwwwwww.',
-          'wwbbbbbww',
-          'wbbcbbc bw'.replace(' ', ''),
-          'owbbbbbwo',
-          'owwwwwwwo',
-          '.wwcccww.',
-          '.ww...ww.',
-        ],
-        { w: 'white', c: '#4bfdff', b: '#131846', o: '#ff8c19' },
-        x,
-        y,
-        5,
-      );
-      ctx.restore();
+      art.climbScene(x, y, v, platforms, width, direction(), rise);
     },
   };
 };
@@ -719,6 +589,7 @@ function board(memory) {
     N = cols * rows,
     L = (720 - cols * w) / 2,
     U = (400 - rows * w) / 2;
+  const landings = Array(N).fill(-1);
   let drops = Array(N).fill(0),
     flips = Array(N).fill(0),
     peek = memory ? 2.2 - 0.36 * tier : 0;
@@ -843,13 +714,19 @@ function board(memory) {
     },
     tick(dt) {
       if (memory && !mix && peek > 0) levelStarted += dt;
+      const hiding = peek > 0 && peek <= dt;
       peek -= dt;
       for (let i = 0; i < N; i++) {
+        if (drops[i] > 0 && drops[i] <= dt * 1750) landings[i] = time;
         drops[i] = Math.max(0, drops[i] - dt * 1750);
-        flips[i] = Math.max(0, flips[i] - dt);
+        // A negative flip opens the back from its edge without extending the peek.
+        if (hiding && !up.includes(i)) flips[i] = -0.08;
+        else if (flips[i] < 0) flips[i] = Math.min(0, flips[i] + dt);
+        else flips[i] = Math.max(0, flips[i] - dt);
       }
       if (wait > 0 && (wait -= dt) <= 0 && memory) {
         if (a[up[0]] === a[up[1]]) up.forEach((i) => (a[i] = -1));
+        else up.forEach((i) => (flips[i] = -0.08));
         up = [];
         if (a.every((n) => n === -1)) {
           score(100);
@@ -858,51 +735,7 @@ function board(memory) {
       }
     },
     draw() {
-      scene(0.31);
-      a.forEach((v, i) => {
-        let x = L + ((i % cols) + 0.5) * w,
-          y = U + (Math.floor(i / cols) + 0.5) * w;
-        if (focus && cursor === i) rect(x - w / 2, y - w / 2, w, w, '#c4ff69');
-        rect(x - w / 2 + 2, y - w / 2 + 2, w - 4, w - 4, memory && v >= 0 ? '#175882ed' : '#201839dc');
-        if (memory) {
-          if ((peek > 0 || up.includes(i)) && v >= 0) {
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.scale(Math.abs(Math.cos(flips[i] * 19.63)), 1);
-            ctx.translate(-x, -y);
-            text(['🐙', '🐚', '🐬', '🦀', '🐳', '🐠', '🐋', '🐡', '🐟', '🦑', '🦐', '🐢'][v], x, y, 45);
-            ctx.restore();
-          } else if (v >= 0) {
-            y += Math.sin(time * 3 + i) * 3;
-            dot(x, y - 4, 21, '#53e0dc');
-            for (let t = -1; t <= 1; t++) rect(x + 12 * t - 3, y + 9, 7, 12, '#53e0dc');
-            rect(x - 10, y - 5, 4, 7, '#092941');
-            rect(x + 6, y - 5, 4, 7, '#092941');
-          }
-        } else {
-          let c = colors[v];
-          ctx.save();
-          ctx.translate(x, y - drops[i]);
-          ctx.rotate([0, 0.15, 0.4, 0.77, 0, 0, 0][v]);
-          if (v === BOMB) {
-            dot(0, 3, 21, '#11152a');
-            rect(-3, -26, 6, 10, '#ffbd29');
-            dot(0, -27, 5, '#ff6249');
-            text('3x3', 0, 4, 15);
-          } else if (v === STAR) {
-            dot(0, 0, 25, '#ffffff');
-            star(0, 0, 21);
-          } else if (v === 4) dot(0, 0, 23, c);
-          else if (v === 1) star(0, 0, 26);
-          else poly(c, -24, -7, -13, -21, 13, -21, 24, -7, 0, 24);
-          if (v < BOMB) {
-            poly('#ffffff75', -15, -7, -8, -16, 6, -16, -2, -7);
-            poly('#240e6250', 2, 17, 6, -4, 17, -4);
-          }
-          ctx.restore();
-        }
-      });
-      if (peek > 0) rect(0, 393, Math.min(720, (720 * peek) / (2.2 - 0.36 * tier)), 7, '#baff55');
+      art.boardScene(memory, a, cols, rows, L, U, w, drops, flips, up, peek, focus, cursor, landings);
     },
   };
 }
@@ -954,9 +787,9 @@ games[2] = () => {
           p.done = true;
           if (p.margin < 14) {
             score(20);
-            popup('Close one! +20', 170, y - 60, '#ffd45c');
+            popup('Close one! +20', 175, y - 97, '#ffd45c');
           }
-          succeed(40, 120, y - 42);
+          succeed(40, 124, y - 66);
         }
       }
       obstacles = obstacles.filter((p) => p.x > -50);
@@ -965,41 +798,13 @@ games[2] = () => {
         if (!s.got && Math.abs(s.x - 118) < 30 && Math.abs(s.y - (y - 30)) < 40) {
           s.got = true;
           score(60);
-          popup('Scroll +60', 160, s.y, '#85e5ff');
+          popup('Scroll +60', 338, s.y - 33, '#85e5ff');
         }
       }
       scrolls = scrolls.filter((s) => !s.got && s.x > -30);
     },
     draw() {
-      scene(0.2, -20 * Math.sin(time * 0.18));
-      for (let i = 0; i < 24; i++) {
-        let x = 740 - ((i * 139 + time * (120 + i * 3)) % 770),
-          y = 30 + ((i * 83) % 238) + Math.sin(time * 3 + i) * 15;
-        poly(i % 2 ? '#edfe8a' : '#5dde6c', x - 8, y - 2, x + 6, y - 5, x, y + 2);
-      }
-      rect(0, 290, 720, 110, '#112d35');
-      rect(0, 290, 720, 9, '#80da6a');
-      for (let i = 0; i < 35; i++)
-        rect(728 - ((i * 59 + groundTravel) % 758), 300 + ((i * 11) % 88), 27, 5, '#235254');
-      for (let p of obstacles) {
-        rect(p.x - 19, 290 - p.h, 38, p.h, '#474258');
-        rect(p.x - 24, 285 - p.h, 48, 11, '#99829f');
-        rect(p.x - 8, 307 - p.h, 16, 15, '#ff6847');
-        if (p.h > 100) text('↑↑', p.x, 265, 19, '#fff993');
-      }
-      for (const s of scrolls) {
-        rect(s.x - 13, s.y - 9, 26, 18, '#fff3cd');
-        rect(s.x - 17, s.y - 12, 6, 24, '#ff6847');
-        rect(s.x + 11, s.y - 12, 6, 24, '#ff6847');
-      }
-      rect(92, y - 32, 36, 23, '#161526');
-      let stride = jumps ? 9 : Math.sin(time * 27) * 12;
-      rect(99 + stride, y - 10, 15, 10, '#171629');
-      rect(120 - stride, y - 10, 14, 10, '#171629');
-      dot(118, y - 45, 27, '#141526');
-      poly('#fff', 117, y - 44, 138, y - 47, 136, y - 39, 122, y - 39);
-      rect(89, y - 57, 55, 8, '#ff324d');
-      poly('#ed2445', 97, y - 55, 44, y - 72 + Math.sin(time * 20) * 10, 55, y - 56, 95, y - 45);
+      art.shadow(y, v, jumps, groundTravel, obstacles, scrolls);
     },
   };
 };
@@ -1054,32 +859,7 @@ games[3] = () => {
       walls = walls.filter((w) => w.x > -50);
     },
     draw() {
-      scene(0.1, 20 * Math.cos(time * 0.33));
-      for (let i = 0; i < trail.length; i++) {
-        let r = 9 - i * 0.32;
-        dot(136 - i * 5, trail[i], r, '#fff7');
-      }
-      for (let w of walls) if (w.ring) mark(w.x, w.ring, 17, '#ffdd50', 5);
-      for (let w of walls)
-        for (let d of [-1, 1]) {
-          let edge = w.gap + d * opening;
-          rect(w.x - 26, edge, 52, d * 400, '#983e3a');
-          rect(w.x - 19, edge, 14, d * 400, '#e4713f');
-          rect(w.x - 32, edge, 64, d * 15, '#ffae48');
-          rect(w.x - 30, edge, 60, d * 4, '#fff5ae');
-          dot(w.x - 28, edge, 6 + Math.sin(time * 7) * 1.5, '#ff4942');
-        }
-      ctx.save();
-      ctx.translate(155, y);
-      ctx.rotate(clamp(v / 700, -0.45, 0.5));
-      rect(-58, -3, 36, 5, '#fff8');
-      rect(-29, -14, 10, 21, '#b41e39');
-      dot(2, -8, 11, '#263459');
-      rect(-26, -7, 53, 17, '#f02643');
-      rect(-11, 4, 23, 10, '#ffb823');
-      let prop = 6 + Math.abs(Math.cos(time * 28)) * 15;
-      rect(26, -prop, 4, prop * 2, '#fff');
-      ctx.restore();
+      art.canyon(y, v, walls, opening, trail);
     },
   };
 };
@@ -1091,10 +871,10 @@ games[4] = () => {
     angle = 0,
     band = 0.105 - tier * 0.012,
     net = 0,
-    flight = 0,
     success = false,
     streak = 0,
     ball = null;
+  const flightPath = [];
   const G = 700,
     FLY = 1.3,
     R0 = 24;
@@ -1129,7 +909,7 @@ games[4] = () => {
           made: false,
           touched: false,
         };
-        flight = 1;
+        flightPath.length = 0;
         beep(350);
       }
     },
@@ -1152,7 +932,12 @@ games[4] = () => {
           if (!ball.made && oldY < 141 && ball.y >= 141 && ball.x > 535 && ball.x < 603) {
             ball.made = true;
             net = 1;
+            burst(ball.x, 141, '#ffbc49', 9);
           }
+        }
+        if (!reduced) {
+          flightPath.push({ x: ball.x, y: ball.y });
+          if (flightPath.length > 12) flightPath.shift();
         }
         ball.age += dt;
         if (ball.y > 330 || ball.x > 760 || ball.age > 3) {
@@ -1165,7 +950,6 @@ games[4] = () => {
           base = 0.2 + rnd() * 0.6;
           goal = base;
           ball = null;
-          flight = 0;
         }
       } else {
         band = 0.105 - tempo * 0.011;
@@ -1175,29 +959,7 @@ games[4] = () => {
       }
     },
     draw() {
-      scene(0.17);
-      rect(80, 286, 560, 77, '#0c0e24ca');
-      rect(605, 68, 12, 87, '#fdfbfc');
-      rect(15, 16, 180, 46, '#151330cc');
-      rect(620, 96, 10, 159, '#251e44');
-      rect(605, 55, 10, 100, '#ebe0fb');
-      for (let i = 0; i < 6; i++) rect(545 + i * 11 + net * 5, 143, 3, 40 + net * 27, '#fffd');
-      rect(531, 137, 80, 8, '#f54f37');
-      const x = ball ? ball.x : 123,
-        y = ball ? ball.y : 211,
-        t = ball ? ball.age : 0;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(t * 9);
-      dot(0, 0, 24, '#692732');
-      dot(0, 0, 21, '#ff7b2f');
-      rect(-21, -2, 42, 4, '#682431');
-      rect(-2, -21, 4, 42, '#682431');
-      ctx.restore();
-      text('STREAK  ' + streak, 106, 42, 20);
-      rect(100, 315, 520, 22, '#100f2d');
-      rect(100 + 520 * (goal - band), 315, 1040 * band, 22, '#baff55');
-      rect(96 + pos * 520, 305, 8, 42, 'white');
+      art.hoops(ball, net, pos, goal, band, streak, flightPath);
     },
   };
 };
@@ -1250,7 +1012,8 @@ games[5] = () => {
       let left = Math.max(x, prev.x);
       const top = 330 - 30 * layers.length;
       bounce = 1;
-      if (w - overlap < 17 - tier * 2) {
+      const perfect = w - overlap < 17 - tier * 2;
+      if (perfect) {
         w = Math.min(240, w + 10);
         left = clamp(prev.x - 5, 0, 720 - w);
         const golden = (progress + 1) % 5 === 0;
@@ -1266,35 +1029,14 @@ games[5] = () => {
         w = overlap;
         succeed(25, left + w / 2, top);
       }
-      layers.push({ x: left, w });
+      const hue = progress % 5 === 0 && perfect ? 3 : progress % 3;
+      layers.push({ x: left, w, hue });
       if (layers.length > 9) layers.shift();
       dir *= -1;
       x = dir > 0 ? 0 : 720 - w;
     },
     draw() {
-      scene(0.13, 0, 6 * Math.sin(time * 0.32));
-      if (chip) {
-        ctx.save();
-        ctx.translate(chip.x + chip.w / 2, chip.y);
-        ctx.rotate(chip.v * 0.006);
-        rect(-chip.w / 2, 0, chip.w, 25, '#a3e84b');
-        ctx.restore();
-      }
-      rect(0, 361, 720, 39, '#377965');
-      layers.forEach((p, i) => {
-        rect(p.x, 330 - i * 30, p.w, 30, '#267d78');
-        rect(p.x, 330 - i * 30, p.w, 24, i % 2 ? '#48e1a9' : '#81d96e');
-        rect(p.x, 330 - i * 30, p.w, 5, '#d1fc98');
-      });
-      let y = 330 - 30 * layers.length;
-      rect(x, y, w, 30, '#84bc31');
-      rect(x, y, w, 22, '#c2ff56');
-      ctx.save();
-      ctx.translate(x + w / 2, y - 15);
-      ctx.scale(1 + bounce * 0.23, 1 - bounce * 0.3);
-      face(0, 0);
-      poly('#ffbd29', -14, -18, -16, -32, -6, -24, 0, -34, 7, -24, 16, -32, 14, -18);
-      ctx.restore();
+      art.slime(x, w, layers, chip, bounce, dir);
     },
   };
 };
@@ -1350,49 +1092,13 @@ games[6] = () => {
       }
     },
     draw() {
-      scene(0.05);
-      for (let y = -8; y < 408; y += 4) {
-        let c = path(dist + 325 - y);
-        rect(c - 147, y, 294, 5, '#c68950');
-        rect(c - 118, y, 236, 5, '#e9b66a');
-        if (Math.floor((dist - y) / 27) % 2) for (let s of [-1, 1]) rect(c + 134 * s, y, 6, 5, 'white');
-      }
-      for (let p of tracks) for (let d of [-26, 26]) rect(p.x + d, 335 + dist - p.dist, 10, 6, '#79452787');
-      for (const it of items) {
-        const iy = 325 + dist - it.s;
-        if (it.rock) {
-          dot(it.x, iy, 19, '#4a4458');
-          dot(it.x - 5, iy - 6, 9, '#817a94');
-        } else if (!it.hit) {
-          dot(it.x, iy, 11, '#ae5407');
-          dot(it.x, iy, 8, '#ffe04a');
-        }
-      }
-      for (let s = next - 213; s < dist + 400; s += 213)
-        for (let d of [-1, 1]) {
-          let cx = path(s) + gate * d,
-            cy = 325 + dist - s;
-          rect(cx - 3, cy - 42, 6, 44, '#283149');
-          rect(cx - 3, cy - 45, d * 34, 23, '#ff3750');
-          rect(cx - 3, cy - 30, d * 34, 6, 'white');
-        }
-      for (let i = 0; i < 12; i++) {
-        let tx = i % 2 ? 32 : 682,
-          ty = ((i * 67 + dist) % 460) - 40;
-        poly('#205751', tx - 34, ty + 36, tx, ty - 35, tx + 34, ty + 36);
-        poly('#f7f9ff', tx - 23, ty + 4, tx, ty - 35, tx + 23, ty + 4);
-      }
-      ctx.save();
-      ctx.translate(x, 325);
-      ctx.rotate(velocity / 1750);
-      car(0, 0, 78, '#ffcf34');
-      ctx.restore();
+      art.alpine(x, velocity, dist, path, tracks, items, next, gate, off);
     },
   };
 };
 // Ramen Rush
 games[7] = () => {
-  const items = ['🥚', '🍄', '🌽', '🍤'];
+  let tosses = [];
   let order,
     step,
     bins = [0, 1, 2, 3],
@@ -1416,6 +1122,10 @@ games[7] = () => {
     tapTime = 0.17;
     if (order[step] === bins[i]) {
       score(10);
+      if (!reduced) {
+        const to = 360 + (step - (order.length - 1) / 2) * 80;
+        tosses.push({ x: 139 + i * 146, to, item: bins[i], start: time });
+      }
       step++;
       if (step === order.length) {
         const tip = Math.round((40 * patience) / allowed);
@@ -1431,6 +1141,7 @@ games[7] = () => {
   }
   return {
     tick(dt) {
+      if (tosses.length) tosses = tosses.filter((t) => time - t.start < 0.2);
       tapTime = Math.max(0, tapTime - dt);
       if ((patience -= dt) <= 0) {
         hit('Customer left!', 360, 95, true);
@@ -1444,28 +1155,13 @@ games[7] = () => {
       if (y > 246 && y < 370 && x > 68 && x < 652) choose(Math.floor((x - 68) / 146));
     },
     draw() {
-      scene(0.22);
-      text('🐱', 360, 60 + 6 * Math.sin(time * 5), 76);
-      for (let j = 0; j < 5; j++)
-        dot(294 + j * 36 + 8 * Math.sin(time * 4 + j), 93 - ((time * 68 + j * 23) % 108), 4 + j, '#fff5');
-      rect(64, 100, 592, 109, '#fff3cd');
-      rect(64, 214, (592 * Math.max(0, patience)) / allowed, 9, patience / allowed > 0.35 ? '#baff55' : '#ff5643');
-      order.forEach((v, i) => {
-        let x = 360 + (i - (order.length - 1) / 2) * 80;
-        if (i === step) rect(x - 36, 116, 72, 76, '#ffc461');
-        text(i < step ? '✓' : items[v], x, 153, 47, '#279c64');
-      });
-      bins.forEach((item, i) => {
-        let v = items[item];
-        rect(72 + i * 146, 250, 135, 119, pressed === i && tapTime > 0 ? '#b56031' : '#341f2d');
-        text(v, 139 + i * 146, 295 - (pressed === i ? tapTime * 64 : 0), 55);
-        text(i + 1, 139 + i * 146, 347, 20);
-      });
+      art.ramen(order, step, bins, pressed, tapTime, Math.max(0, patience) / allowed, tosses);
     },
   };
 };
 // Orbit Flip
 games[8] = () => {
+  const wake = [];
   let angle = 0,
     ring = 0,
     next = 1,
@@ -1480,6 +1176,10 @@ games[8] = () => {
       beep(350);
     },
     tick(dt) {
+      if (!reduced) {
+        wake.push({ x: 360 + radius * Math.cos(angle), y: 200 + radius * Math.sin(angle) });
+        if (wake.length > 16) wake.shift();
+      }
       radius += (109 + 66 * ring - radius) * 0.5;
       angle += (1.98 + tempo * 0.27) * dt;
       while (next < angle + 5.95) {
@@ -1506,49 +1206,7 @@ games[8] = () => {
       }
     },
     draw() {
-      scene(0.23);
-      ctx.save();
-      ctx.translate(360, 200);
-      ctx.rotate(time * 0.32);
-      ctx.translate(-360, -200);
-      dot(360, 200, 62, '#6540c8');
-      dot(347, 185, 45, '#9969ff');
-      dot(336, 167, 11, '#b897ff');
-      ctx.strokeStyle = '#c9b8f8';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.ellipse(360, 200, 85, 22, 0.35, 0, Math.PI);
-      ctx.stroke();
-      ctx.restore();
-      for (let i = 0; i < 2; i++) {
-        let r = 109 + 66 * i;
-        ctx.beginPath();
-        ctx.arc(360, 200, r, 0, T);
-        ctx.strokeStyle = '#a794e9';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        for (let o of objects) {
-          let x = 360 + r * Math.cos(o.a),
-            y = 200 + r * Math.sin(o.a);
-          if (o.r === i) {
-            if (o === objects[0]) mark(x, y, 22 + 2 * Math.sin(time * 12), '#baff55');
-            if (o.gift) mark(x, y, 27, '#85e5ff', 4);
-            star(x, y, 17);
-          } else {
-            dot(x, y, 17, '#ba6577');
-            dot(x - 4, y - 3, 10, '#713652');
-            dot(x + 8, y + 7, 4, '#79344f');
-          }
-        }
-      }
-      ctx.translate(360, 200);
-      ctx.rotate(angle);
-      ctx.translate(radius, 0);
-      poly('#ff813e', -6, -14, 0, -32 + 6 * Math.sin(time * 52), 6, -14);
-      rect(-12, -14, 24, 8, '#ff3545');
-      poly('white', -9, -12, 9, -12, 6, 8, 0, 18, -6, 8);
-      dot(0, 0, 5, '#549bff');
-      if (shield) mark(0, 0, 28, '#85e5ff', 3);
+      art.orbit(angle, radius, objects, shield, wake);
     },
   };
 };
@@ -1563,6 +1221,7 @@ games[10] = () => {
     status = '',
     spot = 0,
     axis = 0,
+    impact,
     locked = false,
     dive = 0,
     from = 360,
@@ -1607,6 +1266,7 @@ games[10] = () => {
         keeper = 360 + 212 * Math.sin(keeperPhase);
       }
       if (ball > 0 && (ball -= dt * 2.6) <= 0) {
+        impact = { x, y };
         // Only the drawn body and arms can stop the ball.
         const dx = Math.abs(x - keeper),
           saved = (dx < 108 && y > 104 && y < 168) || (dx < 42 && y > 70);
@@ -1624,42 +1284,7 @@ games[10] = () => {
       }
     },
     draw() {
-      scene(0.26);
-      rect(244, 0, 232, 45, '#121425aa');
-      rect(83, 50, 554, 194, '#18243eab');
-      for (let i = 0; i < 23; i++) rect(85 + 25 * i, 50, 2, 194, '#fff4');
-      for (let i = 0; i < 8; i++) rect(85, 60 + i * 25, 548, 2, '#fff4');
-      rect(80, 46, 560, 9, 'white');
-      rect(80, 46, 9, 204, 'white');
-      rect(631, 46, 9, 204, 'white');
-      if (!ball) {
-        dot(tx(), ty(), size, '#baff5544');
-        mark(tx(), ty(), size, '#bbff55', 5);
-        mark(tx(), ty(), size * 0.5, '#ffffffc9');
-        dot(tx(), ty(), 5, '#ecff93');
-      }
-      rect(keeper - 26, 108, 52, 112, '#ff951c');
-      rect(keeper - 91, 125, 182, 20, '#ffd81c');
-      face(keeper, 96, '#f6b695');
-      for (let d of [-1, 1]) {
-        rect(keeper + d * 90 - 12, 119, 24, 33, 'white');
-        rect(keeper + d * 16 - 8, 212, 16, 31, '#141c37');
-      }
-      let t = ball > 0 ? 1 - ball : 0;
-      if (!ball) {
-        ctx.strokeStyle = '#ecff93';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(x, y, 15, 0, T);
-        ctx.stroke();
-      }
-      ctx.save();
-      ctx.translate(360 + (x - 360) * t, 335 + (y - 335) * t - 36 * Math.sin(t * Math.PI));
-      ctx.rotate(t * 7);
-      text('⚽', 0, 0, 65 - t * 35);
-      ctx.restore();
-      text(status, 360, 24, 23);
-      text('Streak ' + streak, 85, 360, 20);
+      art.goalScene(x, y, ball, keeper, dive, status, rest, tx(), ty(), size, streak, impact);
     },
   };
 };
@@ -1743,89 +1368,7 @@ games[11] = () => {
       traffic = traffic.filter((w) => w.z < 1.64);
     },
     draw() {
-      scene(0.02, (1 - carX) * 9);
-      const road = ctx.createLinearGradient(0, 165, 0, 400);
-      road.addColorStop(0, '#b13bad');
-      road.addColorStop(0.25, '#42226d');
-      road.addColorStop(1, '#191031');
-      poly(road, 311, 165, 409, 165, 740, 400, -20, 400);
-      for (let side of [-1, 1]) {
-        poly(
-          '#ff39c8',
-          360 + side * 48,
-          165,
-          360 + side * 52,
-          165,
-          360 + side * 399,
-          400,
-          360 + side * 377,
-          400,
-        );
-        for (let i = 0; i < 11; i++) {
-          let z = ((scroll * 0.77 + i / 11) % 1) ** 1.7 * 1.43;
-          let [x, y] = projection(1 + side * 0.5, z);
-          poly(
-            '#e9caff',
-            x,
-            y,
-            x + 4 * z,
-            y,
-            x + 4 * z + side * z * 10,
-            y + z * 19,
-            x + side * z * 10,
-            y + z * 19,
-          );
-          let bx = 360 + side * (49 + z * 241);
-          rect(bx - 2 * z, y - 39 * z, 6 * z, 39 * z, '#130e38');
-          rect(bx - 2 * z, y - 39 * z, 5 * z, 21 * z, '#71fffb');
-        }
-      }
-      for (let w of [...traffic].reverse()) {
-        const [gx, gy] = projection(w.safe, w.z);
-        const size = 17 + w.z * 34;
-        if (w.pickup) {
-          dot(gx, gy - 14 * w.z, 4 + 12 * w.z, w.pickup === 'shield' ? '#85e5ff' : '#ffdd50');
-        }
-        // From level 3 the safe-lane arrows fade out as the wave gets close.
-        if (!w.done && (tier < 2 || w.z < 0.45)) {
-          ctx.save();
-          ctx.strokeStyle = '#72ffff';
-          ctx.lineWidth = 2 + w.z * 3;
-          ctx.shadowColor = '#36f7ff';
-          ctx.shadowBlur = 11;
-          for (let d of [0, 8]) {
-            ctx.beginPath();
-            ctx.moveTo(gx - size * 0.55, gy + d + 7);
-            ctx.lineTo(gx, gy + d);
-            ctx.lineTo(gx + size * 0.55, gy + d + 7);
-            ctx.stroke();
-          }
-          ctx.restore();
-        }
-        for (let p of w.cars) {
-          const [x, y] = projection(drift(p, w), w.z);
-          car(x, y, 20 + w.z * 90, p.color);
-          if (p.from !== p.end && w.z < 0.62) {
-            const left = p.end < p.from;
-            rect(x - 23, y - 59, 46, 32, '#26153be0');
-            text(left ? '←' : '→', x, y - 45, 31, '#ffd45c');
-          }
-        }
-      }
-      let [x, y] = projection(carX, 1),
-        lean = lane - carX;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(lean * 0.15);
-      for (let d of [-1, 1]) {
-        const glow = ctx.createLinearGradient(0, 10, 0, 64);
-        glow.addColorStop(0, '#ff2aafdd');
-        glow.addColorStop(1, '#6d00fa00');
-        poly(glow, d * 56, 8, d * 21, 8, d * 26 - lean * 86, 70, d * 86 - lean * 86, 70);
-      }
-      if (shield) mark(0, -10, 82, '#85e5ff', 4);
-      if (hurt <= 0 || Math.floor(time * 14) % 2 === 0) car(0, Math.sin(time * 30) * 1.2, 136, '#935bff');
-      ctx.restore();
+      art.racing(scroll, lane, carX, traffic, shield, projection, drift);
     },
   };
 };

@@ -95,7 +95,7 @@ function page(path,title,description,body,g,article){
   if(path==='/') schema.isPartOf={'@type':'WebSite',name:'PlayingMonkey',alternateName:'Playing Monkey',url:origin+'/'};
   if(list) schema.mainEntity={'@type':'ItemList',numberOfItems:list.length,
     itemListElement:list.map((game,i)=>({'@type':'ListItem',position:i+1,name:game.name,url:origin+game.url}))};
-  const scripts=g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['runner','levels','engine']:[];
+  const scripts=g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['motion','runner','levels','engine']:[];
   const css=g?.group||g?.engine?`<link rel="stylesheet" href="/${scripts[0]}.css">`:'';
   const placement=path==='/' ? partner : '';
   const missing=path==='/404.html';

@@ -16,7 +16,6 @@ const missions = [
 ];
 const difficulties = ['Ignition', 'Overdrive', 'Chaos', 'Brutal', 'Rage Mode'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sceneCache = {};
 let startTier = 0,
   lap = 0,
   levelStarted = 0,
@@ -31,6 +30,7 @@ let startTier = 0,
   reason = '',
   remaining = 0,
   particles = [],
+  ripples = [],
   feedback = [],
   flash = 0,
   stageRecord;
@@ -98,14 +98,7 @@ function resetMission() {
   reason = '';
   particles = [];
   feedback = [];
-  if (!sceneCache[game.i]) {
-    let img = new Image();
-    img.onload = () => {
-      if (mode === 'waiting' && sceneCache[game.i] === img) render();
-    };
-    img.src = '/assets/scene-' + game.i + '.webp';
-    sceneCache[game.i] = img;
-  }
+  ripples = [];
   $('#objective').hidden = !!mix;
 }
 function describe() {
@@ -199,16 +192,31 @@ function succeed(n, x, y, word = '', units = 1) {
   if (word || units) popup(word || '+' + n, x, y);
 }
 function popup(word, x, y, color = '#e5ff9e') {
-  feedback.push({ word, x: clamp(x, 75, 645), y: clamp(y - 15, 55, 363), color, t: 0.62 });
+  x = clamp(x, 85, 635);
+  y = clamp(y - 15, 55, 363);
+  // Avoid stacking the base score, bonus and combo on top of one another.
+  for (const dy of [0, -30, 30, -60, 60, -90, 90]) {
+    const row = y + dy;
+    if (row < 44 || row > 378) continue;
+    if (feedback.every((f) => Math.abs(f.x - x) > 160 || Math.abs(f.y - row) >= 27)) {
+      y = row;
+      break;
+    }
+  }
+  feedback.push({ word, x, y, color, t: 0.62 });
 }
 function burst(x, y, color, count = 14) {
   if (reduced) return;
+  if (count >= 9) ripples.push({ x, y, color, t: 0.29 });
+  // Bound overlapping bursts when a colour star clears many gems.
+  if (particles.length + count > 128) particles.splice(0, particles.length + count - 128);
   for (let i = 0; i < count; i++) {
     const a = (T * i) / count,
       s = 50 + (i % 5) * 32;
     particles.push({
       x,
       y,
+      spark: i % 4 === 0,
       dx: Math.cos(a) * s,
       dy: Math.sin(a) * s - 64,
       c: i % 3 ? color : '#fff',
@@ -217,6 +225,7 @@ function burst(x, y, color, count = 14) {
   }
 }
 function effects(dt) {
+  if (ripples.length) ripples = ripples.filter((p) => (p.t -= dt) > 0);
   flash = Math.max(0, flash - dt);
   for (const p of particles) {
     p.t -= dt;
@@ -230,36 +239,6 @@ function effects(dt) {
     if (!reduced) f.y -= 48 * dt;
   }
   feedback = feedback.filter((f) => f.t > 0);
-}
-function drawEffects() {
-  ctx.save();
-  for (const p of particles) {
-    ctx.globalAlpha = Math.min(1, p.t * 5);
-    rect(p.x, p.y, 5, 5, p.c);
-  }
-  for (const f of feedback) {
-    ctx.globalAlpha = Math.min(1, f.t * 5);
-    ctx.shadowColor = '#070a16';
-    ctx.shadowBlur = 5;
-    text(f.word, f.x, f.y + 2, 22, '#101326');
-    text(f.word, f.x, f.y, 22, f.color);
-  }
-  ctx.restore();
-}
-function scene(dark = 0.2, dx = 0, dy = 0) {
-  const im = sceneCache[game.i];
-  if (im?.naturalWidth) {
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(im, -22 + dx, -10 + dy, 764, 420);
-  } else sky('#351d58', '#665e99');
-  rect(0, 0, 720, 400, 'rgba(10,8,29,' + dark + ')');
-}
-function mark(x, y, r, c, width = 3) {
-  ctx.strokeStyle = c;
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, T);
-  ctx.stroke();
 }
 function launchSolo() {
   stageRecord = recordFor(climb ? 'climb' : ids[0]);

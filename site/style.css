@@ -133,12 +133,18 @@ dialog input,select{padding:10px;width:100%;border:1px solid #484961;border-radi
 .hud{gap:13px;padding:8px 16px;background:#171822;font-weight:bold}
 .hud button{min-height:34px;min-width:32px}
 #remain{margin-left:auto}
-#points{color:var(--lime)}
+#points{color:var(--lime);font-variant-numeric:tabular-nums}
 #objective{position:relative;background:#232633;padding:11px 16px;display:flex;align-items:center;gap:14px;font-size:15px}
 #objective b,#objective.levelUp{color:var(--lime)}
 #objective em{margin-left:auto;font-style:normal}
 #objective i{background:var(--lime);position:absolute;left:0;bottom:0;height:3px}
 .danger #objective i{background:#ff527b}
+@media (prefers-reduced-motion:no-preference){
+ #objective.levelUp{animation:checkpoint .8s ease-out}
+ #objective.levelUp span{animation:checkpointTitle .35s ease-out}
+ @keyframes checkpoint{from{box-shadow:inset 0 -40px 34px -26px #baff555c}to{box-shadow:inset 0 0 0 transparent}}
+ @keyframes checkpointTitle{from{transform:translateY(5px);opacity:.5}to{transform:none;opacity:1}}
+}
 #stage canvas{display:block;width:100%;height:auto;outline:none;touch-action:none;user-select:none}
 #hint{text-align:center;padding:13px;color:#dedee8;font-size:15px}
 #overlay{position:absolute;inset:0;background:#0a0b19cf;backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:15px;gap:14px;overflow:auto}

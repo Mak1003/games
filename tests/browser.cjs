@@ -240,6 +240,20 @@ async function suite(browser,phone,set){
     await page.waitForFunction(()=>mode==='playing'&&time>0);
     if(phone)await hit('#pause');else await press('p');
     assert.equal(await page.evaluate(()=>mode),'paused');
+    const frame=await canvas.evaluate(el=>{
+      // Drawing extra frames must not advance the seeded challenge.
+      const random=rnd,before=[time,points,hp,progress,remaining];
+      rnd=()=>{throw Error('Rendering consumed course randomness')};
+      try{render();render()}finally{rnd=random}
+      const {width:w,height:h}=el;
+      const pixels=new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer);
+      const colors=new Set();
+      for(let i=0;i<pixels.length;i+=401)colors.add(pixels[i]);
+      return {w,h,colors:colors.size,before,after:[time,points,hp,progress,remaining]};
+    });
+    assert.deepEqual(frame.before,frame.after);
+    assert.ok(frame.w>=720 && frame.w<=1440 && frame.w*5===frame.h*9 && frame.colors>100,
+      'Missing or distorted arcade scene '+JSON.stringify(frame));
     await choose('Resume');
     await press('r');
     assert.equal(await page.evaluate(()=>mode),'playing');
