@@ -4,7 +4,7 @@
   const localStats=profile.onclick;
   const colours=['Lime','Lagoon','Candy','Sunset','Mango','Ice'];
   const monkey=n=>`<img class="pm-monkey pm-${n}" src="/assets/playing-monkey.svg" alt="">`;
-  const gameName=id=>library.find(game=>game.url==='/games/'+id+'/')?.name||id;
+  const gameName=id=>allGames.find(game=>game.url==='/games/'+id+'/')?.name||id;
   let page='profile',weekly=true,data={board:[]},busy=false,selected=0;
   const notices=playerNotices({profile,modal,gameName,accept:item=>load('accept',{name:item.name},'Friend added.',true)});
   let pendingPoll,pollTimer;

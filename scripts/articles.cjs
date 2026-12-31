@@ -95,15 +95,15 @@ const articles = [
   {
     slug:'games-with-friends', game:'crazy-eights', section:'Multiplayer',
     title:'Which game fits your group?',
-    summary:'Compare all 16 multiplayer games by group size, shared screens and how much you want to plan between turns.',
+    summary:'Compare 15 room games by group size, shared screens and how much you want to plan between turns.',
     body:`<h2>Three or four friends</h2>
-    <p>Eight games have more than two seats. For one device, pick Pass &amp; play. For separate devices, choose Online and create a private room. Set the group size before sharing the invite. Treat the link like a spare seat ticket. Anyone with it could take a spot.</p>
+    <p>Seven room games have more than two seats. For one device, pick Pass &amp; play. For separate devices, choose Online and create a private room. Set the group size before sharing the invite. Treat the link like a spare seat ticket. Anyone with it could take a spot.</p>
     <p><strong>For a first round, try ${play('snakes-and-ladders')}.</strong> Everyone rolls once per turn. You need the exact distance to 100, so even the last player has a reason to watch. Ask each player which number would be worst before rolling. A snake can punish a small roll more than an overshoot.</p>
     <p><strong>For a table that likes a comeback, choose ${play('memory-match')}.</strong> A match buys another turn. The board has only eight pairs, so remembering other players’ misses can turn the last few cards into a long scoring run. Everyone can watch a shared screen.</p>
     <p><strong>For players who like a choice after a roll, play ${play('ludo')}.</strong> Opening several pawns makes more rolls useful. Captures can undo a long journey. Give this one more time if everyone wants to finish all four pawns.</p>
     <p><strong>For separate screens, pick ${play('crazy-eights')}.</strong> Each player has a private hand. With one phone, pass it before revealing the next hand. With separate devices each player can plan their next suit while the others play.</p>
     <p>For short turns, try ${play('coconut-bank')}. After each successful roll, everyone can argue over whether to keep going. For a quieter table, choose ${play('market-mix')}. Keep an eye on who needs a third matching fruit before you pass up a low-priced one.</p>
-    <p>In ${play('island-rush')}, compare the value of an island with the routes it opens up. In ${play('last-lantern')}, try leaving four lanterns in a single row for the next person. In a duel you can force a win from there. With more players, someone else might get the final light.</p>
+    <p>In ${play('last-lantern')}, try leaving four lanterns in a single row for the next person. In a duel you can force a win from there. With more players, someone else might get the final light.</p>
     <h2>Two players on one screen</h2>
     <p>Try ${play('four-in-a-row')} if you want gravity to limit the choices. Switch to ${play('gomoku')} for a bigger search. You can place a stone on an open point without building a column underneath it. Both reward spotting threats that can win at either end.</p>
     <p>For a more tactical rematch, try ${play('checkers')} and look for forced jumps, or ${play('chess')} and compare which pieces defend a square before trading. If you prefer counting, choose ${play('reversi')} for corner control or ${play('dots-and-boxes')} to time a run of extra turns.</p>
@@ -144,7 +144,7 @@ const articles = [
     <p>Each round has a budget of twenty seconds. Lose your last heart eight seconds into the first game and the second begins early. You cannot spend those unused twelve seconds in the last round. Your score carries over, so staying alive gives you more chances to score.</p>
     <p>Imagine ${play('shadow-dash')} leads off. A low skim can add twenty points but a collision can cut the whole round short. On the first attempt, ignore risky scrolls and see how many gates you reach. On a replay, choose one gate to attack more aggressively and compare the result.</p>
     <h2>Make a challenge for two different strengths</h2>
-    <p>Choose Build your own. Pick a game each, then agree on a third that neither of you plays much. Try ${play('gem-rush')} for planning, ${play('rooftop-hoops')} for timing and ${play('ramen-rush')} for reading a moving task. Send the finished challenge link so both players start with the same order.</p>
+    <p>Choose Build your own. Pick a game each, then agree on a third that neither of you plays much. Try ${play('gem-rush')} for planning, ${play('slime-stack')} for timing and ${play('ramen-rush')} for reading a moving task. Send the finished challenge link so both players start with the same order.</p>
     <p>The shared pace is a friendly comparison. The browser records the score and it can be changed outside the game, so it is unsuitable for prizes or verified standings. For a live match with shared turns, choose a <a href="/guides/games-with-friends/">multiplayer game</a>.</p>`
   }
 ].map(a=>({...a,url:'/guides/'+a.slug+'/'}));

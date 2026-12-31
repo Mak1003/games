@@ -3,17 +3,17 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const {catalog, classics, puzzles, library, gamesByNumber} = require('../site/catalog');
+const {allGames,catalog, classics, puzzles, library, gamesByNumber} = require('../site/catalog');
 const root = path.resolve(__dirname, '../site');
 function read(name) { return fs.readFileSync(path.join(root, name), 'utf8'); }
-assert.deepEqual([catalog.length, classics.length, puzzles.length, library.length], [12,16,34,92]);
+assert.deepEqual([catalog.length, classics.length, puzzles.length, library.length], [12,15,34,98]);
 assert.equal(library.filter(g=>g.mini).length,30);
-assert.equal(classics.filter(g=>g.engine==='party').length,8);
+assert.equal(classics.filter(g=>g.engine==='party').length,7);
 assert.equal(new Set(library.map(g=>g.name)).size,library.length);
 assert.match(read('minis/LICENSE.txt'),/Permission is hereby granted/);
 assert.equal(new Set(library.map(g=>g.url)).size,library.length);
 const gameGrid = read('games/index.html');
-for (const g of catalog) {
+for (const g of catalog.filter(g=>!g.replacement)) {
   const thumb = fs.readFileSync(path.join(root,g.thumb));
   assert.equal(thumb.toString('ascii',8,12), 'WEBP', g.id);
   assert.ok(thumb.length < fs.statSync(path.join(root,g.pic)).size, g.id+' thumbnail should be smaller');
@@ -21,9 +21,9 @@ for (const g of catalog) {
 }
 const lessons=require('../scripts/lessons.cjs');
 const {articles,sudoku}=require('../scripts/articles.cjs');
-assert.deepEqual(Object.keys(lessons).sort(),library.map(g=>g.id).sort());
+assert.deepEqual(Object.keys(lessons).sort(),allGames.map(g=>g.id).sort());
 for(let part=0;part<4;part++)
-  assert.equal(new Set(Object.values(lessons).map(entry=>entry[part])).size,library.length);
+  assert.equal(new Set(Object.values(lessons).map(entry=>entry[part])).size,allGames.length);
 const hub=read('guides/index.html');
 for(const a of articles){
   assert.ok(hub.includes('href="'+a.url+'"'));
@@ -39,7 +39,7 @@ for(let i=0;i<9;i++){
     assert.equal(group.sort().join(''),'123456789');
   assert.ok([...sudoku[i]].every((d,j)=>d==='.' || d===solved[i][j]));
 }
-for (const [i,g] of library.entries()) {
+for (const [i,g] of allGames.entries()) {
   assert.equal(g.i, i<58 ? i : i+8, 'Preserve existing save IDs');
   assert.equal(gamesByNumber.get(g.i),g);
   const page = read(g.url+'index.html');
@@ -48,7 +48,17 @@ for (const [i,g] of library.entries()) {
   if(i<12) assert.equal(page.match(/<th scope="row">/g).length,5);
   for (const part of ['How to play '+g.name, g.controls, g.tips, '"@type":"VideoGame"'])
     assert.ok(page.includes(part), g.id+' missing '+part);
-  if(g.pack){
+  if(g.replacement){
+    assert.ok(!gameGrid.includes(g.url) && !read('index.html').includes(g.url));
+    assert.ok(page.includes('content="noindex"') && page.includes('/games/'+g.replacement+'/'));
+    continue;
+  }
+  if(g.partner){
+    assert.ok(read(g.pic).includes('<title>'+g.name+'</title>'));
+    assert.ok(page.includes('href="'+g.partner+'"') && page.includes('src="/partners/play.js"'));
+    assert.equal(page.includes('id="loadGuest"'),g.id!=='openfront');
+    assert.ok(!page.includes('src="/engine.js"'));
+  }else if(g.pack){
     const svg=read(g.pic);
     assert.ok(svg.startsWith('<svg ')&&svg.includes('<title>'+g.name+'</title>'));
     assert.doesNotMatch(svg,/NaN|Infinity|undefined|<script|href=/);

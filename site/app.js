@@ -57,7 +57,7 @@ $('#modal').onclick = (e) => {
   if (e.target === $('#modal')) $('#modal').close();
 };
 $('#profile').onclick = () => {
-  const scored = library.filter(g => g.i < 12 || g.mini);
+  const scored = allGames.filter(g => g.i < 12 || g.mini);
   const rows = scored.filter((g) => state.best[g.i] != null);
   dialog(`<h2>${ico('trophy', 25)} My stats</h2><p>Saved in this browser</p><br>
  <div class="stat">Rounds played <b>${Number(state.rounds)}</b></div><div class="stat">Games with scores <b>${rows.length} / ${scored.length}</b></div>
@@ -114,7 +114,7 @@ function filterSearch() {
     showGames(
       $('#results .grid'),
       library.filter((g) => ([g.name,g.cat,g.desc,g.group,g.genre,
-        g.mini?'mini games':'',g.duel?'online multiplayer 2 players':'solo',
+        g.mini?'mini games':'',g.partner ? g.players + (['Online','4v4'].includes(g.players)?' online multiplayer':'') + (g.players==='1–2 local'?' solo local multiplayer 2 players':'') : g.duel?'online multiplayer 2 players':'solo',
         g.engine==='party'?'3 players 4 players':''].join(' ')).toLowerCase().includes(term)),
     );
 }
@@ -150,7 +150,7 @@ if ($('#hero')) {
   weekly.href = url + '#practice';
   weekly.querySelector('strong').textContent = 'This week’s challenge';
   weekly.querySelector('span').textContent = name + ' · ' + exercise;
-  const games = [catalog[11], catalog[2], catalog[1], catalog[4]],
+  const games = [catalog[11], catalog[2], catalog[1], catalog[10]],
     dots = all('.dots button');
   let current = 0;
   function slide(i) {
@@ -192,7 +192,7 @@ if ($('#picks')) {
         $('#picks h2 span').textContent = i ? categories[i] + ' Games' : home ? 'Top Picks' : 'All Games';
         showGames($('#picks .grid'), !i && home ? pool.slice(0, 4) : pool);
         if (home) {
-          $('#reading').hidden = $('#collections').hidden = $('#classics').hidden = $('#more').hidden = $('#minis').hidden = $('.promo').hidden = !!i;
+          $('#partners').hidden = $('#reading').hidden = $('#collections').hidden = $('#classics').hidden = $('#more').hidden = $('#minis').hidden = $('.promo').hidden = !!i;
         }
       }),
   );

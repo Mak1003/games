@@ -14,7 +14,7 @@ function informationPages(page, {email, advertising, sponsor, analytics,preview}
   const ads=advertising
     ? 'The homepage loads Google’s advertising tag to check ad choices. Google receives network and browser information when the tag loads. With your permission, Google may use cookies and device identifiers to deliver and measure ads. We request teen-restricted ads for everyone, with interest-based advertising and remarketing disabled. To change permission, select <strong>Ad choices</strong> in the homepage footer when the permission service is available. Global Privacy Control blocks the Google ad tag. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses data</a>.'
     : sponsor ? 'A paid sponsor link appears on the site. If you visit the sponsor, its own privacy policy applies.'
-      : analytics ? 'This version shows no ads.' : 'This version serves games, artwork and fonts locally. It loads no third-party advertising or analytics scripts.';
+      : 'PlayingMonkey does not place ads on its pages in this version. External games may include ads.';
 
   page('/contact/', 'Contact us', 'Report a game problem, find help with saved progress or check how to send a privacy request.',
     intro('Player support','Contact us')+`
@@ -60,6 +60,9 @@ ${analytics?`<section id="analytics"><h2>Optional analytics</h2>
     <p>Choose <strong>Always off</strong> or turn analytics on to save your preference in this browser. A 24-hour reminder only postpones the question. Analytics stays off until you agree. Global Privacy Control blocks measurement. You can turn analytics off here at any time. This stops future measurement and removes the site’s GA4 cookies. It does not delete data already sent. <a href="https://policies.google.com/technologies/partner-sites">How Google uses data</a></p>
     <p id="analyticsStatus" role="status">Analytics is off.</p>
     <div class="actions"><button class="secondary" id="analyticsAllow">Allow analytics</button><button class="secondary" id="analyticsStop">Turn off</button></div></section>`:''}
+    <h2 id="game-hosts">Games from other hosts</h2>
+    <p>Choosing Load game or following a game link connects your browser to GameMonetize, Sandspiel or OpenFront. The host receives your IP address and browser details and may use cookies, save progress, run multiplayer sessions or show ads. Their own policies and settings apply independently of your PlayingMonkey analytics choice. PlayingMonkey does not send your account, room code or saved scores to these providers.</p>
+    <p>See <a href="https://gamemonetize.com/privacypolicy">GameMonetize privacy</a>. To avoid external games, use the <a href="/#minis">local mini games</a>.</p>
     <h2>Advertising</h2><p>${ads}</p>
     <h2 id="requests">Privacy questions</h2><p>${inbox ? 'To ask about access, corrections or deletion, email '+inbox+'. Tell us which information you mean and where you shared it. A parent or guardian can contact us about a child’s information. Clearing browser data won’t delete messages you sent us.'  : 'There is currently no private support inbox. Check <a href="/contact/">Contact us</a> for available support options.'}</p>
     </article>`);

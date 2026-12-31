@@ -33,7 +33,7 @@ async function suite(browser,phone,set){
   const cell=i=>loc('#board button').nth(i);
   async function reading(){
     await go('/');
-    assert.match(await loc('.weekly').getAttribute('href'),/^\/games\/[a-z-]+\/#practice$/);
+    assert.match(await loc('.weekly').getAttribute('href'),/^\/games\/[a-z0-9-]+\/#practice$/);
     await hit('button.chip[data-cat="1"]');
     assert.ok(await loc('#reading').isHidden());
     await hit('button.chip[data-cat="0"]');
@@ -185,7 +185,7 @@ async function suite(browser,phone,set){
     await choose('All Games');
     assert.equal(await loc('#content .card:visible').count(),library.length);
     await press('/');
-    for(const [query,n] of [['multiplayer',16],['4 players',8],['mini games',30],['bubble shooter',1]]){
+    for(const [query,n] of [['multiplayer',18],['4 players',7],['mini games',30],['bubble shooter',1]]){
       await loc('#search').fill(query);
       assert.equal(await loc('#results h3').count(),n,query);
     }

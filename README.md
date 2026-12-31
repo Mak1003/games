@@ -4,7 +4,7 @@
 
 ![PlayingMonkey skyline and neon racing car](site/assets/hero.webp)
 
-PlayingMonkey is a browser arcade with **92 games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The standard build loads its assets locally. It uses browser storage for favorites and arcade progress.
+PlayingMonkey is a browser arcade with **98 listed games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The catalog and covers are local. Eight games connect to external hosts only after launch. It uses browser storage for favorites and arcade progress.
 
 Ubuntu is the primary deployment target. Netlify is for testing only. The Phase 2C player pilot remains private over SSH. Browser saves and analytics choices belong to each web address. Players start fresh on the new address and need new invitations for multiplayer rooms. The internal `pixelrush` storage keys remain unchanged.
 
@@ -21,11 +21,19 @@ Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on anoth
 
 ## What's included
 
-- **12 arcade games with 13 modes.** Sky Hop has Endless Run and Vertical Climb. The other games are Gem Rush, Shadow Dash, Canyon Loop, Rooftop Hoops, Slime Stack, Alpine Rally, Ramen Rush, Orbit Flip, Jelly Pairs, Goal Glow and Neon Drift. Five stages lead into endless play.
+- **11 listed arcade games.** Sky Hop has Endless Run and Vertical Climb. The other games are Gem Rush, Shadow Dash, Canyon Loop, Slime Stack, Alpine Rally, Ramen Rush, Orbit Flip, Jelly Pairs, Goal Glow and Neon Drift. Five stages lead into endless play.
 - **30 solo mini games.** Play short rounds with touch, a mouse or the keyboard. Try Star Patrol, Bubble Bay, Fruit Flick, Gear Shift, Potion Sort or Tile Forge. Each game has a practice problem and a local best score. Press P to pause. Use the Restart button for a fresh round.
-- **16 multiplayer games.** Coconut Bank, Market Mix, Island Rush, Last Lantern, Ludo, Snakes and Ladders, Memory Match and Crazy Eights have 2–4 seats, with computer, pass-and-play and online modes. Chess, Four in a Row, Checkers, Reversi, Gomoku and Dots and Boxes support online play, two players on one device and a computer opponent. Sudoku and Minesweeper have solo and online modes.
+- **15 PlayingMonkey room games.** Coconut Bank, Market Mix, Last Lantern, Ludo, Snakes and Ladders, Memory Match and Crazy Eights have 2–4 seats, with computer, pass-and-play and online modes. Chess, Four in a Row, Checkers, Reversi, Gomoku and Dots and Boxes support online play, two players on one device and a computer opponent. Sudoku and Minesweeper have solo and online modes.
 - **34 portable puzzles.** Each puzzle has a separate game page, instructions, keyboard support and touch controls. Only the selected puzzle loads its WebAssembly module.
 - **Daily Run** combines three arcade rounds of up to 20 seconds each. The lineup changes at midnight UTC. Custom challenges can be shared with a link. Challenge scores are self-reported.
+
+- **8 partner games.** Splash Rivals, Bean Party Obby, Crash Courier, Iron Tank 3D, Drunk Basket and Rumble Trail use [GameMonetize publisher frames](https://gamemonetize.com/faq). Sandspiel loads from sandspiel.club. OpenFront requires a new tab because its host limits embedding. These games use their own servers and controls. PlayingMonkey rooms, accounts, chat, sound controls and ranking verification do not extend to these games.
+
+Rooftop Hoops and Island Rush are unlisted and excluded from the sitemap. Their URLs and numeric IDs still work for old favorites, Daily Run and room invitations. Drunk Basket and OpenFront have new IDs and separate progress.
+
+### Testing hosted games
+
+Start the server, then run `npm run test:partners` in another terminal. This checks launches on desktop and phone layouts with stubbed third-party responses. Before public release, check the actual games and provider consent flow from the final HTTPS origin. Publisher ads may be present even when PlayingMonkey AdSense is off. No payout account is configured by this change.
 
 ## Game guides
 
@@ -63,7 +71,7 @@ Run `npm run test:players` with Node 24 for isolated registration, session, acce
 
 ## Phase 2B online play
 
-Open **Online** in any of the 16 multiplayer games. Each player needs a separate tab on the same server. For a private VM, only devices with access to that server can use the invitation.
+Open **Online** in any of the 15 PlayingMonkey room games. Each player needs a separate tab on the same server. For a private VM, only devices with access to that server can use the invitation.
 
 ### Group games
 
@@ -196,7 +204,7 @@ Set `SITE_URL` to the public HTTPS origin without a path. For example, replace t
 SITE_URL=https://example.com npm run build
 ```
 
-This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 114 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
+This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 120 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
 
 ### Search and sharing
 
@@ -210,7 +218,7 @@ See [Phase 1C setup](LAUNCH.md#phase-1c-search-and-measurement) for Search Conso
 
 ### Self-hosted release checks
 
-Use the public HTTPS origin to check all 80 routes, sitemap links, response headers, the error page and game resources. Keep the private player pilot and its SQLite files off the public web. Check the reverse proxy separately. The private Nginx setup deliberately sends noindex.
+Use the public HTTPS origin to check all 120 routes, sitemap links, response headers, the error page and game resources. Keep the private player pilot and its SQLite files off the public web. Check the reverse proxy separately. The private Nginx setup deliberately sends noindex.
 
 ```sh
 SITE_URL=https://example.com npm run test:hosted

@@ -3,7 +3,8 @@ const roomPanel = require('./scripts/room-panel.cjs');
 const {supportAddress,informationPages} = require('./scripts/info.cjs');
 const email = supportAddress(process.env.SUPPORT_EMAIL);
 const crypto = require('node:crypto');
-const {library, gamesByNumber, catalog, classics, puzzles, categories, card, fav, ico} = require('./site/catalog');
+const {allGames, library, gamesByNumber, catalog, classics, puzzles, categories, card, fav, ico} = require('./site/catalog');
+const partners=library.filter(g=>g.partner);
 const minis=library.filter(g=>g.mini);
 const {guides,groups,categoryUrl}=require('./scripts/guides.cjs');
 const {milestones,practice,shelf,publishGuides}=require('./scripts/editorial.cjs');
@@ -37,8 +38,8 @@ function verify() {
     for(const f of sources[g.engine].files)
       if(!fs.readFileSync(path+f.split('/').pop().replace('.mjs','.js'),'utf8').includes(notice))throw Error('Missing license in '+f);
   }
-  if(library.length!==92 || minis.length!==30 || classics.length!==16 || new Set(library.map(g=>g.id)).size!==library.length)throw Error('Invalid catalog');
-  library.forEach((g,i)=>{
+  if(partners.length!==8 || library.length!==98 || minis.length!==30 || classics.length!==15 || new Set(allGames.map(g=>g.id)).size!==allGames.length)throw Error('Invalid catalog');
+  allGames.forEach((g,i)=>{
     if(!Number.isSafeInteger(g.i)||g.i<0||gamesByNumber.get(g.i)!==g)
       throw Error('Invalid or duplicate game id '+g.id);
     if(i<catalog.length&&g.i!==i)throw Error('Unexpected arcade challenge id '+g.id);
@@ -96,16 +97,16 @@ function page(path,title,description,body,g,article){
   const image=origin+'/assets/share/'+cardId+'.jpg';
   const imageAlt=esc((categoryCard?g.cat+' games':g?.name || (article && library.find(game=>game.id===article.game).name) || (category && category+' games') || (path==='/daily-run/'?'Daily Run':'Free browser games'))+' on PlayingMonkey');
   const schema={'@context':'https://schema.org','@type':g?'VideoGame':list?'CollectionPage':'WebPage',name:g?g.name:title,url:origin+path,image,description,isAccessibleForFree:true,
-    ...(g?{genre:g.genre||g.cat,gamePlatform:'Web browser',operatingSystem:'Any',applicationCategory:'Game',playMode:g.duel?['SinglePlayer','MultiPlayer']:'SinglePlayer'}:{})};
+    ...(g?{genre:g.genre||g.cat,gamePlatform:'Web browser',operatingSystem:'Any',applicationCategory:'Game',playMode:g.players==='4v4'?'MultiPlayer':g.duel||['Online','1–2 local'].includes(g.players)?['SinglePlayer','MultiPlayer']:'SinglePlayer'}:{})};
   if(article) Object.assign(schema,{'@type':'Article',headline:title,author:{'@type':'Organization',name:'PlayingMonkey',url:origin+'/about/'}});
   if(path==='/') schema.isPartOf={'@type':'WebSite',name:'PlayingMonkey',alternateName:'Playing Monkey',url:origin+'/'};
   if(list) schema.mainEntity={'@type':'ItemList',numberOfItems:list.length,
     itemListElement:list.map((game,i)=>({'@type':'ListItem',position:i+1,name:game.name,url:origin+game.url}))};
-  const scripts=g?.mini?['minis/play']:g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['motion','runner','levels','engine']:[];
-  const css=g?.mini||g?.group||g?.engine?`<link rel="stylesheet" href="/${scripts[0]}.css">`:'';
+  const scripts=g?.partner?['partners/play']:g?.mini?['minis/play']:g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['motion','runner','levels','engine']:[];
+  const css=g?.partner||g?.mini||g?.group||g?.engine?`<link rel="stylesheet" href="/${scripts[0]}.css">`:'';
   const placement=path==='/' ? partner : '';
   const missing=path==='/404.html';
-  const indexable=!preview && !missing && path!=='/favorites/';
+  const indexable=!preview && !g?.replacement && !missing && path!=='/favorites/';
   write(missing?path:path+'index.html',`<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -137,7 +138,7 @@ ${analytics && indexable && path!=='/privacy/'?analyticsPrompt:''}</body></html>
   if(indexable)urls.push(origin+path);
 }
 function gameGuide(g){
- if(g.pack)return `<p class="browseLinks"><a href="/games/">All games</a> / <a href="${categoryUrl(g.cat)}">${g.cat} games ${ico('arrow',17)}</a></p>`;
+ if(g.partner||g.pack)return `<p class="browseLinks"><a href="/games/">All games</a> / <a href="${categoryUrl(g.cat)}">${g.cat} games ${ico('arrow',17)}</a></p>`;
  const [,question,answer]=guides[g.id];
  return `<h2>${esc(question)}</h2><p>${esc(answer)}</p>
  <p class="browseLinks"><a href="/games/">All games</a> / <a href="${categoryUrl(g.cat)}">${g.cat} games ${ico('arrow',17)}</a></p>`;
@@ -155,6 +156,7 @@ function onlineGuide(g) {
   <p>Resign to finish a round. Both players can choose a rematch to swap sides. Rooms last three hours in total. Refresh the original tab to reconnect. Leaving closes the room for both players.</p>`;
 }
 function gameTitle(g){
+ if(g.partner)return g.name+' – '+g.genre;
  const format=g.mini?'Free '+g.genre:g.genre+' for 2 to 4 Players';
  return g.name+' – '+(g.pack?format:guides[g.id][0]);
 }
@@ -174,8 +176,9 @@ const hero=`<section id="hero" aria-label="Featured games"><img id="banner" fetc
 page('/','Free Online Games & Daily Challenges','Play '+library.length+' free games on your phone or computer. Race through neon streets, challenge friends to a daily run and solve logic puzzles.',
  hero+filters+section('Top Picks',catalog.slice(0,4),'fire','picks','<a href="/games/">View all '+library.length+' '+ico('arrow',17)+'</a>')+
  `<a class="promo" href="/daily-run/"><div><h2>${ico('bolt',28)} Daily Run</h2><p>Three games, one minute. Beat today’s trio or build your own.</p></div><span class="primary">Play Daily Run ${ico('arrow')}</span></a>`+
+ section('New games',partners,'fire','partners','<a href="/about/#partners-info">Game hosts '+ico('arrow',17)+'</a>')+
  shelf+section('Online multiplayer',[...classics.filter(g=>g.engine==='party'),...classics.filter(g=>g.engine!=='party')],'Strategy','classics','<a href="/about/#licenses">Game credits '+ico('arrow',17)+'</a>')+
- section('More PlayingMonkey originals',catalog.slice(4),'Casual','more')+
+ section('More PlayingMonkey originals',catalog.slice(4).filter(g=>!g.replacement),'Casual','more')+
  section('Mini games',minis,'Arcade','minis')+
  '<div id="collections">'+[...new Set(puzzles.map(g=>g.group))].map(name=>section(name,puzzles.filter(g=>g.group===name))).join('')+'</div>');
 // Keep Discover's instant filtering. Library links also work without JavaScript.
@@ -183,7 +186,7 @@ function directory(active){
  const links=categories.map((c,i)=>`<a href="${i?categoryUrl(c):'/games/'}" class="chip${active===c?' selected':''}" ${active===c?'aria-current="page"':''}>${ico(i?c:'grid',18)}${c}</a>`);
  return `<div class="filters"><div class="chips" role="navigation" aria-label="Game categories">${links.join('')}</div><button id="surprise">${ico('dice',21)}Surprise me</button></div>`;
 }
-page('/games/','All '+library.length+' Browser Games','Browse free arcade, racing, sports and puzzle games by category. Play instantly in your browser.','<h1>All games</h1><p class="libraryNote">Jump to <a href="/#minis">30 solo mini games</a> or <a href="/#classics">'+classics.length+' multiplayer games</a>. <a href="/guides/">Browse the game guides →</a></p>'+directory('All Games')+section('All Games',library,'grid','picks'));
+page('/games/','All '+library.length+' Browser Games','Browse free arcade, racing, sports and puzzle games by category. Play instantly in your browser.','<h1>All games</h1><p class="libraryNote">Jump to <a href="/#partners">new games</a>, <a href="/#minis">30 solo mini games</a> or <a href="/#classics">'+classics.length+' room games</a>. <a href="/guides/">Browse the game guides →</a></p>'+directory('All Games')+section('All Games',library,'grid','picks'));
 for(const cat of categories.slice(1)){
  const [title,description,question,answer]=groups[cat];
  const list=library.filter(g=>g.cat===cat);
@@ -196,7 +199,12 @@ const stage=`<div id="stage" hidden><div class="hud"><strong id="points"></stron
 <div id="objective"><b></b><span></span><em></em><i></i></div><canvas width="720" height="400" tabindex="0" aria-label="Game area"></canvas><div id="overlay" hidden></div>
 <div id="runButtons" hidden><button id="duck">↓ Hold to duck</button><button id="jump">↑ Jump</button></div><div id="hint"></div></div>`;
 const share=`<button class="circle share" aria-label="Share challenge">${ico('share')}</button>`;
-const heading=g=>`<div class="heading"><h1>${g.name}</h1>${g.duel?'<button id="expandBoard" class="circle" aria-label="Expand board" title="Expand board" aria-pressed="false">'+ico('expand')+'</button>':''}${fav(g)}${g.i<12?share:''}</div>`;
+const archived=g=> {
+ if(!g.replacement)return '';
+ const updated=partners.find(x=>x.id===g.replacement);
+ return `<p class="libraryNote">Archived game · <a href="${updated.url}">Try ${updated.name} →</a></p>`;
+};
+const heading=g=>`<div class="heading"><h1>${g.name}</h1>${g.duel?'<button id="expandBoard" class="circle" aria-label="Expand board" title="Expand board" aria-pressed="false">'+ico('expand')+'</button>':''}${fav(g)}${g.i<12?share:''}</div>${archived(g)}`;
 page('/daily-run/','Daily Run – Three Games in One Minute','Play three 20-second arcade rounds. Share your score or pick your own games for a custom challenge.',
  `<div class="game"><div class="heading"><h1>Daily Run</h1>${share}</div><section id="mix"><p></p><div id="lineup"></div><div class="actions"><button id="go" class="primary">Start run</button><button class="secondary" id="edit">Build your own</button></div></section>${stage}
  <div class="copy"><h2>How the run works</h2><p>Everyone gets the same trio until midnight UTC. Each round lasts up to 20 seconds. Lose all your hearts and the next game starts early. Your points carry over.</p><h2>Race a friend</h2><p>Pick three games with Build your own. Share the lineup or finish a run and copy your challenge. A positive pace means you’re ahead of the other player.</p></div></div>`);
@@ -209,7 +217,31 @@ ${g.i===0?'<nav class="skyTabs" aria-label="Sky Hop modes"><a href="/games/sky-h
 <div id="solo"><div class="splash" style="--art:url('${g.pic}')"><div class="eyebrow">${g.cat} · Continuous play</div><h2>${g.desc}</h2><div id="mission"></div><div id="target"></div><button id="go" class="primary">Play now</button></div><div id="levels" aria-label="Level select"></div></div>
 ${stage}<div class="copy"><h2>How to play ${g.name}</h2><p id="how">${g.controls}</p><h2>Scoring tips</h2><p id="strategy">${g.tips}</p>
 ${practice(g,esc)}${milestones(g)}
-<h2>Challenge a friend</h2><p>Copy your challenge after a round. Friends get the same course and can compare their pace with yours.</p><a href="/daily-run/">Try a Daily Run →</a>${gameGuide(g)}</div></div>`+next(g,catalog),g);
+<h2>Challenge a friend</h2><p>Copy your challenge after a round. Friends get the same course and can compare their pace with yours.</p><a href="/daily-run/">Try a Daily Run →</a>${gameGuide(g)}</div></div>`+next(g,catalog.filter(x=>!x.replacement)),g);
+for(const g of partners){
+ const external=g.id==='openfront';
+ const publisher=g.partner.startsWith('https://html5.gamemonetize.co/');
+ const host=publisher?'GameMonetize':new URL(g.partner).hostname;
+ const notice=publisher?'This game may show ads and use cookies.':'The game runs on '+host+'.';
+ const launch=external?'Play on OpenFront ↗':'Load game';
+ const link=`href="${esc(g.partner)}" rel="noopener noreferrer" target="_blank"`;
+ page(g.url,gameTitle(g),gameDescription(g),`<div class="game">${heading(g)}
+ <section id="guest" aria-label="${g.name} game">
+   <div class="launch">
+     <img src="${g.pic}" alt="" width="760" height="504">
+     <div><div class="eyebrow">${g.cat} · ${g.players}</div><h2>${g.desc}</h2>
+     <p>${notice} ${external?'Opens in a new tab.':'Loading connects you to '+host+'.'} <a href="/privacy/#game-hosts">Privacy</a></p>
+  <a class="primary" ${external?'':'id="loadGuest"'} ${link}>${ico('play',16)}${launch}</a></div>
+   </div>
+${external?'':`<div id="session" hidden>
+     <div id="viewport"></div>
+     <div class="guestBar"><button id="exitGuest">Close game</button><a ${link}>New tab ↗</a><button id="expandGuest">Full screen</button></div>
+   </div>`}
+ </section>
+ <div class="copy"><h2>How to play ${g.name}</h2><p>${g.controls}</p><p>${g.tips}</p>
+ ${practice(g,esc)}${gameGuide(g)}
+ <h2>Game credits</h2><p>${g.name} by ${g.author}. Hosted by ${host}. The host handles gameplay, progress and any matchmaking separately from PlayingMonkey.</p></div></div>`+next(g,partners),g);
+}
 for(const g of minis)page(g.url,gameTitle(g),gameDescription(g),`<div class="game">${heading(g)}
 <section id="mini" data-id="${g.i}" aria-label="${g.name} game">
   <div class="miniHud"><strong id="miniInfo"></strong><span id="miniBest"></span>
@@ -241,7 +273,7 @@ function lobbyArt(g) {
   return `<div class="lobbyArt"><img src="${g.pic}" alt=""><div><small>${ico('Strategy',17)} ${g.engine==='party'?'2–4 PLAYERS':'ONLINE DUEL'}</small><strong>${g.name}</strong><span>${g.tagline||caption[g.id]}</span></div></div>`;
 }
 const puzzleCredit=`<p>From <a href="https://www.chiark.greenend.org.uk/~sgtatham/puzzles/">Simon Tatham’s Portable Puzzle Collection</a>. <a href="/vendor/sgt/LICENSE.txt">MIT license and contributors</a> · <a href="/vendor/sgt/EMSCRIPTEN-LICENSE.txt">Emscripten</a> · <a href="/vendor/sgt/MUSL-COPYRIGHT.txt">musl</a></p>`;
-for(const g of [...classics,...puzzles]){
+for(const g of allGames.filter(g=>g.engine||g.group)){
  // Isolate each puzzle's globals without loading a second hosted page with its own toolbar.
  const frame=g.group?`<!doctype html>
 <html lang="en" data-binary="${g.id}"><head><meta charset="utf-8"><title>${g.name} board</title>
@@ -272,7 +304,8 @@ page('/about/','About PlayingMonkey','Learn about our games, daily challenges, c
 <h2 id="editorial">How we write our game guides</h2><p>Our <a href="/guides/">guides</a> describe the rules in the versions you can play here. We use positions you can reason through before revealing an answer. Practice examples are illustrative. The screenshots of Ludo, Shadow Dash and Gem Rush come from the games on this site.</p>
 <p>The arcade target tables come from the same level settings as the games. The Shadow Dash guide explains timing from automated runs, so you can compare it with your own results. Strategies are suggestions. If a rule or position looks wrong, <a href="/contact/">send a correction</a> with the game, mode, level and move that led to it. Leave out private room codes.</p>
 <h2>Daily challenges</h2><p>Daily Run combines three of our 12 arcade games. Pick a custom lineup and race your friends on the same course. Scores are self-reported and saved in your browser.</p>
-<h2 id="licenses">Board classics and licenses</h2><p>All ${classics.length} multiplayer games support private rooms and matchmaking. We built Ludo, Snakes and Ladders, Memory Match, Crazy Eights, Checkers, Reversi, Gomoku and Dots and Boxes with original code and artwork. Our 30 mini games and four additional multiplayer games use original game modules and covers released under the <a href="/minis/LICENSE.txt">MIT license</a>. Four games use the open-source libraries listed below.</p>${classics.filter(g=>!['strategy','party'].includes(g.engine)).map(credit).join('')}
+<h2 id="licenses">Board classics and licenses</h2><p>All ${classics.length} PlayingMonkey room games support private rooms and matchmaking. We built Ludo, Snakes and Ladders, Memory Match, Crazy Eights, Checkers, Reversi, Gomoku and Dots and Boxes with original code and artwork. Our 30 mini games and three additional multiplayer games use original game modules and covers released under the <a href="/minis/LICENSE.txt">MIT license</a>. Four games use the open-source libraries listed below.</p>${classics.filter(g=>!['strategy','party'].includes(g.engine)).map(credit).join('')}
+<h2 id="partners-info">Games from other hosts</h2><p>GameMonetize provides Splash Rivals, Bean Party Obby, Crash Courier, Iron Tank 3D, Drunk Basket and Rumble Trail through its <a href="https://gamemonetize.com/publishers">publisher service</a>. Max Bittker hosts Sandspiel. OpenFront opens on its own site. These games use separate servers and may have their own ads and data policies. <a href="/privacy/#game-hosts">How game hosts use data</a></p>
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
 informationPages(page,{email, advertising, sponsor, analytics,preview});

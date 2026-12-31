@@ -29,7 +29,7 @@ ${g.i===0?'<p>Endless Run starts a new level every 300 metres. You get one life.
 
 function practice(g,esc) {
   const [title,position,answer,detail] = lessons[g.id];
-  const related = g.mini ? {url:"/#minis",title:"Try another mini game"} : articles.find(a=>a.game===g.id)
+  const related = g.partner ? {url:"/#partners",title:"Explore more partner games"} : g.mini ? {url:"/#minis",title:"Try another mini game"} : articles.find(a=>a.game===g.id)
     || articles.find(a=>a.slug===(g.group?'logic-puzzle-starters':g.duel?'games-with-friends':'inside-daily-run'));
   return `<section class="practice" id="practice">
     <div class="eyebrow"><i></i>Try this position</div><h2>${esc(title)}</h2><p>${esc(position)}</p>

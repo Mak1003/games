@@ -8,6 +8,7 @@
     "social": "node scripts/social.cjs",
     "art": "node scripts/art.cjs && node scripts/mini-art.cjs",
     "test": "node tests/minis.cjs && node tests/site.cjs && node tests/production.cjs",
+    "test:partners": "node tests/partners.cjs",
     "test:browser": "node tests/browser.cjs",
     "test:rooms": "node tests/rooms.mjs && node tests/phase2b.mjs && node tests/strategy.mjs && node tests/party.mjs && node tests/blobs.mjs",
     "test:online": "node tests/online.cjs && node tests/duels.cjs && node tests/chat.cjs && node tests/colours.cjs",
