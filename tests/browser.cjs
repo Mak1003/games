@@ -75,7 +75,7 @@ async function suite(browser,phone,set){
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path);
     }
     await hit('#surprise');
-    await page.waitForURL(/\/games\/(chess|four-in-a-row|checkers|reversi|gomoku|dots-and-boxes)\/\?play/);
+    await page.waitForURL(url=>url.search==='?play'&&library.some(g=>g.cat==='Strategy'&&g.url===url.pathname));
     await hit('.browseLinks a:last-child');
     await page.waitForURL(base+'/games/strategy/');
     console.log(label,'category navigation passed');
@@ -156,6 +156,24 @@ async function suite(browser,phone,set){
       console.log(label,id,'computer, local play, reset and expanded layout passed');
     }
   }
+  async function savedIds(){
+    await go('/');
+    const previous=await page.evaluate(()=>{
+      const saved=localStorage.getItem('pixelrush');
+      localStorage.setItem('pixelrush',JSON.stringify({saved:[58,65,66,99],best:{99:250}}));
+      return saved;
+    });
+    try{
+      await go('/favorites/');
+      assert.deepEqual(await loc('#saved h3').allTextContents(),['Coconut Bank','Queen Grove']);
+      await use(loc('#saved a[href="/games/queen-grove/"]'));
+      await page.waitForURL(base+'/games/queen-grove/');
+      assert.equal(await loc('#miniBest').textContent(),'Best 250');
+      assert.equal(await loc('.game .favorite').getAttribute('aria-pressed'),'true');
+    }finally{
+      await page.evaluate(old=>old===null?localStorage.removeItem('pixelrush'):localStorage.setItem('pixelrush',old),previous);
+    }
+  }
   async function classics(){
     await go('/');
     assert.equal(await loc('#content .card').count(),library.length);
@@ -167,7 +185,7 @@ async function suite(browser,phone,set){
     await choose('All Games');
     assert.equal(await loc('#content .card:visible').count(),library.length);
     await press('/');
-    for(const [query,n] of [['multiplayer',24],['4 players',8],['mini games',30],['bubble shooter',1]]){
+    for(const [query,n] of [['multiplayer',16],['4 players',8],['mini games',30],['bubble shooter',1]]){
       await loc('#search').fill(query);
       assert.equal(await loc('#results h3').count(),n,query);
     }
@@ -234,14 +252,24 @@ async function suite(browser,phone,set){
     assert.equal(await turn(),'Field cleared!');
     console.log(label,'discovery and 4 classics passed');
   }
+  let miniClock=false;
   async function mini(g){
+    // Give every game the same input window even on busy mobile emulators.
+    // These are the final tests in this tab and run after the multiplayer tables.
+    if(!miniClock){
+      const now=Date.now();
+      await page.clock.install({time:now});
+      await page.clock.pauseAt(now+60000);
+      miniClock=true;
+    }
     await go(g.url);
     await hit('#miniStart');
     assert.ok(await loc('#miniCover').isHidden(),g.id);
     const canvas=loc('#mini canvas');
     if(phone)await canvas.tap();
     else {await press('ArrowRight');await press('Enter');}
-    await page.waitForFunction(()=>document.querySelector('#miniInfo').textContent.includes('pts'));
+    await page.clock.runFor(100);
+    assert.match(await loc('#miniInfo').textContent(),/pts/);
     assert.ok(await canvas.evaluate(c=>{
       const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
       const pixels=new Uint32Array(data.buffer);
@@ -251,16 +279,14 @@ async function suite(browser,phone,set){
     }),g.id);
     if(phone)await hit('#miniPause');else await press('p');
     assert.equal(await loc('#miniStart').textContent(),'Resume');
-    await hit('#miniStart');await hit('#miniRestart');
+    await hit('#miniStart');await page.clock.runFor(50);await hit('#miniRestart');
     assert.ok(await loc('#miniCover').isHidden());
+    console.log(label,g.id,'controls and restart passed');
   }
   async function newTable(g){
     await go(g.url);
-    const group=g.engine==='party';
-    await choose(group?'Pass & play':'2 players');
-    const move=loc(group?'#board button:enabled':'#board button.target').first();
-    await use(move);
-    await loc(group?'#board.groupBoard':'#board .latest').first().waitFor();
+    await choose('Pass & play');
+    await use(loc('#board.groupBoard button:enabled').first());
     await choose('Online');
     await loc('#createRoom').waitFor();
     assert.ok(await loc('#findMatch').isVisible());
@@ -409,6 +435,7 @@ async function suite(browser,phone,set){
       await check('info',information);
       await check('categories',categories);
       await check('daily',daily);
+      await check('savedIds',savedIds);
       await check('classics',classics);
       await check('strategy',strategy);
       for(const g of library.filter(g=>g.pack))await check(g.id,()=>g.mini?mini(g):newTable(g));

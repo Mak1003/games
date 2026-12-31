@@ -66,7 +66,7 @@ $('#profile').onclick = () => {
 };
 function hearts() {
   all('[data-fav]').forEach((b) => {
-    let g = library[+b.dataset.fav],
+    let g = gamesByNumber.get(+b.dataset.fav),
       on = state.saved.includes(g.i);
     b.setAttribute('aria-pressed', on);
     b.ariaLabel = on ? 'Remove ' + g.name + ' from favorites' : 'Save ' + g.name;
@@ -75,7 +75,7 @@ function hearts() {
 function favorites() {
   if ($('#saved'))
     $('#saved .grid').innerHTML =
-      state.saved.map(i=>library[i]).filter(Boolean).map(card).join('') ||
+      state.saved.map(i=>gamesByNumber.get(i)).filter(Boolean).map(card).join('') ||
       '<div class="empty">Use the heart on any game to save it here.<br><a href="/games/">Explore all games →</a></div>';
   hearts();
 }

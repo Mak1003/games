@@ -74,36 +74,15 @@ function cover(g){
       poly('#bdff51',x,y-64,x+22,y-107,x+71,y-118,x+40,y-76);
       label('+'+[3,5,2][i],x,y+117,48,'#fff');
     }
-  }else{
-    const id=g.id,hex=id==='hex-current',island=id==='island-rush';
-    const pattern={
-      'hex-current':['.B...','.B.AA','AAA.B','BB..B','..AB.'],
-      'pocket-squares':['.B...','.A.A.','A.B.B','.ABA.','..B..'],
-      'gravity-trios':['.....','..B..','.BA..','BAABA','ABABB'],
-      'poison-line':['.A..B','B..A.','.BB..','.AAA.','...B.'],
-      'circuit-clash':['..B..','A...B','..A..','B...A','..B..'],
-      'knight-lock':['.B...','...A.','A....','..B..','....A'],
-      'crossfire':['.BA..','BAAAB','AAAAA','BBABB','.BAA.'],
-      'island-rush':['AAB..','A....','..B..','..BBB','.A.BB']
-    }[id]||['AB...','.B...','..A..','.AB..','.....'];
-    const point=(i,j)=>[360+(i-2)*91+(hex?(j-2)*44:0),240+(j-2)*(hex?78:90)];
+  }else if(g.id==='island-rush'){
+    const pattern=['AAB..','A....','..B..','..BBB','.A.BB'];
     for(let j=0;j<5;j++)for(let i=0;i<5;i++){
-      const [x,y]=point(i,j),k=pattern[j][i];
+      const x=360+(i-2)*91,y=240+(j-2)*90,k=pattern[j][i];
       const c=k==='A'?mint:k==='B'?purple:null;
-      if(hex)poly(c||'#1e244b',x-43,y-24,x,y-49,x+43,y-24,x+43,y+24,x,y+49,x-43,y+24);
-      else{
-        box(x-41,y-41,82,82,island?c||'#16758f':'#141936',island?32:13);
-        if(c&&!island)token(x,y,32,c);
-        if(!c&&(island||id==='row-raiders'))label(1+(i*7+j*5)%9,x,y,37,'white');
-        if(!c&&id==='circuit-clash')dot(x,y,7,ice);
-      }
+      box(x-41,y-41,82,82,c||'#16758f',32);
+      if(!c)label(1+(i*7+j*5)%9,x,y,37,'white');
     }
-    if(id==='pocket-squares')line(gold,9,269,150,451,150,451,330,269,330,269,150);
-    if(id==='poison-line')line(pink,12,235,330,485,330);
-    if(id==='knight-lock'){line(gold,8,...point(2,3),...point(4,3),...point(4,4));label('♞',542,420,55,ink);}
-    if(id==='gravity-trios')line(gold,7,...point(0,4),...point(2,2));
-    if(id==='crossfire'){line(gold,8,...point(2,0),...point(2,4));line(gold,8,...point(0,2),...point(4,2));}
-  }
+  }else throw Error('Missing cover for '+g.id);
   const [zoom,x,y]=({
     'coil-garden':[2.45,420,240],'star-patrol':[1.35,360,285],
     'prism-break':[1.38,419,181],'rain-catcher':[1.2,360,280],

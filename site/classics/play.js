@@ -423,7 +423,7 @@ async function boot(){
       };
       break;
     }
-    case 'hex-current':case 'poison-line':case 'pocket-squares':case 'circuit-clash':case 'crossfire':case 'row-raiders':case 'gravity-trios':case 'knight-lock':case 'checkers':case 'gomoku':case 'reversi':case 'dots-and-boxes':{
+    case 'checkers':case 'gomoku':case 'reversi':case 'dots-and-boxes':{
       const {arena}=await import('./arena.js');
       start=()=>{
         opponent();

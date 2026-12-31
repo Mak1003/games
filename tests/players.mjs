@@ -107,8 +107,16 @@ try{
   const dir=join(home,'.local/state/playingmonkey');
   assert.deepEqual(await readdir(dir),['pilot.sqlite']);
   const db=new DatabaseSync(join(dir,'pilot.sqlite'));
-  db.exec('UPDATE results SET ended=0');
+  // Retired games must never create dead room links or erase earned wins.
+  db.exec("UPDATE results SET ended=0, game='retired-game'");
+  db.prepare(`INSERT INTO invites(sender,recipient,code,game,expires)
+    SELECT a.id,b.id,'ABCDEFGHJK','retired-game',? FROM players a,players b
+    WHERE a.name='Tiger' AND b.name='Peach'`).run(Date.now()+60000);
   db.close();
+  assert.deepEqual((await player('b','inbox')).invites,[]);
+  const retired=await player('a','view');
+  assert.deepEqual(retired.history,[]);
+  assert.deepEqual(retired.stats,{wins:1,played:1});
   assert.equal((await player('b','view',{weekly:true})).board.length,0);
   assert.equal((await player('b','view')).board[0].wins,1);
   await player('b','remove',{name:'Tiger'});

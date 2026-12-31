@@ -2,7 +2,7 @@
 // arcade originals and hero are checked in. Only smaller derivatives are generated.
 const {chromium}=require('playwright');
 const fs=require('node:fs');
-const {catalog,library}=require('../site/catalog');
+const {catalog,library,gamesByNumber}=require('../site/catalog');
 function draw({id,i,kind}){
   const scene=kind==='scene',avatar=kind==='avatar';
   const W=scene?230:avatar?72:190,H=avatar?72:126;
@@ -450,7 +450,7 @@ function draw({id,i,kind}){
     }
     for(const job of jobs){
       if(process.env.ART_ONLY&&!process.env.ART_ONLY.split(',').includes(job.name))continue;
-      const image=await page.evaluate(library[job.i]?.engine==='party'?require('./party-art.cjs'):library[job.i]?.engine==='strategy'?require('./strategy-art.cjs'):draw,job);
+      const image=await page.evaluate(gamesByNumber.get(job.i)?.engine==='party'?require('./party-art.cjs'):gamesByNumber.get(job.i)?.engine==='strategy'?require('./strategy-art.cjs'):draw,job);
       fs.writeFileSync('site/assets/'+job.name+'.webp',Buffer.from(image,'base64'));
     }
   }finally{await browser.close()}

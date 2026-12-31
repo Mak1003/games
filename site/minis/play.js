@@ -985,7 +985,7 @@ function miniGame(id, paint, sound, random = Math.random) {
 
 if(typeof module!=='undefined')module.exports={miniGame};
 else (() => {
-  const stage=$('#mini'),g=library[+stage.dataset.id],canvas=stage.querySelector('canvas');
+  const stage=$('#mini'),g=gamesByNumber.get(+stage.dataset.id),canvas=stage.querySelector('canvas');
   const c=canvas.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const play=$('#miniStart'),pause=$('#miniPause'),cover=$('#miniCover'),info=$('#miniInfo');
   let mode='ready',game,frame,prev,bank=0,pointer=null,cursor={x:360,y:240},keyboard=false;

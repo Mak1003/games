@@ -3,13 +3,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const {catalog, classics, puzzles, library} = require('../site/catalog');
+const {catalog, classics, puzzles, library, gamesByNumber} = require('../site/catalog');
 const root = path.resolve(__dirname, '../site');
 function read(name) { return fs.readFileSync(path.join(root, name), 'utf8'); }
-assert.deepEqual([catalog.length, classics.length, puzzles.length, library.length], [12,24,34,100]);
+assert.deepEqual([catalog.length, classics.length, puzzles.length, library.length], [12,16,34,92]);
 assert.equal(library.filter(g=>g.mini).length,30);
 assert.equal(classics.filter(g=>g.engine==='party').length,8);
-assert.equal(new Set(library.map(g=>g.name)).size,100);
+assert.equal(new Set(library.map(g=>g.name)).size,library.length);
 assert.match(read('minis/LICENSE.txt'),/Permission is hereby granted/);
 assert.equal(new Set(library.map(g=>g.url)).size,library.length);
 const gameGrid = read('games/index.html');
@@ -40,7 +40,8 @@ for(let i=0;i<9;i++){
   assert.ok([...sudoku[i]].every((d,j)=>d==='.' || d===solved[i][j]));
 }
 for (const [i,g] of library.entries()) {
-  assert.equal(i, g.i);
+  assert.equal(g.i, i<58 ? i : i+8, 'Preserve existing save IDs');
+  assert.equal(gamesByNumber.get(g.i),g);
   const page = read(g.url+'index.html');
   assert.match(page,/id="practice"[^]*<details class="answer">/);
   assert.ok(page.includes(lessons[g.id][0]) && page.includes(lessons[g.id][2]),g.id);

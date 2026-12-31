@@ -95,7 +95,7 @@ const articles = [
   {
     slug:'games-with-friends', game:'crazy-eights', section:'Multiplayer',
     title:'Which game fits your group?',
-    summary:'Compare all 24 multiplayer games by group size, shared screens and how much you want to plan between turns.',
+    summary:'Compare all 16 multiplayer games by group size, shared screens and how much you want to plan between turns.',
     body:`<h2>Three or four friends</h2>
     <p>Eight games have more than two seats. For one device, pick Pass &amp; play. For separate devices, choose Online and create a private room. Set the group size before sharing the invite. Treat the link like a spare seat ticket. Anyone with it could take a spot.</p>
     <p><strong>For a first round, try ${play('snakes-and-ladders')}.</strong> Everyone rolls once per turn. You need the exact distance to 100, so even the last player has a reason to watch. Ask each player which number would be worst before rolling. A snake can punish a small roll more than an overshoot.</p>
@@ -105,8 +105,6 @@ const articles = [
     <p>For short turns, try ${play('coconut-bank')}. After each successful roll, everyone can argue over whether to keep going. For a quieter table, choose ${play('market-mix')}. Keep an eye on who needs a third matching fruit before you pass up a low-priced one.</p>
     <p>In ${play('island-rush')}, compare the value of an island with the routes it opens up. In ${play('last-lantern')}, try leaving four lanterns in a single row for the next person. In a duel you can force a win from there. With more players, someone else might get the final light.</p>
     <h2>Two players on one screen</h2>
-    <p>If you like spotting patterns, connect two edges in ${play('hex-current')}, complete a square in ${play('pocket-squares')} or score several lines at once in ${play('gravity-trios')}. For a twist, switch to ${play('poison-line')}, where your own triple costs you the round.</p>
-    <p>Try cutting off an escape in ${play('circuit-clash')} or ${play('knight-lock')}. For a close finish, compare the points you take with the options you leave in ${play('row-raiders')}, or keep the final move in mind as you flip tiles in ${play('crossfire')}.</p>
     <p>Try ${play('four-in-a-row')} if you want gravity to limit the choices. Switch to ${play('gomoku')} for a bigger search. You can place a stone on an open point without building a column underneath it. Both reward spotting threats that can win at either end.</p>
     <p>For a more tactical rematch, try ${play('checkers')} and look for forced jumps, or ${play('chess')} and compare which pieces defend a square before trading. If you prefer counting, choose ${play('reversi')} for corner control or ${play('dots-and-boxes')} to time a run of extra turns.</p>
     <h2>Two players who usually solve alone</h2>

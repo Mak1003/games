@@ -1,6 +1,10 @@
 // Private, single-process SQLite pilot. Keep all identity lookups on the server.
 import {createHash,randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
+import catalog from '../site/catalog.js';
+
+// Old results still count, but never send clients to a retired room or game page.
+const activeGames=new Set(catalog.classics.map(g=>g.id));
 
 const derive=promisify(scrypt);
 const random=()=>randomBytes(32).toString('hex');
@@ -84,7 +88,7 @@ export function playerStore(db){
       JOIN players p ON p.id=CASE WHEN sender=? THEN recipient ELSE sender END
       WHERE sender=? OR recipient=? ORDER BY p.name`).all(id,id,id,id);
     const invites=sql(`SELECT p.name,p.avatar,i.code,i.game,i.expires FROM invites i JOIN players p ON p.id=i.sender
-      WHERE i.recipient=? AND i.expires>? ORDER BY i.expires DESC`).all(id,Date.now());
+      WHERE i.recipient=? AND i.expires>? ORDER BY i.expires DESC`).all(id,Date.now()).filter(i=>activeGames.has(i.game));
     for(const item of invites)
       item.notice=digest(JSON.stringify([item.name,item.code,item.expires,id]));
     return {friends,invites};
@@ -97,7 +101,7 @@ export function playerStore(db){
     if(!id)return {board};
     const me=get('SELECT name,avatar,listed FROM players WHERE id=?',id);
     const stats=get("SELECT count(*) AS played,count(*) FILTER(WHERE outcome='Win') AS wins FROM results WHERE player=?",id);
-    const history=sql('SELECT game,outcome,ended FROM results WHERE player=? ORDER BY ended DESC LIMIT 10').all(id);
+    const history=sql('SELECT game,outcome,ended FROM results WHERE player=? ORDER BY ended DESC LIMIT 10').all(id).filter(r=>activeGames.has(r.game));
     return {me,stats,history,...social(id),board};
   }
   // Bound the CPU and memory used by sign-in attempts on this private VM.
@@ -132,7 +136,7 @@ export function playerStore(db){
       if(typeof data.code!=='string'||!/^[A-HJ-NP-Z2-9]{10}$/.test(data.code))reject(400,'Choose a private room.');
       const raw=get(`SELECT body FROM snapshots WHERE key GLOB ? ORDER BY length(key) DESC,key DESC LIMIT 1`,data.code+'/*');
       const room=raw && JSON.parse(raw.body);
-      if(!room || room.closed || room.random || room.expires<=Date.now() ||
+      if(!room || !activeGames.has(room.game) || room.closed || room.random || room.expires<=Date.now() ||
           !room.players.some(k=>k && room.accounts?.[k]===id) ||
           room.players.filter(Boolean).length===(room.party?.size??2))reject(409,'Create a private room with an open seat first.');
       run('INSERT OR IGNORE INTO invites VALUES(?,?,?,?,?)',id,other,data.code,room.game,Math.min(room.expires,Date.now()+15*60000));
