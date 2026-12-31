@@ -6,6 +6,14 @@ import {advanceParty,botMove,newParty,partyGames,partyView,withdraw} from '../si
 
 let seed=41;
 const rand=n=>Math.floor((seed=seed*16807%2147483647)*n/2147483647);
+// Leaving with the last unfilled basket ends the market immediately.
+{
+  const p=newParty('market-mix',3,rand);
+  for(let i=0;i<17;i++)assert.ok(advanceParty(p,0,rand));
+  assert.equal(p.winner,null);
+  assert.ok(withdraw(p,2,rand));
+  assert.ok([-1,0,1].includes(p.winner));
+}
 for(const game of partyGames){
   for(const size of [2,3,4])for(let test=0;test<20;test++){
     const p=newParty(game,size,rand);

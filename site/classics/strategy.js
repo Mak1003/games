@@ -1,7 +1,9 @@
 // Deterministic, shared rules. Only the server's position is used for room moves.
 // Empty squares are 0, sides are 1/2 and crowned checkers are 3/4.
-export const games=['checkers','reversi','gomoku','dots-and-boxes'];
+import {duels, openDuel, choices, playDuel, pickDuel} from '../minis/duels.js';
+export const games=[...duels,'checkers','reversi','gomoku','dots-and-boxes'];
 export const sides={
+  ...Object.fromEntries(duels.map(id=>[id,['Mint','Violet']])),
   chess:['White','Black'],'four-in-a-row':['Gold','Coral'],
   sudoku:['Mint','Violet'],minesweeper:['Mint','Violet'],
   checkers:['Ruby','Ice'],reversi:['Ink','Pearl'],gomoku:['Amber','Jade'],'dots-and-boxes':['Cyan','Pink']
@@ -13,6 +15,7 @@ const directions=axes.flatMap(([x,y])=>[[x,y],[-x,-y]]);
 const index=(x,y,n)=>x>=0&&y>=0&&x<n&&y<n?y*n+x:-1;
 const step=(i,[x,y],n,d=1)=>index(i%n+x*d,Math.floor(i/n)+y*d,n);
 export function position(id) {
+  if(duels.includes(id))return openDuel(id);
   if(!games.includes(id))return null;
   const size=id==='gomoku'?11:id==='dots-and-boxes'?9:8;
   const cells=Array(size*size).fill(0);
@@ -27,6 +30,7 @@ export function position(id) {
   return {id,size,cells,turn:0,winner:null,chain:null,quiet:0,line:[]};
 }
 export function scores(p){
+  if(p.points)return p.points;
   const result=[0,0];
   p.cells.forEach((v,i)=>{
     if(v && (p.id!=='dots-and-boxes'||isBox(i)))result[owner(v)]++;
@@ -64,6 +68,7 @@ export const isBox=i=>i%9%2===1 && Math.floor(i/9)%2===1;
 const boxes=i=>[i-1,i+1,i-9,i+9].filter(j=>j>=0&&j<81&&isBox(j));
 const filled=(cells,j)=>[j-1,j+1,j-9,j+9].filter(i=>cells[i]).length;
 export function legal(p){
+  if(p.points)return choices(p);
   if(p.winner!==null)return [];
   if(p.id==='checkers')return jumps(p);
   return range(p.cells.length).filter(i=>!p.cells[i] &&
@@ -80,6 +85,7 @@ function line(p,i,dir,side){
 }
 // Checkers encodes source * 64 + destination. Other moves are a single index.
 export function advance(p,m){
+  if(p.points)return playDuel(p,m);
   if(!Number.isInteger(m)||!legal(p).includes(m))return false;
   const {cells,turn,id}=p;
   if(id==='checkers'){
@@ -142,6 +148,7 @@ export function playTurn(p,move){
 
 // A local opponent. No random choices enter the shared room position.
 export function choose(p){
+  if(p.points)return pickDuel(p);
   function value(m){
     if(p.id==='dots-and-boxes'){
       return boxes(m).reduce((s,j)=>s+[0,1,-10,100][filled(p.cells,j)],0);

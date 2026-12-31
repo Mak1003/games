@@ -394,7 +394,7 @@ async function boot(){
   fx.expand();
   const id=$('#table').dataset.title;
   switch(id){
-    case 'ludo':case 'snakes-and-ladders':case 'memory-match':case 'crazy-eights':{
+    case 'coconut-bank':case 'market-mix':case 'island-rush':case 'last-lantern':case 'ludo':case 'snakes-and-ladders':case 'memory-match':case 'crazy-eights':{
       const {partyBoard}=await import('./party-board.js');
       let size=4;
       $('#table').classList.add('party');
@@ -423,7 +423,7 @@ async function boot(){
       };
       break;
     }
-    case 'checkers':case 'gomoku':case 'reversi':case 'dots-and-boxes':{
+    case 'hex-current':case 'poison-line':case 'pocket-squares':case 'circuit-clash':case 'crossfire':case 'row-raiders':case 'gravity-trios':case 'knight-lock':case 'checkers':case 'gomoku':case 'reversi':case 'dots-and-boxes':{
       const {arena}=await import('./arena.js');
       start=()=>{
         opponent();

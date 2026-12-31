@@ -4,6 +4,7 @@ const {supportAddress,informationPages} = require('./scripts/info.cjs');
 const email = supportAddress(process.env.SUPPORT_EMAIL);
 const crypto = require('node:crypto');
 const {library, catalog, classics, puzzles, categories, card, fav, ico} = require('./site/catalog');
+const minis=library.filter(g=>g.mini);
 const {guides,groups,categoryUrl}=require('./scripts/guides.cjs');
 const {milestones,practice,shelf,publishGuides}=require('./scripts/editorial.cjs');
 const sources = require('./site/vendor/sources.json');
@@ -36,7 +37,7 @@ function verify() {
     for(const f of sources[g.engine].files)
       if(!fs.readFileSync(path+f.split('/').pop().replace('.mjs','.js'),'utf8').includes(notice))throw Error('Missing license in '+f);
   }
-  if(library.length!==58 || new Set(library.map(g=>g.id)).size!==library.length)throw Error('Invalid catalog');
+  if(library.length!==100 || minis.length!==30 || classics.length!==24 || new Set(library.map(g=>g.id)).size!==library.length)throw Error('Invalid catalog');
   library.forEach((g,i)=>{if(g.i!==i)throw Error('Unexpected game id '+g.id)});
 }
 verify();
@@ -86,17 +87,18 @@ const analyticsPrompt=`<dialog id="analyticsPrompt" aria-labelledby="analyticsTi
 function page(path,title,description,body,g,article){
   const category=categories.slice(1).find(name=>categoryUrl(name)===path);
   const list=category?library.filter(game=>game.cat===category):path==='/games/'?library:null;
-  const cardId=article?.game || g?.id || category?.toLowerCase() || (path==='/daily-run/'?'daily-run':'home');
+  const categoryCard=g?.pack && !fs.existsSync('site/assets/share/'+g.id+'.jpg');
+  const cardId=categoryCard?g.cat.toLowerCase():article?.game || g?.id || category?.toLowerCase() || (path==='/daily-run/'?'daily-run':'home');
   const image=origin+'/assets/share/'+cardId+'.jpg';
-  const imageAlt=esc((g?.name || (article && library.find(game=>game.id===article.game).name) || (category && category+' games') || (path==='/daily-run/'?'Daily Run':'Free browser games'))+' on PlayingMonkey');
+  const imageAlt=esc((categoryCard?g.cat+' games':g?.name || (article && library.find(game=>game.id===article.game).name) || (category && category+' games') || (path==='/daily-run/'?'Daily Run':'Free browser games'))+' on PlayingMonkey');
   const schema={'@context':'https://schema.org','@type':g?'VideoGame':list?'CollectionPage':'WebPage',name:g?g.name:title,url:origin+path,image,description,isAccessibleForFree:true,
-    ...(g?{genre:g.cat,gamePlatform:'Web browser',operatingSystem:'Any',applicationCategory:'Game',playMode:g.duel?['SinglePlayer','MultiPlayer']:'SinglePlayer'}:{})};
+    ...(g?{genre:g.genre||g.cat,gamePlatform:'Web browser',operatingSystem:'Any',applicationCategory:'Game',playMode:g.duel?['SinglePlayer','MultiPlayer']:'SinglePlayer'}:{})};
   if(article) Object.assign(schema,{'@type':'Article',headline:title,author:{'@type':'Organization',name:'PlayingMonkey',url:origin+'/about/'}});
   if(path==='/') schema.isPartOf={'@type':'WebSite',name:'PlayingMonkey',alternateName:'Playing Monkey',url:origin+'/'};
   if(list) schema.mainEntity={'@type':'ItemList',numberOfItems:list.length,
     itemListElement:list.map((game,i)=>({'@type':'ListItem',position:i+1,name:game.name,url:origin+game.url}))};
-  const scripts=g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['motion','runner','levels','engine']:[];
-  const css=g?.group||g?.engine?`<link rel="stylesheet" href="/${scripts[0]}.css">`:'';
+  const scripts=g?.mini?['minis/play']:g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['motion','runner','levels','engine']:[];
+  const css=g?.mini||g?.group||g?.engine?`<link rel="stylesheet" href="/${scripts[0]}.css">`:'';
   const placement=path==='/' ? partner : '';
   const missing=path==='/404.html';
   const indexable=!preview && !missing && path!=='/favorites/';
@@ -131,6 +133,7 @@ ${analytics && indexable && path!=='/privacy/'?analyticsPrompt:''}</body></html>
   if(indexable)urls.push(origin+path);
 }
 function gameGuide(g){
+ if(g.pack)return `<p class="browseLinks"><a href="/games/">All games</a> / <a href="${categoryUrl(g.cat)}">${g.cat} games ${ico('arrow',17)}</a></p>`;
  const [,question,answer]=guides[g.id];
  return `<h2>${esc(question)}</h2><p>${esc(answer)}</p>
  <p class="browseLinks"><a href="/games/">All games</a> / <a href="${categoryUrl(g.cat)}">${g.cat} games ${ico('arrow',17)}</a></p>`;
@@ -147,7 +150,10 @@ function onlineGuide(g) {
   <p>Quick chat sends preset replies. Both players must allow text chat before typing. Keep contact details private. Use Mute to hide incoming messages, or Report next to a message to flag it for review.</p>
   <p>Resign to finish a round. Both players can choose a rematch to swap sides. Rooms last three hours in total. Refresh the original tab to reconnect. Leaving closes the room for both players.</p>`;
 }
-function gameTitle(g){return g.name+' – '+guides[g.id][0]}
+function gameTitle(g){
+ const format=g.mini?'Free '+g.genre:g.engine==='party'?g.genre+' for 2 to 4 Players':g.genre+' for Two';
+ return g.name+' – '+(g.pack?format:guides[g.id][0]);
+}
 function gameDescription(g){
  const base=g.desc+' '+g.controls;
  return base.length<=160?base:g.desc+' Play '+g.name+' free in your browser with rules and tips.';
@@ -166,13 +172,14 @@ page('/','Free Online Games & Daily Challenges','Play '+library.length+' free ga
  `<a class="promo" href="/daily-run/"><div><h2>${ico('bolt',28)} Daily Run</h2><p>Three games, one minute. Beat today’s trio or build your own.</p></div><span class="primary">Play Daily Run ${ico('arrow')}</span></a>`+
  shelf+section('Online multiplayer',[...classics.filter(g=>g.engine==='party'),...classics.filter(g=>g.engine!=='party')],'Strategy','classics','<a href="/about/#licenses">Game credits '+ico('arrow',17)+'</a>')+
  section('More PlayingMonkey originals',catalog.slice(4),'Casual','more')+
+ section('Mini games',minis,'Arcade','minis')+
  '<div id="collections">'+[...new Set(puzzles.map(g=>g.group))].map(name=>section(name,puzzles.filter(g=>g.group===name))).join('')+'</div>');
 // Keep Discover's instant filtering. Library links also work without JavaScript.
 function directory(active){
  const links=categories.map((c,i)=>`<a href="${i?categoryUrl(c):'/games/'}" class="chip${active===c?' selected':''}" ${active===c?'aria-current="page"':''}>${ico(i?c:'grid',18)}${c}</a>`);
  return `<div class="filters"><div class="chips" role="navigation" aria-label="Game categories">${links.join('')}</div><button id="surprise">${ico('dice',21)}Surprise me</button></div>`;
 }
-page('/games/','All '+library.length+' Browser Games','Browse free arcade, racing, sports and puzzle games by category. Play instantly in your browser.','<h1>All games</h1><p class="libraryNote">Try our original arcade games, play with friends or explore Simon Tatham’s puzzle collection. <a href="/guides/">Browse the game guides →</a></p>'+directory('All Games')+section('All Games',library,'grid','picks'));
+page('/games/','All '+library.length+' Browser Games','Browse free arcade, racing, sports and puzzle games by category. Play instantly in your browser.','<h1>All games</h1><p class="libraryNote">Jump to <a href="/#minis">30 solo mini games</a> or <a href="/#classics">24 multiplayer games</a>. <a href="/guides/">Browse the game guides →</a></p>'+directory('All Games')+section('All Games',library,'grid','picks'));
 for(const cat of categories.slice(1)){
  const [title,description,question,answer]=groups[cat];
  const list=library.filter(g=>g.cat===cat);
@@ -199,7 +206,23 @@ ${g.i===0?'<nav class="skyTabs" aria-label="Sky Hop modes"><a href="/games/sky-h
 ${stage}<div class="copy"><h2>How to play ${g.name}</h2><p id="how">${g.controls}</p><h2>Scoring tips</h2><p id="strategy">${g.tips}</p>
 ${practice(g,esc)}${milestones(g)}
 <h2>Challenge a friend</h2><p>Copy your challenge after a round. Friends get the same course and can compare their pace with yours.</p><a href="/daily-run/">Try a Daily Run →</a>${gameGuide(g)}</div></div>`+next(g,catalog),g);
+for(const g of minis)page(g.url,gameTitle(g),gameDescription(g),`<div class="game">${heading(g)}
+<section id="mini" data-id="${g.i}" aria-label="${g.name} game">
+  <div class="miniHud"><strong id="miniInfo"></strong><span id="miniBest"></span>
+    <button id="miniPause" disabled>Pause</button><button id="miniRestart">Restart</button>
+  </div>
+  <div class="miniScreen">
+    <canvas width="720" height="480" tabindex="0" aria-label="${g.name} play area" aria-describedby="miniControls"></canvas>
+    <div id="miniCover"><div><h2 id="miniTitle">${g.name}</h2><p id="miniDesc">${esc(g.controls)}</p>
+      <button id="miniStart" class="primary">${ico('play',18)} Play now</button>
+    </div></div>
+  </div>
+</section>
+<div class="copy"><h2>How to play ${g.name}</h2><p id="miniControls">${g.desc} ${g.controls}</p><p>${g.tips}</p>
+<p>Press P to pause${g.id==='firefly-hunt'?' and use Restart for a fresh round':' or R to restart'}.${g.aim?' Use the arrow keys to move the crosshair, hold Shift for smaller steps and press Enter to tap. For a drag, hold Enter while moving, then release.':''} Your best score stays in this browser.</p>
+${practice(g,esc)}${gameGuide(g)}<h2>Game credits</h2>${credit(g)}</div></div>`+next(g,minis),g);
 function credit(g){
+ if(g.pack)return '<p>PlayingMonkey created this game. The new game modules and cover art are available under the <a href="/minis/LICENSE.txt">MIT license</a>.</p>';
  if(['strategy','party'].includes(g.engine))return '<p>PlayingMonkey created this browser version, including the rules engine, computer opponent and artwork.</p>';
  const r=sources[g.engine];
  return `<p>${g.name} uses <a href="https://www.npmjs.com/package/${g.engine}/v/${r.version}">${g.engine} ${r.version}</a> by ${g.author}. <a href="/vendor/${g.engine}/LICENSE.txt">${r.license} license</a></p>`;
@@ -241,11 +264,11 @@ ${gameGuide(g)}<h2>Game credits</h2>${g.group?puzzleCredit:credit(g)}</div></div
 }
 publishGuides(page);
 page('/about/','About PlayingMonkey','Learn about our games, daily challenges, credits and licenses.',`<article class="game copy"><h1>About PlayingMonkey</h1><p><strong>Less work. More monkey business.</strong></p><p>Choose from ${library.length} free games with no account or download. Try a quick arcade run, share a challenge or take your time with a puzzle.</p>
-<h2>Inside the arcade</h2><p>PlayingMonkey is an independent browser arcade operated from India. We built twelve arcade games, including Shadow Dash and Gem Rush. Sky Hop has two ways to play, a horizontal run and a vertical climb. The multiplayer tables and the portable puzzle collection have separate credits below.</p>
+<h2>Inside the arcade</h2><p>PlayingMonkey is an independent browser arcade operated from India. We built 12 arcade games, including Shadow Dash and Gem Rush, and 30 solo mini games. Sky Hop has two ways to play, a horizontal run and a vertical climb. The multiplayer tables and the portable puzzle collection have separate credits below.</p>
 <h2 id="editorial">How we write our game guides</h2><p>Our <a href="/guides/">guides</a> describe the rules in the versions you can play here. We use positions you can reason through before revealing an answer. Practice examples are illustrative. The screenshots of Ludo, Shadow Dash and Gem Rush come from the games on this site.</p>
 <p>The arcade target tables come from the same level settings as the games. The Shadow Dash guide explains timing from automated runs, so you can compare it with your own results. Strategies are suggestions. If a rule or position looks wrong, <a href="/contact/">send a correction</a> with the game, mode, level and move that led to it. Leave out private room codes.</p>
 <h2>Daily challenges</h2><p>Daily Run combines three of our 12 arcade games. Pick a custom lineup and race your friends on the same course. Scores are self-reported and saved in your browser.</p>
-<h2 id="licenses">Board classics and licenses</h2><p>All twelve multiplayer games support private rooms and matchmaking. We built Ludo, Snakes and Ladders, Memory Match, Crazy Eights, Checkers, Reversi, Gomoku and Dots and Boxes with original code and artwork. The other four use the open-source libraries listed below.</p>${classics.filter(g=>!['strategy','party'].includes(g.engine)).map(credit).join('')}
+<h2 id="licenses">Board classics and licenses</h2><p>All 24 multiplayer games support private rooms and matchmaking. We built Ludo, Snakes and Ladders, Memory Match, Crazy Eights, Checkers, Reversi, Gomoku and Dots and Boxes with original code and artwork. Our 30 mini games and 12 additional multiplayer games use original game modules and covers released under the <a href="/minis/LICENSE.txt">MIT license</a>. Four games use the open-source libraries listed below.</p>${classics.filter(g=>!['strategy','party'].includes(g.engine)).map(credit).join('')}
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
 informationPages(page,{email, advertising, sponsor, analytics,preview});

@@ -1,3 +1,4 @@
+import {groupBoard} from '../minis/groups.js';
 import {advanceParty,botMove,jumps,movable,names as labels,newParty,partyView,playable,safe,sector,suit,track} from './party.js';
 
 import {colourPicker,palette} from './colours.js';
@@ -88,6 +89,7 @@ function snakeMap(){
 const snakesArt=snakeMap();
 function note(v,names){
   const m=v.last;
+  if(v.group)return m?names[m.seat]+' '+(m.note||'left the game'):v.rows?'Take 1 to 3 from one string':v.land?'Claim an island along your border':v.offers?'Every third matching fruit earns 8 extra points':'A one loses your turn subtotal';
   if(!m)return v.pawns?'Roll a six to leave the yard.':v.places?'Roll to race to 100.':v.faces?'Flip two cards to find a pair.':'Match the rank or suit. Eights are wild.';
   const who=names[m.seat];
   if(m.event==='left')return who+' left the round.'+(v.roll?' Move '+v.roll+' spaces.':'');
@@ -267,13 +269,14 @@ export function partyBoard({id,size,online,bot,board,tools,status,fx,button,dela
     const title=done?v.winner<0?'Draw':names[v.winner]+' wins!':curtain?'Pass to '+names[v.turn]:names[v.turn]+'’s turn';
     const detail=done?v.out.length?'Start a new room to play again.':local?'Play another round?':'Vote for a rematch to rotate seats.':note(v,names);
     for(let i=0;i<v.size;i++){
-      const score=v.pawns?v.pawns[i].filter(n=>n===56).length+'/4 home':v.places?'Sq. '+v.places[i]:v.faces?v.scores[i]+' pts':v.counts[i]+' cards';
+      const score=v.pawns?v.pawns[i].filter(n=>n===56).length+'/4 home':v.places?'Sq. '+v.places[i]:v.scores?v.scores[i]+' pts':v.counts[i]+' cards';
       const label=names[i]+((bot||!local)&&mine()===i?' · You':'');
       const entry=add(roster,i===(done?v.winner:v.turn)?'current':'',label);
       entry.style.setProperty('--tone',colors[i]);
       add(entry,'',v.out.includes(i)?'Out':score);
     }
-    if(v.faces)memory(changed);
+    if(v.group)groupBoard({v,colors,board,enabled,play,button,add,fx,changed});
+    else if(v.faces)memory(changed);
     else if(v.hand)eights(changed);
     else race(changed);
     status(title,detail,done);

@@ -426,7 +426,7 @@ function draw({id,i,kind}){
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),args:['--disable-gpu']});
   try{
     const page=await browser.newPage();
-    const jobs=library.slice(catalog.length).map(({id,i})=>({id,i,kind:'cover',name:id}));
+    const jobs=library.slice(catalog.length).filter(g=>!g.pack).map(({id,i})=>({id,i,kind:'cover',name:id}));
     for(let i=0;i<catalog.length;i++)jobs.push({id:library[i].id,i,kind:'scene',name:'scene-'+i});
     jobs.push({i:0,kind:'avatar',name:'avatar'});
     // A game ID selects its thumbnail without ever overwriting the 760px original.

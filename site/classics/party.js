@@ -1,5 +1,6 @@
 // Shared rules. Online games supply server randomness and send only partyView.
-export const partyGames=['ludo','snakes-and-ladders','memory-match','crazy-eights'];
+import {groups,setup,take,groupBot} from '../minis/groups.js';
+export const partyGames=[...groups,'ludo','snakes-and-ladders','memory-match','crazy-eights'];
 export const names=['Red','Green','Gold','Blue'];
 // Colours follow players. Track positions are determined by seat, independently.
 export function setColour(colours,seat,colour){
@@ -25,6 +26,7 @@ function shuffle(list,rng){
 export function newParty(game,size,rng=random){
   const p={game,size,colours:[0,1,2,3],turn:0,winner:null,out:[],last:null};
   const seats=fn=>Array.from({length:size},fn);
+  if(groups.includes(game))return setup(p,rng);
   switch(game){
     case 'ludo':return {...p,pawns:seats(()=>[-1,-1,-1,-1]),roll:0};
     case 'snakes-and-ladders':return {...p,places:seats(()=>0)};
@@ -67,10 +69,12 @@ export function withdraw(p,seat,rng=random){
   }
   if(p.turn===seat){
     if(p.pawns)p.roll=0;
+    if(p.pot)p.pot=0;
     if(p.open)p.open=[];
     next(p);
   }
   if(p.out.length===p.size-1)p.winner=p.turn;
+  else if(p.fruit&&p.fruit.every((basket,i)=>p.out.includes(i)||basket.reduce((a,b)=>a+b)>=6))best(p,p.scores);
   return true;
 }
 export function movable(progress,roll){
@@ -181,6 +185,7 @@ function eights(p,move,rng){
 }
 export function advanceParty(p,move,rng=random){
   if(p.winner!==null)return false;
+  if(p.group)return take(p,move,rng,next,best);
   switch(p.game){
     case 'ludo':return ludo(p,move,rng);
     case 'snakes-and-ladders':return snakes(p,move,rng);
@@ -190,6 +195,7 @@ export function advanceParty(p,move,rng=random){
 }
 // Local opponents see only the same public information as the current player.
 export function botMove(v,rng=random){
+  if(v.group)return groupBot(v,rng);
   const pick=list=>list[rng(list.length)];
   if(v.pawns&&v.roll){
     const pawns=v.pawns[v.turn];

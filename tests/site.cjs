@@ -6,7 +6,11 @@ const vm = require('node:vm');
 const {catalog, classics, puzzles, library} = require('../site/catalog');
 const root = path.resolve(__dirname, '../site');
 function read(name) { return fs.readFileSync(path.join(root, name), 'utf8'); }
-assert.deepEqual([catalog.length, classics.length, puzzles.length, library.length], [12,12,34,58]);
+assert.deepEqual([catalog.length, classics.length, puzzles.length, library.length], [12,24,34,100]);
+assert.equal(library.filter(g=>g.mini).length,30);
+assert.equal(classics.filter(g=>g.engine==='party').length,8);
+assert.equal(new Set(library.map(g=>g.name)).size,100);
+assert.match(read('minis/LICENSE.txt'),/Permission is hereby granted/);
 assert.equal(new Set(library.map(g=>g.url)).size,library.length);
 const gameGrid = read('games/index.html');
 for (const g of catalog) {
@@ -43,7 +47,14 @@ for (const [i,g] of library.entries()) {
   if(i<12) assert.equal(page.match(/<th scope="row">/g).length,5);
   for (const part of ['How to play '+g.name, g.controls, g.tips, '"@type":"VideoGame"'])
     assert.ok(page.includes(part), g.id+' missing '+part);
-  assert.equal(fs.readFileSync(path.join(root,g.pic)).toString('ascii',8,12), 'WEBP');
+  if(g.pack){
+    const svg=read(g.pic);
+    assert.ok(svg.startsWith('<svg ')&&svg.includes('<title>'+g.name+'</title>'));
+    assert.doesNotMatch(svg,/NaN|Infinity|undefined|<script|href=/);
+    assert.ok(page.includes('href="/minis/LICENSE.txt"'));
+    assert.ok(page.includes(g.mini?'src="/minis/play.js"':'id="onlinePanel"'));
+    assert.ok(gameGrid.includes(g.pic));
+  }else assert.equal(fs.readFileSync(path.join(root,g.pic)).toString('ascii',8,12), 'WEBP');
 }
 for (const entry of fs.readdirSync(root,{recursive:true})) {
   if (!entry.endsWith('.html')) continue;

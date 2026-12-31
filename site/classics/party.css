@@ -61,3 +61,19 @@
  #table.party .choices{grid-row:auto}
  #table.party #reset{padding-inline:10px}
 }
+
+#table.party .groupBoard{background:radial-gradient(circle at 40% 5%,#474293,#101730 80%);align-content:space-evenly;justify-items:center;padding:4%;box-shadow:0 0 0 3px var(--turn)}
+#table.party .groupBoard button{aspect-ratio:auto;font:800 4.2cqw DM,sans-serif;background:var(--turn);color:#15152b;min-height:11cqw;padding:1cqw 4cqw;border-radius:2cqw;justify-content:center}
+#table.party .groupBoard button:disabled{opacity:.5}
+#table.party .islands{grid-template-columns:repeat(6,1fr);gap:1.5%;background:radial-gradient(circle at top,#0b6583,#0b1f45)}
+#table.party .islands button{aspect-ratio:1;width:100%;padding:0;color:white;background:#2a6896}
+#table.party .islands button:enabled{outline:2px solid var(--turn)}
+#table.party .islands button.claimed{opacity:1}
+.groupTitle{font:5cqw Russo,sans-serif}
+.strand{width:94%;border-radius:3cqw;padding:1cqw;background:#090c2744}
+.lights{color:#ffa93e;font-size:4.4cqw;text-align:center;text-shadow:0 0 8px #ff7810;letter-spacing:1.3cqw}
+.bigDie{font:30cqw/1 sans-serif;color:var(--turn)}
+.groupButtons{display:flex;gap:2cqw;align-items:center;justify-content:center;font-size:4cqw}
+#table.party .groupBoard .produce{flex-direction:column;background:var(--fruit);padding:3cqw 2cqw;font-size:3.7cqw}
+.produce:before{content:"";display:block;width:13cqw;aspect-ratio:1;border-radius:52% 40% 52% 45%;box-shadow:inset -1cqw -2cqw 3cqw #62235488,0 1cqw 1cqw #542b5322;background:radial-gradient(circle at 35% 26%,white,transparent 32%)}
+.basket{padding:1cqw 3cqw;border-left:2cqw solid;background:#08081b70;font-size:4cqw;border-radius:1cqw}

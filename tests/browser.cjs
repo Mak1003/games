@@ -167,6 +167,10 @@ async function suite(browser,phone,set){
     await choose('All Games');
     assert.equal(await loc('#content .card:visible').count(),library.length);
     await press('/');
+    for(const [query,n] of [['multiplayer',24],['4 players',8],['mini games',30],['bubble shooter',1]]){
+      await loc('#search').fill(query);
+      assert.equal(await loc('#results h3').count(),n,query);
+    }
     await loc('#search').fill('untangle');
     assert.equal(await loc('#results h3').innerText(),'Untangle');
     await go('/favorites/');
@@ -229,6 +233,37 @@ async function suite(browser,phone,set){
     for(let i=0;i<81;i++)if(!layout[i]&&!(await cell(i).getAttribute('class')))await use(cell(i));
     assert.equal(await turn(),'Field cleared!');
     console.log(label,'discovery and 4 classics passed');
+  }
+  async function mini(g){
+    await go(g.url);
+    await hit('#miniStart');
+    assert.ok(await loc('#miniCover').isHidden(),g.id);
+    const canvas=loc('#mini canvas');
+    if(phone)await canvas.tap();
+    else {await press('ArrowRight');await press('Enter');}
+    await page.waitForFunction(()=>document.querySelector('#miniInfo').textContent.includes('pts'));
+    assert.ok(await canvas.evaluate(c=>{
+      const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      const pixels=new Uint32Array(data.buffer);
+      const colors=new Set();
+      for(let i=0;i<pixels.length;i+=191)colors.add(pixels[i]);
+      return c.width*2===c.height*3&&colors.size>30;
+    }),g.id);
+    if(phone)await hit('#miniPause');else await press('p');
+    assert.equal(await loc('#miniStart').textContent(),'Resume');
+    await hit('#miniStart');await hit('#miniRestart');
+    assert.ok(await loc('#miniCover').isHidden());
+  }
+  async function newTable(g){
+    await go(g.url);
+    const group=g.engine==='party';
+    await choose(group?'Pass & play':'2 players');
+    const move=loc(group?'#board button:enabled':'#board button.target').first();
+    await use(move);
+    await loc(group?'#board.groupBoard':'#board .latest').first().waitFor();
+    await choose('Online');
+    await loc('#createRoom').waitFor();
+    assert.ok(await loc('#findMatch').isVisible());
   }
   async function arcade(g){
     await go(g.url);
@@ -376,6 +411,7 @@ async function suite(browser,phone,set){
       await check('daily',daily);
       await check('classics',classics);
       await check('strategy',strategy);
+      for(const g of library.filter(g=>g.pack))await check(g.id,()=>g.mini?mini(g):newTable(g));
     }else for(const g of puzzles)await check(g.id,()=>puzzle(g));
   }finally{await page.close()}
 }

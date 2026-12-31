@@ -6,10 +6,21 @@ export function arena({id,online,bot,human,lockSides,grid,tools,status,reply,fx}
   const computerTurn=()=>bot&&p.turn!==human;
   let p=online.state?.strategy??position(id), selected=null, last=null;
   const n=p.size;
+  const mini=p.points!=null;
+  const helpText={
+    'hex-current':'Mint links left to right · Violet links top to bottom',
+    'poison-line':'Avoid three of your own in a row',
+    'pocket-squares':'Own the four corners of an upright square',
+    'circuit-clash':'Close adjacent switches · Last move wins',
+    crossfire:'Flip neighbouring tiles · Most tiles wins',
+    'row-raiders':'Take a number in the last row or column',
+    'gravity-trios':'Choose a column · Each triple scores',
+    'knight-lock':'Jump in an L · Last move wins'
+  };
   const labels={checkers:'Pieces',reversi:'Discs',gomoku:'Stones','dots-and-boxes':'Boxes'};
   const tally=document.createElement('div');
   tally.className='tally';
-  tally.setAttribute('aria-label',labels[id]);
+  tally.setAttribute('aria-label',labels[id]??(id==='poison-line'?'Stones':'Score'));
   for(let i=0;i<2;i++){
     const box=document.createElement('div');
     box.className='side s'+i;
@@ -42,6 +53,10 @@ export function arena({id,online,bot,human,lockSides,grid,tools,status,reply,fx}
     const forcing=check&&moves.some(v=>Math.abs(Math.floor(v/64)-v%64)>9);
     const totals=scores(p), win=p.winner!==null;
     const playing=online.active?online.seat===p.turn:!computerTurn();
+    if(mini){
+      cells[0].parentNode.classList.add('miniDuel');
+      cells[0].parentNode.classList.toggle('hexField',id==='hex-current');
+    }
     if(p.chain!==null)selected=p.chain;
     else if(playing&&pieces.size===1)selected=[...pieces][0];
     [...tally.children].forEach((side,i)=>{
@@ -68,7 +83,18 @@ export function arena({id,online,bot,human,lockSides,grid,tools,status,reply,fx}
         if(p.line.includes(i))cls.push('winning');
         b.ariaLabel='Row '+(row+1)+', column '+(col+1)+', '+(value?names[side]+(value>2?' king':''):'empty')+
           (cls.includes('target')?', legal move':cls.includes('movable')?', can move':'');
-        if(!value)b.replaceChildren();
+        if(mini){
+          if(id==='hex-current')b.style.setProperty('--shift',(row-3)*52+'%');
+          if(i===p.last)cls.push('latest');
+          if(!value&&!available.has(i))cls.push('blocked');
+          if(!value&&p.values)b.ariaLabel+=', value '+p.values[i];
+          if(value){
+            const chip=document.createElement('span');
+            chip.className='stone';
+            chip.textContent=id==='knight-lock'&&i===p.last?'♞':p.values?.[i]??'';
+            b.replaceChildren(chip);
+          }else b.textContent=p.values?.[i]??'';
+        }else if(!value)b.replaceChildren();
         else if(!b.firstChild||old!==undefined&&old!==value){
           const chip=document.createElement('span');
           chip.className='stone';
@@ -91,10 +117,10 @@ export function arena({id,online,bot,human,lockSides,grid,tools,status,reply,fx}
     });
     const count=totals.join(' – ');
     const extra=last!==null && p.turn===owner(p.cells[last]);
-    const help=check?p.chain!==null?'Continue the jump':forcing?'Capture required':selected!==null?'Choose a landing square':'Select a highlighted piece':
+    const help=mini?helpText[id]:check?p.chain!==null?'Continue the jump':forcing?'Capture required':selected!==null?'Choose a landing square':'Select a highlighted piece':
       dots?extra?'Box captured · Play again':'Connect two neighboring dots':
       five?'Line up five stones in any direction':extra?'Opponent has no move · Play again':'Place a disc on a marked square';
-    const detail=check?(p.winner===-1?'80 quiet moves':'No legal moves left'):five?(p.line.length?'Five in a row':'Board full'):'Final score · '+count;
+    const detail=mini?['crossfire','row-raiders','gravity-trios'].includes(id)?'Final score · '+count:helpText[id]:check?(p.winner===-1?'80 quiet moves':'No legal moves left'):five?(p.line.length?'Five in a row':'Board full'):'Final score · '+count;
     status(win?p.winner===-1?'Draw':names[p.winner]+' wins':computerTurn()?'Thinking…':names[p.turn]+' to move',win?detail:help,win);
   }
   function update(move,remote=false){
@@ -116,6 +142,7 @@ export function arena({id,online,bot,human,lockSides,grid,tools,status,reply,fx}
   }
   function pick(i){
     let move=i;
+    if(id==='gravity-trios')move=legal(p).find(m=>m%n===i%n);
     if(check){
       const options=legal(p);
       if(options.some(v=>Math.floor(v/64)===i)){

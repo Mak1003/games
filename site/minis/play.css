@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: MIT */
+#mini{border:1px solid #383954;border-radius:22px;overflow:hidden;background:#171827;box-shadow:0 16px 48px #0004;isolation:isolate}
+.miniHud{display:flex;align-items:center;gap:10px;padding:10px 16px;background:linear-gradient(105deg,#20223b,#171824);font-variant-numeric:tabular-nums}
+#miniInfo{flex:1;color:var(--lime);line-height:1.35}
+#miniBest{color:#ced4f2}
+.miniHud button{border:1px solid #464763;background:#2d3047;border-radius:10px;height:42px;font-weight:bold;padding:0 18px}
+.miniHud button:enabled:hover{border-color:var(--lime);color:var(--lime)}
+.miniHud button:disabled{opacity:.5}
+.miniScreen{position:relative;max-width:min(100%,118dvh);margin:auto}
+#mini canvas{display:block;width:100%;height:auto;aspect-ratio:3/2;touch-action:none;user-select:none;outline-offset:-4px}
+#mini canvas:focus-visible{outline:2px solid #baff5588}
+#miniCover{position:absolute;inset:0;display:grid;align-items:center;justify-items:center;text-align:center;background:radial-gradient(ellipse,#0a0f32bb,#06082255);overflow:auto;padding:10px}
+#miniCover>div{background:#10122ae8;border:1px solid #a9a2f84f;box-shadow:0 8px 42px #06072580;border-radius:22px;max-width:425px;padding:clamp(12px,3vw,30px);backdrop-filter:blur(9px)}
+#miniTitle{font:clamp(20px,3.7vw,34px)/1.12 Russo,DM,sans-serif}
+#miniDesc{color:#eeeffb;margin:12px 0 20px;line-height:1.45}
+#miniStart{display:inline-flex;min-height:46px;padding:0 17px;border-radius:12px;align-items:center;gap:8px;justify-content:center;min-width:155px}
+@media(max-width:600px){
+  #mini{border-radius:15px}
+  .miniHud{padding:8px;gap:6px;font-size:13px;flex-wrap:wrap}
+  #miniInfo{flex:1 0 100%}
+  #miniBest{margin-right:auto}
+  .miniHud button{height:38px;padding:0 13px}
+  #miniCover{padding:5px}
+  #miniCover>div{padding:10px 12px;border-radius:14px}
+  #miniDesc{font-size:13px;margin:7px 0 10px;line-height:1.28}
+  #miniStart{height:40px;min-height:40px}
+}

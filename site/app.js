@@ -57,9 +57,10 @@ $('#modal').onclick = (e) => {
   if (e.target === $('#modal')) $('#modal').close();
 };
 $('#profile').onclick = () => {
-  const rows = catalog.filter((g) => state.best[g.i] != null);
+  const scored = library.filter(g => g.i < 12 || g.mini);
+  const rows = scored.filter((g) => state.best[g.i] != null);
   dialog(`<h2>${ico('trophy', 25)} My stats</h2><p>Saved in this browser</p><br>
- <div class="stat">Rounds played <b>${Number(state.rounds)}</b></div><div class="stat">Arcade games played <b>${rows.length} / 12</b></div>
+ <div class="stat">Rounds played <b>${Number(state.rounds)}</b></div><div class="stat">Games with scores <b>${rows.length} / ${scored.length}</b></div>
  <div class="stat">Levels cleared <b>${Object.values(state.levels || {}).reduce((sum, r) => sum + (Number(r.cleared) || 0), 0)} / 65</b></div><div class="stat">Daily Runs completed <b>${Number(state.daily || 0)}</b></div><br>
  <h3>Solo bests</h3>${state.best.climb != null ? `<div class="stat">Sky Hop Climb <b>${Number(state.best.climb)}</b></div>` : ''}${rows.map((g) => `<a class="stat" href="${g.url}">${g.name} <b>${Number(state.best[g.i])}</b></a>`).join('') || '<p>Finish a solo game to set your first score.</p>'}`);
 };
@@ -112,7 +113,9 @@ function filterSearch() {
   if (term)
     showGames(
       $('#results .grid'),
-      library.filter((g) => ([g.name,g.cat,g.desc,g.group].join(' ')).toLowerCase().includes(term)),
+      library.filter((g) => ([g.name,g.cat,g.desc,g.group,g.genre,
+        g.mini?'mini games':'',g.duel?'online multiplayer 2 players':'solo',
+        g.engine==='party'?'3 players 4 players':''].join(' ')).toLowerCase().includes(term)),
     );
 }
 search.onfocus = () => window.pauseGame?.();
@@ -189,7 +192,7 @@ if ($('#picks')) {
         $('#picks h2 span').textContent = i ? categories[i] + ' Games' : home ? 'Top Picks' : 'All Games';
         showGames($('#picks .grid'), !i && home ? pool.slice(0, 4) : pool);
         if (home) {
-          $('#reading').hidden = $('#collections').hidden = $('#classics').hidden = $('#more').hidden = $('.promo').hidden = !!i;
+          $('#reading').hidden = $('#collections').hidden = $('#classics').hidden = $('#more').hidden = $('#minis').hidden = $('.promo').hidden = !!i;
         }
       }),
   );

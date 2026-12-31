@@ -47,6 +47,11 @@ async function verify() {
       const image=page.match(/property="og:image" content="([^"]+)"/)?.[1];
       assert.ok(image?.startsWith(origin+'/assets/share/'),path);
       assert.ok(page.includes('name="twitter:image" content="'+image+'"'),path);
+      const game=library.find(g=>g.url===path);
+      if(game){
+        const id=new URL(image).pathname.slice('/assets/share/'.length,-4);
+        assert.ok(id===game.id||(game.pack&&id===game.cat.toLowerCase()),path);
+      }
       images.add(new URL(image).pathname);
       assert.doesNotMatch(page,/name="robots" content="noindex"/);
       if(puzzles.some(game=>game.url===path)){
@@ -61,7 +66,8 @@ async function verify() {
   if(process.env.ADSENSE_CLIENT)
     assert.equal((await (await request('/ads.txt')).text()).trim(),
       'google.com, '+process.env.ADSENSE_CLIENT.slice(3)+', DIRECT, f08c47fec0942fa0');
-  assert.equal(images.size,67);
+  for(const id of ['home','daily-run',...categories.slice(1).map(c=>c.toLowerCase()),...library.filter(g=>!g.pack).map(g=>g.id)])
+    assert.ok(images.has('/assets/share/'+id+'.jpg'),id);
   const files=[...images];
   for(let i=0;i<files.length;i+=4){
     await Promise.all(files.slice(i,i+4).map(async path=>{

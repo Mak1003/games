@@ -4,7 +4,7 @@
 
 ![PlayingMonkey skyline and neon racing car](site/assets/hero.webp)
 
-PlayingMonkey is a browser arcade with **58 games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The standard build loads its assets locally. It uses browser storage for favorites and arcade progress.
+PlayingMonkey is a browser arcade with **100 games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The standard build loads its assets locally. It uses browser storage for favorites and arcade progress.
 
 Ubuntu is the primary deployment target. Netlify is for testing only. The Phase 2C player pilot remains private over SSH. Browser saves and analytics choices belong to each web address. Players start fresh on the new address and need new invitations for multiplayer rooms. The internal `pixelrush` storage keys remain unchanged.
 
@@ -22,7 +22,8 @@ Open [the local preview](http://127.0.0.1:3000/). Set `PORT` to preview on anoth
 ## What's included
 
 - **12 arcade games with 13 modes.** Sky Hop has Endless Run and Vertical Climb. The other games are Gem Rush, Shadow Dash, Canyon Loop, Rooftop Hoops, Slime Stack, Alpine Rally, Ramen Rush, Orbit Flip, Jelly Pairs, Goal Glow and Neon Drift. Five stages lead into endless play.
-- **Twelve multiplayer games.** Ludo, Snakes and Ladders, Memory Match and Crazy Eights have 2–4 seats, with computer, pass-and-play and online modes. Chess, Four in a Row, Checkers, Reversi, Gomoku and Dots and Boxes support online play, two players on one device and a computer opponent. Sudoku and Minesweeper have solo and online modes.
+- **30 solo mini games.** Play short rounds with touch, a mouse or the keyboard. Try Star Patrol, Bubble Bay, Fruit Flick, Gear Shift, Potion Sort or Tile Forge. Each game has a practice problem and a local best score. Press P to pause. Use the Restart button for a fresh round.
+- **24 multiplayer games.** Coconut Bank, Market Mix, Island Rush, Last Lantern, Ludo, Snakes and Ladders, Memory Match and Crazy Eights have 2–4 seats, with computer, pass-and-play and online modes. Hex Current, Poison Line, Pocket Squares, Circuit Clash, Crossfire, Row Raiders, Gravity Trios, Knight Lock, Chess, Four in a Row, Checkers, Reversi, Gomoku and Dots and Boxes support online play, two players on one device and a computer opponent. Sudoku and Minesweeper have solo and online modes.
 - **34 portable puzzles.** Each puzzle has a separate game page, instructions, keyboard support and touch controls. Only the selected puzzle loads its WebAssembly module.
 - **Daily Run** combines three arcade rounds of up to 20 seconds each. The lineup changes at midnight UTC. Custom challenges can be shared with a link. Challenge scores are self-reported.
 
@@ -62,11 +63,11 @@ Run `npm run test:players` with Node 24 for isolated registration, session, acce
 
 ## Phase 2B online play
 
-Open **Online** in any of the twelve multiplayer games. Each player needs a separate tab on the same server. For a private VM, only devices with access to that server can use the invitation.
+Open **Online** in any of the 24 multiplayer games. Each player needs a separate tab on the same server. For a private VM, only devices with access to that server can use the invitation.
 
 ### Group games
 
-For Ludo, Snakes and Ladders, Memory Match and Crazy Eights, choose two, three or four players. Create one room and share the same invitation with everyone, or use **Find players** to match by game and group size. Choose a colour before joining or use Any. The server reserves a unique colour per player, even after a rematch rotates the opening seat. Play begins when every seat is filled. Leaving before the start frees the seat. During play, resignation or leaving removes the player from the rotation and disables typed chat. One remaining player wins. Refresh the same tab to recover a seat. Closing a tab without leaving can stall a turn until that player returns or the room expires.
+For games marked **1–4 players**, choose two, three or four players. Create one room and share the same invitation with everyone, or use **Find players** to match by game and group size. Choose a colour before joining or use Any. The server reserves a unique colour per player, even after a rematch rotates the opening seat. Play begins when every seat is filled. Leaving before the start frees the seat. During play, resignation or leaving removes the player from the rotation and disables typed chat. One remaining player wins. Refresh the same tab to recover a seat. Closing a tab without leaving can stall a turn until that player returns or the room expires.
 
 [Group rules](site/classics/party.js) use server dice and shuffles for online matches. A browser receives its own hand, other hand sizes and public moves. Hidden Memory Match symbols stay on the server until turned up. Crazy Eights hides the next hand between turns on a shared screen. A completed group can rotate seats by unanimous vote if everyone stayed.
 
@@ -181,6 +182,8 @@ Set `BASE_URL` to test another server. Set `CHROMIUM_PATH`, `FIREFOX_PATH` or `W
 
 Run the performance check by itself on an idle machine. It loads five routes in separate Chromium contexts at both sizes. It records transferred bytes before clicking, largest contentful paint (LCP), cumulative layout shift (CLS), and interaction to next paint (INP) for opening and closing player stats. The test injects the web-vitals library locally. No metrics script ships with the site. These are lab samples. Field performance depends on actual users, devices, network conditions and hosting.
 
+The 42 new covers in `site/assets/minis/` and the new HTML5 game modules in `site/minis/` use the [MIT license](site/minis/LICENSE.txt). Keep the notice with copies. Existing assets and dependencies keep their original terms. No Flash plugin, SWF, third-party game feed or external game service is required. Recreate the SVG covers with `node scripts/mini-art.cjs`. Solo covers use the same drawing commands as the playable game. The multiplayer modes use the same rules modules on the client and server.
+
 The 12 illustrated arcade covers (760 × 504 WebP) and the Neon Drift banner are source assets in `site/assets/`. Running `npm run art` keeps these originals intact. It creates 380 × 252 card thumbnails in `site/assets/thumbs/` and regenerates pixel-art scenery, board game covers and the avatar. Use `ART_ONLY=sky-hop npm run art` to refresh one thumbnail after replacing its original.
 
 ## Publish
@@ -193,11 +196,11 @@ Set `SITE_URL` to the public HTTPS origin without a path. For example, replace t
 SITE_URL=https://example.com npm run build
 ```
 
-This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 80 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
+This produces absolute canonical and social links, structured data, `robots.txt` and a sitemap for 122 public pages. The 404 page, favorites and puzzle frames are excluded from indexing. Submit the live sitemap in Search Console after verifying the domain.
 
 ### Search and sharing
 
-The library links to seven static category pages. Edit the titles, examples and category descriptions in [scripts/guides.cjs](scripts/guides.cjs). Run `npm run social` with the Playwright dependencies after updating artwork or game names. This generates 67 share cards at 1200 × 630 in [site/assets/share](site/assets/share). The images are referenced in social metadata and do not load with the game grid.
+The library links to seven static category pages. Edit the titles, examples and category descriptions in [scripts/guides.cjs](scripts/guides.cjs). Run `npm run social` with the Playwright dependencies after updating artwork or game names. Run the build again to use the new cards. Until each new JPEG exists, its game page uses a category preview. A full render produces 109 share cards at 1200 × 630 in [site/assets/share](site/assets/share). The images are referenced in social metadata and do not load with the game grid.
 
 See [Phase 1C setup](LAUNCH.md#phase-1c-search-and-measurement) for Search Console and Bing verification, sitemap submission, optional GA4 consent and domain changes. The optional public build variables are `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` and `GA4_ID`. Never use private keys as build identifiers.
 

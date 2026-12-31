@@ -40,7 +40,7 @@ const cards=[
         for(let size=82;size>46 && (main.scrollWidth>main.clientWidth||main.scrollHeight>main.clientHeight);)
           main.style.fontSize=(--size)+'px';
         if(main.scrollWidth>main.clientWidth||main.scrollHeight>main.clientHeight)throw Error(name);
-      },{name,label,src:asset(art+'.webp')});
+      },{name,label,src:asset(library.find(g=>g.id===art).pic.slice('/assets/'.length))});
       await page.screenshot({path:'site/assets/share/'+id+'.jpg',quality:83});
     }
     console.log('Rendered social cards.');
