@@ -1,0 +1,58 @@
+name: PlayingMonkey uptime
+on:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/uptime.yml']
+
+permissions: {}
+concurrency:
+  group: playingmonkey-uptime
+  cancel-in-progress: false
+
+jobs:
+  public-check:
+    if: github.repository == 'Mak1003/games' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check public homepage and origin from outside the server
+        shell: bash
+        run: |
+          set -eu
+          work=$(mktemp -d)
+          cd "$work"
+          request() {
+            curl --silent --show-error --connect-timeout 6 --max-time 12 \
+              --max-filesize 2097152 -H 'Cache-Control: no-cache' \
+              -D headers -o body -w '%{http_code}' "https://playingmonkey.in$1"
+          }
+          check() {
+            status=$(request /) || return 1
+            echo "Homepage HTTP $status"
+            [[ "$status" == 200 ]] && grep -Fq 'rel="canonical" href="https://playingmonkey.in/"' body || return 1
+
+            status=$(request /healthz) || return 1
+            echo "Origin HTTP $status"
+            if [[ "$status" == 404 ]]; then
+              # A release before Phase 3A (including a rollback) has no /healthz.
+              # A read-only GET must reach the guest API, without creating a room.
+              echo "::warning::Legacy release. Checking room API availability without SQLite readiness."
+              status=$(request /api/rooms) || return 1
+              [[ "$status" == 405 ]] && grep -Fxq '{"error":"Use POST."}' body || return 1
+            else
+              [[ "$status" == 200 ]] && grep -Fxq 'playingmonkey-ok' body || return 1
+            fi
+            grep -Eiq '^cache-control:.*no-store' headers
+          }
+          for attempt in 1 2 3; do
+            if check; then
+              echo "PlayingMonkey responded over HTTPS."
+              exit 0
+            fi
+            if [[ "$attempt" != 3 ]]; then sleep 15; fi
+          done
+          echo "::error::PlayingMonkey failed three public checks. Check the VM, internet, tunnel and guest database."
+          exit 1
