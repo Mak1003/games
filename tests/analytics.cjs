@@ -74,10 +74,15 @@ async function check(browser, phone) {
   assert.equal(tags.length,3);
 
   await page.evaluate(k=>localStorage.removeItem(k),key);
-  await page.goto(base+'/games/sky-hop/?play');
+  await page.goto(base+'/games/sky-hop/?play#private');
   await prompt.waitFor();
   await use('#analyticsYes');
   await prompt.waitFor({state:'hidden'});
+  const config=await page.evaluate(()=>Array.from(window.dataLayer.find(entry=>entry[0]==='config')));
+  assert.equal(config[1],id);
+  assert.equal(config[2].page_location,base+'/games/sky-hop/');
+  assert.equal(config[2].allow_google_signals,false);
+  assert.equal(config[2].allow_ad_personalization_signals,false);
   await page.clock.setFixedTime(now+3*day);
   await page.reload();
   assert.equal(await choice(),'yes');

@@ -54,7 +54,7 @@ async function play(seat,action,extra={},status=200,ip='192.0.2.1'){
 try {
   for (const path of ['site','scripts','server','ops','build.js','package.json'])
     cpSync(path,join(home,path),{recursive:true});
-  execFileSync('bash',['ops/production/build.sh'],{cwd:home,env:{...env,NETLIFY:'true',ADSENSE_CLIENT:'invalid'}});
+  execFileSync('bash',['ops/production/build.sh'],{cwd:home,env:{...env,NETLIFY:'true',ADSENSE_CLIENT:'invalid',GA4_ID:'G-UNEXPECTED'}});
   await start();
   const root=await call('/');
   assert.equal(root.headers['x-content-type-options'],'nosniff');
@@ -71,10 +71,15 @@ try {
     assert.equal(url.origin,origin);
     const html=String((await call(url.pathname)).body);
     assert.ok(html.includes('rel="canonical" href="'+url.href+'"'),url.pathname);
-    assert.doesNotMatch(html,/noindex|googlesyndication|google-adsense-account|src="\/(players|analytics)\.js/);
+    assert.doesNotMatch(html,/noindex|googlesyndication|google-adsense-account|src="\/players\.js|googletagmanager\.com/);
+    const ids=Array.from(html.matchAll(/src="\/analytics\.js" data-id="([^"]+)"/g),m=>m[1]);
+    assert.deepEqual(ids,['G-ZKR4T4NXBG'],url.pathname);
+    assert.equal(html.includes('id="analyticsPrompt"'),url.pathname!=='/privacy/',url.pathname);
     const image=html.match(/property="og:image" content="([^"]+)"/)?.[1];
     assert.equal((await call(new URL(image).pathname)).headers['content-type'],'image/jpeg');
   }
+  assert.match((await call('/analytics.js')).headers['content-type'],/javascript/);
+  assert.doesNotMatch(String((await call('/missing/',404)).body),/analytics\.js|analyticsPrompt/);
   const wasm=await call('/vendor/sgt/net.wasm');
   assert.equal(wasm.headers['content-type'],'application/wasm');
   assert.ok(WebAssembly.validate(wasm.body));
@@ -120,7 +125,7 @@ try {
     }
   }));
   times.sort((a,b)=>a-b);
-  console.log('120 pages, sharing images, access controls, room limits, restart, expiry and restored moves passed.');
+  console.log('120 pages, opt-in GA4 configuration, sharing images, access controls, room limits, restart, expiry and restored moves passed.');
   console.log('Local sample: 320 requests, 8 workers, half room syncs. p95 '+times[303].toFixed(1)+' ms.');
 } finally {
   await stop();

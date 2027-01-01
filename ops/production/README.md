@@ -12,7 +12,7 @@ cd ~/playingmonkey-production
 bash ops/production/install.sh install
 ```
 
-The installer tests an isolated copy, builds the committed release for https://playingmonkey.in and enables a user service and backup timer. It doesn't open a public route. The service loads the static site into memory and accepts guest room requests at /api/rooms. The pilot account API, ads and analytics are disabled. Keep private credentials outside the checkout and site directory.
+The installer tests an isolated copy, builds the committed release for https://playingmonkey.in and enables a user service and backup timer. It doesn't open a public route. The service loads the static site into memory and accepts guest room requests at /api/rooms. The pilot account API and site ads are disabled. The production build sets the public GA4 measurement ID in build.sh. Google Analytics loads only after opt-in. Visitors can withdraw consent at /privacy/#analytics, and Global Privacy Control blocks collection. Keep private credentials outside the checkout and site directory.
 
 Run these checks after reboot. The Host header is required.
 
