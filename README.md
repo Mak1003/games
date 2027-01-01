@@ -1,5 +1,7 @@
 # PlayingMonkey
 
+[Set up the private production rehearsal for playingmonkey.in](ops/production/README.md)
+
 [Download the complete project](https://github.com/Mak1003/games/archive/refs/heads/phase-2c.zip) · [Browse game rules](site/catalog.js) · [Browser tests](tests/browser.cjs)
 
 ![PlayingMonkey skyline and neon racing car](site/assets/hero.webp)

@@ -3,7 +3,8 @@ import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 
-const file=join(homedir(),'.local/state/playingmonkey/rooms.sqlite');
+const name=process.argv[2]==='--production' ? 'playingmonkey-prod' : 'playingmonkey';
+const file=join(homedir(),'.local/state',name,'rooms.sqlite');
 const db=new DatabaseSync(file,{readOnly:true});
 try {
   const reports=db.prepare("SELECT body FROM snapshots WHERE key GLOB 'reports/*' ORDER BY json_extract(body,'$.time') DESC");

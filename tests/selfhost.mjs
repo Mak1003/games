@@ -1,0 +1,128 @@
+// Run the release itself using only disposable files and ephemeral loopback ports.
+import assert from 'node:assert/strict';
+import {execFileSync,spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {cpSync,existsSync,mkdtempSync,readdirSync,renameSync,rmSync,statSync} from 'node:fs';
+import {request} from 'node:http';
+import {DatabaseSync} from 'node:sqlite';
+
+const home=mkdtempSync(join(tmpdir(),'pm-selfhost-'));
+const env={HOME:home,PATH:process.env.PATH,PORT:'0',NODE_OPTIONS:'--disable-warning=MODULE_TYPELESS_PACKAGE_JSON'};
+const state=join(home,'.local/state/playingmonkey-prod');
+const file=join(state,'rooms.sqlite');
+const host='playingmonkey.in', origin='https://'+host;
+let server,port,code;
+async function start(){
+  server=spawn(process.execPath,['ops/production/server.mjs'],{cwd:home,env,stdio:['ignore','pipe','inherit']});
+  const [line]=await once(server.stdout,'data',{signal:AbortSignal.timeout(10000)});
+  port=Number(String(line).match(/127\.0\.0\.1:(\d+)/)?.[1]);
+  assert.ok(port);
+}
+async function stop(){
+  if (!server || server.exitCode!==null || server.signalCode) return;
+  const done=once(server,'exit');
+  server.kill();
+  await done;
+}
+function call(path,status=200,headers={},body,method=body===undefined?'GET':'POST'){
+  return new Promise((resolve,reject)=>{
+    const req=request({hostname:'127.0.0.1',port,path,method,headers:{host,...headers}},res=>{
+      const chunks=[];
+      res.on('data',data=>chunks.push(data));
+      res.on('error',reject);
+      res.on('end',()=>{
+        if (status!==res.statusCode) return reject(Error(path+' expected '+status+', got '+res.statusCode));
+        resolve({headers:res.headers,body:Buffer.concat(chunks)});
+      });
+    });
+    req.on('error',reject);
+    req.setTimeout(10000,()=>req.destroy(Error('Timeout')));
+    if (Array.isArray(body)) {for (const part of body) req.write(part);req.end();}
+    else req.end(body);
+  });
+}
+const json={origin,'content-type':'application/json'};
+async function play(seat,action,extra={},status=200,ip='192.0.2.1'){
+  const res=await call('/api/rooms',status,{...json,'cf-connecting-ip':ip},JSON.stringify({
+    game:'chess',token:seat.repeat(48),code,action,...extra
+  }));
+  assert.match(res.headers['cache-control'],/no-store/);
+  return JSON.parse(res.body);
+}
+try {
+  for (const path of ['site','scripts','server','ops','build.js','package.json'])
+    cpSync(path,join(home,path),{recursive:true});
+  execFileSync('bash',['ops/production/build.sh'],{cwd:home,env:{...env,NETLIFY:'true',ADSENSE_CLIENT:'invalid'}});
+  await start();
+  const root=await call('/');
+  assert.equal(root.headers['x-content-type-options'],'nosniff');
+  assert.equal((await call('/',200,{},undefined,'HEAD')).body.length,0);
+  await call('/',304,{'if-none-match':root.headers.etag});
+  await call('/',421,{host:'other.example'});
+  assert.equal((await call('/games/?a=b',308,{host:'www.'+host})).headers.location,origin+'/games/?a=b');
+  assert.equal((await call('/games/chess',308)).headers.location,origin+'/games/chess/');
+  assert.match(String((await call('/privacy/')).body),/Cloudflare/);
+  assert.match(String((await call('/contact/')).body),/mak.services2002@gmail.com/);
+  const routes=Array.from(String((await call('/sitemap.xml')).body).matchAll(/<loc>([^<]+)<\/loc>/g),m=>new URL(m[1]));
+  assert.equal(routes.length,120);
+  for (const url of routes) {
+    assert.equal(url.origin,origin);
+    const html=String((await call(url.pathname)).body);
+    assert.ok(html.includes('rel="canonical" href="'+url.href+'"'),url.pathname);
+    assert.doesNotMatch(html,/noindex|googlesyndication|google-adsense-account|src="\/(players|analytics)\.js/);
+    const image=html.match(/property="og:image" content="([^"]+)"/)?.[1];
+    assert.equal((await call(new URL(image).pathname)).headers['content-type'],'image/jpeg');
+  }
+  const wasm=await call('/vendor/sgt/net.wasm');
+  assert.equal(wasm.headers['content-type'],'application/wasm');
+  assert.ok(WebAssembly.validate(wasm.body));
+  for (const path of ['/players.js','/api/players','/.env','/../package.json','/rooms.sqlite','/_headers','/ads.txt','/missing/'])
+    assert.match(String((await call(path,404)).body),/Page not found/);
+  await call('/api/rooms',405);
+  await call('/api/rooms',403,{},'{}');
+  await call('/api/rooms',403,{...json,origin:'https://elsewhere.example'},'{}');
+  await call('/api/rooms',415,{origin},'{}');
+  await call('/api/rooms',413,json,'a'.repeat(1025));
+  await call('/api/rooms',413,json,['a'.repeat(1024),'a']);
+  await call('/api/rooms',400,json,'{');
+  code=(await play('a','create')).code;
+  await play('b','join');
+  await play('a','move',{move:'e2e4',ply:0});
+  execFileSync(process.execPath,['ops/virtualbox/backup.mjs','--production'],{cwd:home,env});
+  await play('b','move',{move:'e7e5',ply:1});
+  await stop();
+  await start();
+  assert.deepEqual((await play('a','sync')).moves,['e2e4','e7e5']);
+  await stop();
+  const backup=join(state+'-backups',readdirSync(state+'-backups')[0]);
+  assert.equal(statSync(backup).mode&0o777,0o600);
+  assert.equal(existsSync(join(home,'.local/state/playingmonkey')),false);
+  renameSync(file,file+'.test');
+  cpSync(backup,file);
+  const db=new DatabaseSync(file);
+  db.prepare('INSERT INTO snapshots VALUES (?,?)').run('ABCDEFGH23/0','{"expires":1}');
+  db.close();
+  await start();
+  assert.deepEqual((await play('b','sync')).moves,['e2e4']);
+  const check=new DatabaseSync(file,{readOnly:true});
+  assert.equal(check.prepare("SELECT key FROM snapshots WHERE key='ABCDEFGH23/0'").get(),undefined);
+  check.close();
+  for (let i=0;i<21;i++) await play('c','create',{},i===20?429:200,'192.0.2.2');
+  const times=[];
+  await Promise.all(Array.from({length:8},async()=>{
+    for(let i=0;i<40;i++) {
+      const start=performance.now();
+      if(i%2) await call('/games/chess/');
+      else assert.deepEqual((await play('b','sync')).moves,['e2e4']);
+      times.push(performance.now()-start);
+    }
+  }));
+  times.sort((a,b)=>a-b);
+  console.log('120 pages, sharing images, access controls, room limits, restart, expiry and restored moves passed.');
+  console.log('Local sample: 320 requests, 8 workers, half room syncs. p95 '+times[303].toFixed(1)+' ms.');
+} finally {
+  await stop();
+  rmSync(home,{recursive:true,force:true});
+}

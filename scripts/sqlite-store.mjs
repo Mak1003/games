@@ -1,4 +1,4 @@
-// Single-machine storage for the private Ubuntu server. Never put the DB in site/.
+// Single-machine storage for the Ubuntu server. Never put the DB in site/.
 import {mkdirSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
@@ -6,8 +6,9 @@ import {DatabaseSync} from 'node:sqlite';
 
 import {playerStore} from './players.mjs';
 
-export function sqliteStore({players=false,temporary=false}={}) {
-  const dir = join(homedir(), '.local', 'state', 'playingmonkey');
+export function sqliteStore({players=false,temporary=false,production=false}={}) {
+  if (production && (players || temporary)) throw Error('Guest rooms only in production.');
+  const dir = join(homedir(), '.local', 'state', production?'playingmonkey-prod':'playingmonkey');
   if(!temporary)mkdirSync(dir, {recursive:true, mode:0o700});
   const db = new DatabaseSync(temporary?':memory:':join(dir,players?'pilot.sqlite':'rooms.sqlite'));
   db.exec(`

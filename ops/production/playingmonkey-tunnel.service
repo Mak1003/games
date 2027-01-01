@@ -1,0 +1,16 @@
+[Unit]
+Description=PlayingMonkey named Cloudflare tunnel
+After=playingmonkey-prod.service
+Wants=playingmonkey-prod.service
+
+[Service]
+ExecStart=/usr/bin/env cloudflared --no-autoupdate --config %h/.config/playingmonkey-prod/tunnel.yml tunnel run
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,20 @@
+[Unit]
+Description=PlayingMonkey guest arcade on loopback
+After=network.target
+
+[Service]
+WorkingDirectory=%h/.local/share/playingmonkey-prod/current
+Environment=PATH=/snap/node/current/bin:/snap/bin:/usr/bin:/bin
+Environment=NODE_OPTIONS=--disable-warning=MODULE_TYPELESS_PACKAGE_JSON
+ExecStart=/usr/bin/env node ops/production/server.mjs
+Restart=always
+RestartSec=5
+TimeoutStopSec=25
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+MemoryMax=768M
+TasksMax=64
+
+[Install]
+WantedBy=default.target

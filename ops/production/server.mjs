@@ -1,0 +1,129 @@
+// The named Cloudflare tunnel is the only intended proxy. Never bind a LAN address.
+import {createServer} from 'node:http';
+import {isIP} from 'node:net';
+import {readdirSync,readFileSync} from 'node:fs';
+import {extname} from 'node:path';
+import {createHash} from 'node:crypto';
+import {sqliteStore} from '../../scripts/sqlite-store.mjs';
+import {handleRoom} from '../../server/rooms.mjs';
+import {expire} from '../../server/snapshots.mjs';
+
+process.umask(0o077);
+const host='playingmonkey.in', origin='https://'+host;
+const types=new Map(Object.entries({
+  '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
+  '.css':'text/css; charset=utf-8','.json':'application/json','.xml':'application/xml',
+  '.txt':'text/plain; charset=utf-8','.wasm':'application/wasm','.woff2':'font/woff2',
+  '.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.mp3':'audio/mpeg'
+}));
+// Build a fixed asset map. No request path is ever passed to the filesystem.
+const assets=new Map();
+function collect(dir) {
+  for (const entry of readdirSync('site'+dir,{withFileTypes:true})) {
+    const path=dir+entry.name;
+    if (entry.name.startsWith('.') || ['/players.js','/players.css','/notices.js'].includes(path)) continue;
+    if (entry.isDirectory()) { collect(path+'/'); continue; }
+    const type=types.get(extname(path));
+    if (!entry.isFile() || !type) continue;
+    const body=readFileSync('site'+path);
+    const etag='"'+createHash('sha256').update(body).digest('base64url')+'"';
+    assets.set(path.replace(/\/index\.html$/,'/'),{body,type,etag});
+  }
+}
+collect('/');
+if (!assets.get('/robots.txt')?.body.includes('Sitemap: '+origin+'/sitemap.xml') ||
+    !assets.get('/')?.body.includes('rel="canonical" href="'+origin+'/"') || !assets.has('/404.html'))
+  throw Error('Build the playingmonkey.in release before starting the origin.');
+const store=sqliteStore({production:true});
+await expire(store);
+const cleanup=setInterval(()=>expire(store).catch(()=>console.error('Room cleanup failed.')),3600000);
+
+// Limit room traffic per address, including a smaller allowance for new rooms.
+// The edge overwrites CF-Connecting-IP. Missing/invalid values share one bucket.
+const clients=new Map();
+function allow(ip,create=false) {
+  const key=isIP(ip)?ip:'local', now=Date.now();
+  let bucket=clients.get(key);
+  if (!bucket) {
+    if (clients.size>=20000) return false;
+    bucket={start:now,requests:0,creates:0};
+    clients.set(key,bucket);
+  }
+  if (now-bucket.start>=60000) Object.assign(bucket,{start:now,requests:0,creates:0});
+  return create ? ++bucket.creates<=20 : ++bucket.requests<=300;
+}
+const sweep=setInterval(()=>{
+  for (const [key,bucket] of clients) if (Date.now()-bucket.start>=60000) clients.delete(key);
+},60000);
+
+async function serve(req,res) {
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options','SAMEORIGIN');
+  res.setHeader('Cache-Control','private, no-store');
+  const error=(status,message)=>res.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify({error:message}));
+  const path=req.url.split('?')[0];
+  if (!/^\/(?!\/)/.test(path) || path.includes('\\')) return error(400,'Invalid URL.');
+  const read=req.method==='GET'||req.method==='HEAD';
+  if (req.headers.host==='www.'+host && read) return res.writeHead(308,{Location:origin+req.url}).end();
+  if (req.headers.host!==host) return error(421,'Unknown host.');
+  if (path==='/api/rooms') {
+    if (req.method!=='POST') return error(405,'Use POST.');
+    if (req.headers.origin!==origin) return error(403,'Open PlayingMonkey to play.');
+    if (req.headers['content-type']?.split(';')[0]!=='application/json') return error(415,'Use JSON.');
+    const ip=req.headers['cf-connecting-ip'];
+    if (!allow(ip)) return error(429,'Please wait a minute.');
+    const limit=1024;
+    if (+req.headers['content-length']>limit) return error(413,'Message too large.');
+    const chunks=[];
+    let size=0;
+    for await (const chunk of req.iterator({destroyOnReturn:false})) {
+      if ((size+=chunk.length)>limit) {
+        res.setHeader('Connection','close');
+        return error(413,'Message too large.');
+      }
+      chunks.push(chunk);
+    }
+    const body=Buffer.concat(chunks);
+    let data;
+    try { data=JSON.parse(body.toString()); }
+    catch { return error(400,'Invalid message.'); }
+    if (['create','find'].includes(data?.action) && !allow(ip,true))
+      return error(429,'Too many new rooms. Please wait a minute.');
+    const request=new Request(origin+path,{method:'POST',headers:{origin,'content-type':'application/json'},body});
+    const result=await handleRoom(request,()=>store);
+    return res.writeHead(result.status,{'Content-Type':'application/json'}).end(await result.text());
+  }
+  if (!read) return error(405,'Use GET or HEAD.');
+  const canonical=path.replace(/\/index\.html$/,'/');
+  const target=canonical===path ? path+'/' : canonical;
+  if (assets.has(target)) return res.writeHead(308,{Location:origin+target+req.url.slice(path.length)}).end();
+  const found=assets.get(path);
+  const {type,body,etag}=found||assets.get('/404.html');
+  if (found) {
+    res.setHeader('ETag',etag);
+    res.setHeader('Cache-Control','public, max-age=0, must-revalidate');
+    if (req.headers['if-none-match']===etag) return res.writeHead(304).end();
+  }
+  res.writeHead(found?200:404,{'Content-Type':type,'Content-Length':body.length});
+  res.end(req.method==='HEAD'?undefined:body);
+}
+const server=createServer({headersTimeout:10000,requestTimeout:15000,maxHeaderSize:16384},(req,res)=>{
+  serve(req,res).catch(()=>{
+    if (!res.headersSent) res.writeHead(503);
+    res.end();
+  });
+});
+server.maxConnections=512;
+server.maxRequestsPerSocket=500;
+server.listen(process.env.PORT==='0'?0:8181,'127.0.0.1',()=>{
+  console.log('PlayingMonkey origin on 127.0.0.1:'+server.address().port);
+});
+function stop(){
+  clearInterval(sweep);
+  clearInterval(cleanup);
+  server.close(()=>store.close());
+}
+process.once('SIGTERM',stop);
+process.once('SIGINT',stop);

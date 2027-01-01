@@ -1,4 +1,4 @@
-// Private VM only. Read the live SQLite database through its online backup API.
+// Read the live SQLite database through its online backup API.
 import {chmodSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, unlinkSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
@@ -7,7 +7,8 @@ import {lifetime} from '../../server/snapshots.mjs';
 
 process.umask(0o077);
 const state = join(homedir(), '.local/state');
-const root = join(state, 'playingmonkey-backups');
+const name = process.argv[2]==='--production' ? 'playingmonkey-prod' : 'playingmonkey';
+const root = join(state, name+'-backups');
 mkdirSync(root, {mode:0o700, recursive:true});
 if (!lstatSync(root).isDirectory()) throw Error('Expected a private backup directory.');
 chmodSync(root, 0o700);
@@ -27,7 +28,7 @@ for (const entry of readdirSync(root, {withFileTypes:true})) {
 const temp = mkdtempSync(join(root, '.pending-' + now + '-'));
 const file = join(temp, 'rooms.sqlite');
 try {
-  const live = new DatabaseSync(join(state, 'playingmonkey/rooms.sqlite'), {readOnly:true});
+  const live = new DatabaseSync(join(state, name, 'rooms.sqlite'), {readOnly:true});
   try {
     live.exec('PRAGMA busy_timeout=3000');
     await backup(live, file);
@@ -50,7 +51,7 @@ try {
   } finally { check.close(); }
   chmodSync(file, 0o600);
   renameSync(file, join(root, 'rooms-' + now + '.sqlite'));
-  console.log('Private room backup verified.');
+  console.log(name+' room backup verified.');
 } finally {
   rmSync(temp, {recursive:true, force:true});
 }

@@ -308,7 +308,7 @@ page('/about/','About PlayingMonkey','Learn about our games, daily challenges, c
 <h2 id="partners-info">Games from other hosts</h2><p>GameMonetize provides Splash Rivals, Bean Party Obby, Crash Courier, Iron Tank 3D, Drunk Basket and Rumble Trail through its <a href="https://gamemonetize.com/publishers">publisher service</a>. Max Bittker hosts Sandspiel. OpenFront opens on its own site. These games use separate servers and may have their own ads and data policies. <a href="/privacy/#game-hosts">How game hosts use data</a></p>
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
-informationPages(page,{email, advertising, sponsor, analytics,preview});
+informationPages(page,{email, advertising, sponsor, analytics,preview,tunnel:origin==='https://playingmonkey.in'});
 // Include Netlify headers in the publish directory for both Git and manual deploys.
 write('/_headers',`/*
   X-Content-Type-Options: nosniff
