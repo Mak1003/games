@@ -61,6 +61,8 @@ async function serve(req,res) {
   res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options','SAMEORIGIN');
+  res.setHeader('Content-Security-Policy',"frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
+  res.setHeader('Strict-Transport-Security','max-age=86400');
   res.setHeader('Cache-Control','private, no-store');
   const error=(status,message)=>res.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify({error:message}));
   const path=req.url.split('?')[0];
@@ -68,6 +70,19 @@ async function serve(req,res) {
   const read=req.method==='GET'||req.method==='HEAD';
   if (req.headers.host==='www.'+host && read) return res.writeHead(308,{Location:origin+req.url}).end();
   if (req.headers.host!==host) return error(421,'Unknown host.');
+  if (path==='/healthz') {
+    res.setHeader('X-Robots-Tag','noindex, nofollow');
+    if (!read) return error(405,'Use GET or HEAD.');
+    // Read through the same SQLite connection as a room sync. Never create a room,
+    // return a snapshot, expose metrics or report healthy on a database failure.
+    let ok=false;
+    try {
+      await store.get('health/readiness');
+      ok=assets.has('/games/') && assets.has('/app.js');
+    } catch { /* Return only a generic failure to the public monitor. */ }
+    return res.writeHead(ok?200:503,{'Content-Type':'text/plain; charset=utf-8'})
+      .end(req.method==='HEAD'?undefined:ok?'playingmonkey-ok\n':'unavailable\n');
+  }
   if (path==='/api/rooms') {
     if (req.method!=='POST') return error(405,'Use POST.');
     if (req.headers.origin!==origin) return error(403,'Open PlayingMonkey to play.');

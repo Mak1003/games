@@ -1,10 +1,11 @@
 // Run the release itself using only disposable files and ephemeral loopback ports.
 import assert from 'node:assert/strict';
+import {assess,backupReadable,newestBackup} from '../ops/production/monitor.mjs';
 import {execFileSync,spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {cpSync,existsSync,mkdtempSync,readdirSync,renameSync,rmSync,statSync} from 'node:fs';
+import {chmodSync,writeFileSync,cpSync,existsSync,mkdtempSync,readdirSync,renameSync,rmSync,statSync} from 'node:fs';
 import {request} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
 
@@ -58,6 +59,15 @@ try {
   await start();
   const root=await call('/');
   assert.equal(root.headers['x-content-type-options'],'nosniff');
+  assert.match(root.headers['content-security-policy'],/frame-ancestors 'self'/);
+  assert.equal(root.headers['strict-transport-security'],'max-age=86400');
+  const health=await call('/healthz');
+  assert.equal(String(health.body),'playingmonkey-ok\n');
+  assert.match(health.headers['cache-control'],/no-store/);
+  assert.match(health.headers['x-robots-tag'],/noindex/);
+  assert.equal((await call('/healthz',200,{},undefined,'HEAD')).body.length,0);
+  await call('/healthz',405,{},'{}');
+  await call('/healthz',421,{host:'other.example'});
   assert.equal((await call('/',200,{},undefined,'HEAD')).body.length,0);
   await call('/',304,{'if-none-match':root.headers.etag});
   await call('/',421,{host:'other.example'});
@@ -101,7 +111,15 @@ try {
   await start();
   assert.deepEqual((await play('a','sync')).moves,['e2e4','e7e5']);
   await stop();
-  const backup=join(state+'-backups',readdirSync(state+'-backups')[0]);
+  const backups=state+'-backups';
+  const stamp=newestBackup(backups);
+  const backup=join(backups,readdirSync(backups)[0]);
+  assert.ok(backupReadable(backups,stamp));
+  assert.equal(backupReadable(backups,stamp+1),false);
+  const sample={load:1,cores:4,memFree:4e9,memTotal:8e9,diskFree:50e9,diskTotal:100e9,backupAge:Date.now()-stamp};
+  assert.deepEqual(assess(sample),[]);
+  for(const danger of [{load:4},{diskFree:1e9},{memFree:1e8},{backupAge:51*60000},{backupAge:Infinity},{backupAge:-1}])
+    assert.equal(assess({...sample,...danger}).length,1);
   assert.equal(statSync(backup).mode&0o777,0o600);
   assert.equal(existsSync(join(home,'.local/state/playingmonkey')),false);
   renameSync(file,file+'.test');
@@ -124,8 +142,22 @@ try {
       times.push(performance.now()-start);
     }
   }));
+  // Only the temporary backup is touched. The restored database must stay online.
+  chmodSync(backup,0o644);
+  assert.equal(backupReadable(backups,stamp),false);
+  chmodSync(backup,0o600);
+  writeFileSync(backup,'damaged backup');
+  assert.equal(backupReadable(backups,stamp),false);
+  const isolated=new DatabaseSync(file);
+  isolated.exec('ALTER TABLE snapshots RENAME TO offline');
+  assert.equal(String((await call('/healthz',503)).body),'unavailable\n');
+  await call('/');
+  isolated.exec('ALTER TABLE offline RENAME TO snapshots');
+  isolated.close();
+  await call('/healthz');
   times.sort((a,b)=>a-b);
   console.log('120 pages, opt-in GA4 configuration, sharing images, access controls, room limits, restart, expiry and restored moves passed.');
+  console.log('Health endpoint, local backup checks and resource warnings passed.');
   console.log('Local sample: 320 requests, 8 workers, half room syncs. p95 '+times[303].toFixed(1)+' ms.');
 } finally {
   await stop();

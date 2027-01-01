@@ -1,0 +1,13 @@
+[Unit]
+Description=Check PlayingMonkey origin, resources and backup freshness
+After=playingmonkey-prod.service playingmonkey-tunnel.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/playingmonkey-prod/current
+Environment=PATH=/snap/node/current/bin:/snap/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env node ops/production/monitor.mjs
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+TimeoutStartSec=40

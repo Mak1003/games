@@ -12,6 +12,7 @@ units="$HOME/.config/systemd/user"
 app=playingmonkey-prod.service
 timer=playingmonkey-prod-backup.timer
 job=playingmonkey-prod-backup.service
+monitor=playingmonkey-monitor.timer
 action=${1:-install}
 url=http://127.0.0.1:8181
 probe() { curl -sS --noproxy '*' --max-time 4 -H 'Host: playingmonkey.in' "$@"; }
@@ -24,19 +25,34 @@ healthy() {
 status() {
   healthy || die 'Origin check failed. Inspect journalctl --user -u playingmonkey-prod -n 25.'
   ctl is-enabled --quiet "$app" && ctl is-enabled --quiet "$timer" && ctl is-active --quiet "$timer" || die 'Check startup or timer.'
+  if [[ -f "$base/current/ops/production/$monitor" ]]; then
+    ctl is-enabled --quiet "$monitor" && ctl is-active --quiet "$monitor" || die 'Check the local monitoring timer.'
+  fi
   echo "Release $(basename "$(readlink -f "$base/current")")"
   echo 'Origin and guest rooms OK on 127.0.0.1:8181. Automatic startup and backup timer enabled.'
-  ctl list-timers "$timer" --no-pager
+  ctl list-timers "$timer" "$monitor" --no-pager
 }
 switch_to() {
+  local unit
+  local -a extra=()
+  if [[ -f "$1/ops/production/$monitor" ]]; then
+    extra=(playingmonkey-monitor.service "$monitor")
+  elif [[ -f "$units/$monitor" ]]; then
+    # Pre-3A releases do not include a monitoring program.
+    ctl disable --now "$monitor" || return 1
+  fi
   ln -s "$1" "$base/next-$$" && mv -Tf "$base/next-$$" "$base/current" || return 1
-  for unit in "$app" "$job" "$timer"; do
+  for unit in "$app" "$job" "$timer" "${extra[@]}"; do
     install -m 600 "$1/ops/production/$unit" "$units/$unit" || return 1
   done
   ctl daemon-reload && ctl enable "$app" "$timer" && ctl restart "$app" || return 1
   for attempt in {1..20}; do
     if healthy 2>/dev/null; then
       ctl start "$job" && ctl restart "$timer" || return 1
+      if [[ -f "$1/ops/production/$monitor" ]]; then
+        [[ "$(probe -f "$url/healthz")" == playingmonkey-ok ]] || return 1
+        ctl enable --now "$monitor" && ctl is-active --quiet "$monitor" || return 1
+      fi
       return 0
     fi
     sleep 1
@@ -56,7 +72,7 @@ exec 9>"$base/install.lock"
 flock -n 9 || die 'Another deployment is running.'
 old=$(readlink -e "$base/current" || true)
 if [[ -z "$old" ]]; then
-  for unit in "$app" "$timer" "$job"; do
+  for unit in "$app" "$timer" "$job" "$monitor" playingmonkey-monitor.service; do
     [[ ! -e "$units/$unit" && ! -L "$units/$unit" ]] || die "Existing unit found. Review $unit first."
   done
   [[ -z "$(ss -ltnH 'sport = :8181')" ]] || die 'Port 8181 already in use. No existing process was stopped.'
@@ -90,6 +106,7 @@ if ! switch_to "$release"; then
     echo 'Previous code restored. Database left in place.' >&2
   elif [[ -z "$old" ]]; then
     ctl disable --now "$timer" "$app" || true
+    ctl disable --now "$monitor" || true
   fi
   exit 1
 fi

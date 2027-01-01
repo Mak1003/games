@@ -1,0 +1,10 @@
+[Unit]
+Description=Check private PlayingMonkey server health every five minutes
+
+[Timer]
+OnStartupSec=3min
+OnUnitActiveSec=5min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

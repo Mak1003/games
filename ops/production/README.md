@@ -68,3 +68,32 @@ SITE_URL=https://playingmonkey.in SUPPORT_EMAIL=mak.services2002@gmail.com node 
 ```
 
 Check www redirects to the apex. On mobile data and a separate browser, join an invitation, play a move, refresh and verify chat. Submit the new sitemap only after successful checks. To close the tunnel, use `systemctl --user disable --now playingmonkey-tunnel.service`. Remove only its two DNS records if retiring the route and purge cached public content if necessary.
+
+## Phase 3A reliability
+
+All room data and backup files stay on the VM. There is no Google Drive integration, remote backup account or upload job. Local copies can help after database corruption but share the virtual disk's failure risk. Treat both the live database and backups as private. Never attach them to a GitHub issue.
+
+After installing the server release, run these commands as the Ubuntu operator.
+
+```bash
+cd ~/playingmonkey-production
+node ops/production/monitor.mjs
+node ops/production/edge-check.mjs
+journalctl --user -u playingmonkey-monitor.service -n 12 --no-pager
+```
+
+The private systemd timer checks the application and tunnel processes, local readiness, backup timer, most recent local backup and VM resources every five minutes. It logs warnings in the user journal for these conditions.
+
+- Five-minute load at or above the number of available CPUs.
+- Available memory under 10% or disk space below the larger of 10% and 1 GiB.
+- Missing backup, future timestamp, age over 50 minutes, readable by other users or failure of SQLite quick_check.
+
+These are local warnings. They do not send logs, room data or resource metrics to GitHub. To investigate a warning, check the journal for playingmonkey-prod, playingmonkey-tunnel and playingmonkey-prod-backup. Run `systemctl --user start playingmonkey-prod-backup.service` to make a new verified copy if the live database is healthy. A rollback to a release from before Phase 3A disables the monitoring timer.
+
+### Public checks
+
+The [GitHub Actions workflow](https://github.com/Mak1003/games/actions/workflows/uptime.yml) lives on main. It checks the homepage and /healthz over HTTPS roughly every ten minutes. The endpoint makes a read-only SQLite query. It returns a generic 503 on failure and exposes no private details. For pre-3A servers returning 404, the workflow checks the guest API without opening rooms. Each run retries twice before failing. A successful run does not prove every game works.
+
+In [GitHub notification settings](https://github.com/settings/notifications), enable Actions email notifications for the account associated with the schedule. Select failed workflow runs only. Check the verified destination email and confirm the schedule is running on the Actions page. GitHub may delay or skip jobs and can disable scheduled runs on public repositories after 60 days without activity. A disabled schedule cannot report an outage.
+
+The read-only edge check tests HTTPS redirection, www forwarding, the Cloudflare response, browser security headers and cache behavior. In Cloudflare keep Always Use HTTPS enabled and bypass the cache for /healthz and /api/* if custom cache rules are in use. Keep the tunnel on loopback and never expose service ports directly. The origin sets a one-day Strict-Transport-Security policy without preload or subdomain coverage. The installer leaves account-level Cloudflare settings unchanged.
