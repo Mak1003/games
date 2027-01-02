@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {spawn,execFileSync} from 'node:child_process';
 import {existsSync,cpSync,mkdtempSync,rmSync} from 'node:fs';
-import {join} from 'node:path';
+import {join as joinPath} from 'node:path';
 import {tmpdir} from 'node:os';
 import http from 'node:http';
 
@@ -11,7 +11,7 @@ import http from 'node:http';
 // adapter. Chrome still enforces HTTPS cookie policy on the production origin.
 const release=process.argv.includes('--production');
 const origin='https://playingmonkey.in';
-const home=mkdtempSync(join(tmpdir(),'pm-hub-'));
+const home=mkdtempSync(joinPath(tmpdir(),'pm-hub-'));
 async function intercept(route,port){
   const request=route.request(),url=new URL(request.url());
   if(url.origin!==origin)return route.abort();
@@ -45,7 +45,7 @@ try{
   const env={HOME:home,PATH:process.env.PATH,PORT:'0'};
   if(release){
     for(const path of ['site','scripts','server','ops','build.js','package.json'])
-      cpSync(path,join(home,path),{recursive:true});
+      cpSync(path,joinPath(home,path),{recursive:true});
     execFileSync('bash',['ops/production/build.sh'],{cwd:home,env});
   }
   server=spawn(process.execPath,release?['ops/production/server.mjs']:['scripts/local.mjs','--players'],{
