@@ -76,7 +76,17 @@ try{
       };
     });
     await p.goto(base+'/games/four-in-a-row/');
-    if(release)await act(p,'#analyticsNo');
+    if(release){
+      await act(p,'#analyticsNo');
+      const credit=p.locator('footer .footer-brand>span');
+      await credit.waitFor({state:'visible'});
+      assert.equal(await credit.innerText(),'Built by Mak');
+      assert.ok(await credit.evaluate(e=>{
+        const box=e.getBoundingClientRect();
+        return box.width>0 && box.left>=0 && box.right<=innerWidth && box.top>=e.previousElementSibling.getBoundingClientRect().bottom;
+      }));
+      console.log('Footer credit passed at '+p.viewportSize().width+'px.');
+    }
     await act(p,'#profile');
     await menu(p,'local');
     await p.getByText('Saved in this browser').waitFor();

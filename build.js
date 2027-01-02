@@ -137,7 +137,7 @@ ${['catalog','app',...(hub?['notices','players']:[]),...(player?['screen']:[]),.
 <main class="shell"><section id="results" hidden><h2>Search games</h2><div class="grid"></div></section>
 <div id="content">${body}${placement}</div>
 </main>
-<footer class="shell">${brand}<a href="/games/">All games</a><a href="/guides/">Guides</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a>${analytics?'<a href="/privacy/#analytics">Analytics choices</a>':''}<a href="/terms/">Terms</a>${placement && advertising?'<button id="adChoices" hidden>Ad choices</button>':''}</footer>
+<footer class="shell"><div class="footer-brand">${brand}<span>Built by Mak</span></div><a href="/games/">All games</a><a href="/guides/">Guides</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a>${analytics?'<a href="/privacy/#analytics">Analytics choices</a>':''}<a href="/terms/">Terms</a>${placement && advertising?'<button id="adChoices" hidden>Ad choices</button>':''}</footer>
 <dialog id="modal"><button class="circle close" aria-label="Close">${ico('close')}</button><div id="modalBody"></div></dialog><div id="toast" role="status" hidden></div>
 ${analytics && indexable && path!=='/privacy/'?analyticsPrompt:''}</body></html>`);
   if(indexable)urls.push(origin+path);

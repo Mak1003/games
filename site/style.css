@@ -91,7 +91,9 @@ h2 svg{color:var(--lime)}
 .empty{grid-column:1/-1;line-height:1.7;color:var(--muted);padding:34px 0}
 .empty a{color:var(--lime)}
 footer.shell{margin-top:62px;gap:26px;flex-wrap:wrap;padding:30px 0 45px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
-footer .brand{margin-right:auto;color:white}
+footer .footer-brand{margin-right:auto}
+footer .brand{color:white}
+footer .footer-brand>span{display:block;margin-left:52px;font-size:13px}
 .copy p,.game p,dialog p{line-height:1.65;color:#c1c2cd;margin-top:9px}
 .copy a{display:inline-flex;align-items:center;gap:6px}
 .copy>a{margin:17px 0}
@@ -198,7 +200,7 @@ dialog input,select{padding:10px;width:100%;border:1px solid #484961;border-radi
  .card-info{padding:8px 0 0}.card-info h3{font-size:16px}.card-info small{font-size:12px}.badge{font-size:9px;top:8px;left:7px;padding:4px 7px}
  .promo{display:block;margin:26px 0;padding:19px}.promo span{margin-top:13px;width:fit-content;height:38px}
  #more,#collections .collection{margin-top:29px}
- footer.shell{margin-top:34px;gap:14px;font-size:13px}footer .brand{width:100%}
+ footer.shell{margin-top:34px;gap:14px;font-size:13px}footer .footer-brand{width:100%}footer .footer-brand>span{margin-left:41px}
  .game h1{font-size:26px}.game .circle{width:36px;height:36px}.splash{background-size:cover;background-position:center}.splash h2{max-width:100%}
  #levels{gap:4px;padding:7px}.level{min-width:0}.level small{font-size:10px}.level span{font-size:16px}
  #lineup{gap:6px;font-size:12px}#lineup select{padding:7px 2px}
@@ -208,7 +210,7 @@ dialog input,select{padding:10px;width:100%;border:1px solid #484961;border-radi
  #overlay button{font-size:13px;height:38px;padding-inline:11px}.copy h2{font-size:21px}.copy p{font-size:15px}
 }
 @media(max-width:365px){
- .tools{gap:12px}.brand img{width:32px;height:32px}
+ .tools{gap:12px}.brand img{width:32px;height:32px}footer .footer-brand>span{margin-left:37px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
