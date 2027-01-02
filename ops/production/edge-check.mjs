@@ -55,6 +55,17 @@ const checks={
     assert.equal(createHash('sha256').update(client).digest('hex').slice(0,16),match[2],'Stale player script');
     assert.ok(client.includes('data-do="googleLogin"'),'Google login control is missing');
   },
+  async cloudSaves(){
+    const html=await (await request('/')).text();
+    for(const file of ['progress','cloud']){
+      const match=html.match(new RegExp('src="(/'+file+'[.]js[?]v=([a-f0-9]{16}))"'));
+      assert.ok(match,'Missing '+file+' script');
+      const js=await (await request(match[1])).text();
+      assert.equal(createHash('sha256').update(js).digest('hex').slice(0,16),match[2],'Stale '+file+' script');
+      if(file==='cloud')assert.ok(js.includes('https://www.googleapis.com/auth/drive.appdata'));
+    }
+    assert.ok((await (await request('/privacy/')).text()).includes('id="cloud"'),'Missing cloud save privacy notice');
+  },
   async googleStart(){
     const response=await fetch(origin+'/api/players',{method:'POST',redirect:'manual',
       headers:{origin,'Content-Type':'application/json'},body:'{"action":"googleStart","purpose":"login"}',

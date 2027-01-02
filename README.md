@@ -8,7 +8,7 @@
 
 PlayingMonkey is a browser arcade with **98 listed games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The catalog and covers are local. Eight games connect to external hosts only after launch. It uses browser storage for favorites and arcade progress.
 
-Ubuntu is the primary deployment target. Netlify is for testing only. The self-hosted release includes optional password accounts and [Google sign-in](ops/production/README.md#phase-3d1-google-sign-in). The Phase 2C pilot stays separate over SSH. Browser saves and analytics choices belong to each web address. Players start fresh on the new address and need new invitations for multiplayer rooms. The internal `pixelrush` storage keys remain unchanged.
+Ubuntu is the primary deployment target. Netlify is for testing only. The self-hosted release includes optional password accounts, [Google sign-in](ops/production/README.md#phase-3d1-google-sign-in) and [opt-in Drive saves](ops/production/README.md#phase-3d2-google-drive-saves). The Phase 2C pilot stays separate over SSH. Browser saves and analytics choices belong to each web address. Players start fresh on the new address and need new invitations for multiplayer rooms. The internal `pixelrush` storage keys remain unchanged.
 
 ## Play locally
 

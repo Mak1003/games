@@ -50,7 +50,14 @@ async function browserRoute(route,port){
   sdkLoads++;
   return route.fulfill({contentType:'application/javascript',body:`
     let config;
-    window.google={accounts:{id:{
+    window.google={accounts:{oauth2:{
+      initTokenClient(opts){
+        if(opts.scope!=='openid https://www.googleapis.com/auth/drive.appdata'||opts.include_granted_scopes!==false)
+          throw Error('Wrong scope');
+        return {requestAccessToken(){opts.callback({access_token:'fake-drive-permission',expires_in:3600});}};
+      },
+      hasGrantedAllScopes(){return true;}
+    },id:{
       initialize(options){config=options;},
       renderButton(container,options){
         const button=document.createElement('button');
@@ -67,7 +74,18 @@ try{
   const env={HOME:home,PATH:process.env.PATH,PORT:'0'};
   if(release){
     fixture=await import('./google-fixture.mjs');
-    const mock=`globalThis.fetch=async url=>{
+    const mock=`let file;
+    globalThis.fetch=async (url,opts)=>{
+      if(url==='https://openidconnect.googleapis.com/v1/userinfo')return Response.json({sub:'guest-google'});
+      if(url.startsWith('https://www.googleapis.com/drive/v3/files?'))return Response.json({files:file?[{id:'test'}]:[]});
+      if(url.endsWith('uploadType=multipart')){
+        const start=opts.body.indexOf(Buffer.from([31,139]));
+        file=opts.body.subarray(start,opts.body.indexOf('\\r\\n--',start));
+        return Response.json({id:'test'});
+      }
+      if(url.endsWith('uploadType=media')){file=opts.body;return Response.json({id:'test'});}
+      if(url.endsWith('test?alt=media'))return new Response(file);
+      if(url.endsWith('/files/test')&&opts.method==='DELETE'){file=null;return new Response(null,{status:204});}
       if(String(url)!=='https://www.googleapis.com/oauth2/v3/certs')throw Error('External test request');
       if(!globalThis.retried){globalThis.retried=true;return new Response(null,{status:503});}
       return Response.json({keys:[${JSON.stringify(fixture.jwk)}]});
@@ -162,7 +180,30 @@ try{
       assert.equal(await p.locator('[data-do=googleLink]').count(),0);
     }
     if(release){
+      if(p===guest){
+        await p.evaluate(()=>{state.saved=[1];state.best[1]=110;save();});
+        await menu(p,'cloud');
+        await p.check('#pm-import');
+        await act(p,'[data-cloud=connect]');
+        await p.getByText(/Synced at/).waitFor({timeout:8000});
+        assert.ok(await p.evaluate(()=>window.pmCloud.active()));
+        assert.ok(await p.evaluate(()=>!JSON.stringify(localStorage).includes('fake-drive-permission')));
+        await p.evaluate(()=>{state.saved=[2];state.best[1]=130;save();});
+        await p.waitForResponse(r=>r.request().postData()?.includes('cloudSync'));
+        await p.locator('[data-cloud=sync]:enabled').waitFor();
+        await p.evaluate(()=>{state.best[1]=160;save();});
+        await p.waitForResponse(r=>r.request().postData()?.includes('cloudSync') && r.request().postDataJSON().progress.best[1]===160,{timeout:6000});
+        await p.locator('[data-cloud=sync]:enabled').waitFor();
+        await act(p,'[data-cloud=pause]');
+        await p.locator('[data-cloud=connect]').waitFor();
+        await menu(p,'profile');
+      }
       await menu(p,'logout');
+      if(p===guest){
+        await p.locator('form[data-action=login]').waitFor();
+        assert.deepEqual(await p.evaluate(()=>state.saved),[1]);
+        await p.evaluate(()=>{for(const k of Object.keys(localStorage))if(k.startsWith('pm.drive.'))localStorage.removeItem(k);});
+      }
       await menu(p,'googleLogin');
       if(p===host){
         // An intermediary returned a guest response with HTTP 200.
@@ -189,6 +230,16 @@ try{
       await act(p,'#fixture-google');
       await p.waitForSelector('.pm-stats');
       assert.equal(await p.innerText('.pm-cover h2'),p===host?'Lime_One':'Player_Two');
+      if(p===guest){
+        await menu(p,'cloud');
+        await act(p,'[data-cloud=connect]');
+        await p.getByText(/Synced at/).waitFor({timeout:8000});
+        assert.deepEqual(await p.evaluate(()=>[state.saved,state.best[1]]),[[2],160]);
+        await act(p,'[data-cloud=confirm]');
+        await act(p,'[data-cloud=erase]');
+        await p.getByText(/Cloud copy deleted/).waitFor();
+        console.log('Touch cloud import, automatic save, pause, restore, account separation and deletion passed.');
+      }
       await p.reload();
       await p.waitForSelector('#profile:not(.pm-guest) .pm-monkey');
       await act(p,'#profile');

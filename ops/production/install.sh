@@ -98,7 +98,7 @@ if [[ "$action" == install ]]; then
   trap 'rm -rf -- "$stage"' EXIT
   git archive HEAD | tar -x -C "$stage"
   (cd "$stage" && npm ci --prefix ops/production --omit=dev --ignore-scripts --no-audit --no-fund &&
-    node tests/players.mjs && node tests/google.mjs && node tests/selfhost.mjs && bash ops/production/build.sh)
+    node tests/players.mjs && node tests/google.mjs && node tests/drive.mjs && node tests/selfhost.mjs && bash ops/production/build.sh)
   if [[ -d "$release" ]]; then
     diff -qr "$stage" "$release" >/dev/null || die 'Existing release differs. Inspect the release before switching.'
   else

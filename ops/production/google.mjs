@@ -84,5 +84,5 @@ export function googleIdentity(clientId,keys=createRemoteJWKSet(keyURL,{timeoutD
     if(!item.ticket || ticket!==item.ticket)fail(409,'Start Google sign-in again.');
     return item.subject;
   }
-  return {cleanup,start,authenticate,defer,confirm};
+  return {clientId,cleanup,start,authenticate,defer,confirm};
 }

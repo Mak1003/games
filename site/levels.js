@@ -38,6 +38,11 @@ state.levels ??= {};
 function recordFor(id) {
   return (state.levels[id] ??= { cleared: 0, bests: [] });
 }
+globalThis.addEventListener?.('pm-progress',()=>{
+  if(!stageRecord)return;
+  stageRecord=recordFor(climb?'climb':ids[0]);
+  if(mode==='ready'&&!mix)selectLevel(tier,true);
+});
 function courseSeed(id, level) {
   return (0x389bc127 + 7919 * id + 25757 * level + (id === 1 ? [24, 36, 2, 8, 16][level] : 0)) >>> 0;
 }

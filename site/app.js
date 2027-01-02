@@ -7,7 +7,7 @@ try {
 } catch {}
 function save() {
   try {
-    localStorage.setItem('pixelrush', JSON.stringify(state));
+    if(!window.pmCloud?.save())localStorage.setItem('pixelrush', JSON.stringify(state));
   } catch {
     toast('Progress is only available in this tab.');
   }
@@ -92,7 +92,7 @@ document.addEventListener('click', (e) => {
   toast(on ? 'Removed from favorites' : 'Saved to favorites');
 });
 window.addEventListener('pageshow', (e) => {
-  if (e.persisted) {
+  if (e.persisted && !window.pmCloud?.active()) {
     try {
       Object.assign(state, JSON.parse(localStorage.getItem('pixelrush')));
     } catch {}

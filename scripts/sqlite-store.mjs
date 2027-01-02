@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 
 import {playerStore} from './players.mjs';
 
-export function sqliteStore({players=false,temporary=false,production=false,google=null}={}) {
+export function sqliteStore({players=false,temporary=false,production=false,google=null,drive=null}={}) {
   if (production && temporary) throw Error('Production requires persistent storage.');
   const dir = join(homedir(), '.local', 'state', production?'playingmonkey-prod':'playingmonkey');
   if(!temporary)mkdirSync(dir, {recursive:true, mode:0o700});
@@ -19,7 +19,7 @@ export function sqliteStore({players=false,temporary=false,production=false,goog
       body TEXT NOT NULL
     ) WITHOUT ROWID;
   `);
-  const accounts=players?playerStore(db,google):null;
+  const accounts=players?playerStore(db,google,drive):null;
   // An insert either claims a new revision or leaves the existing one intact.
   const insert = db.prepare('INSERT INTO snapshots VALUES (?, ?) ON CONFLICT(key) DO NOTHING');
   const update = db.prepare('UPDATE snapshots SET body=? WHERE key=? AND body=?');

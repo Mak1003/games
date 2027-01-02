@@ -14,6 +14,18 @@
   const avatars=()=>`<fieldset><legend>Choose your monkey</legend><div class="pm-avatars">${colours.map((label,i)=>
     `<label title="${label}"><input type="radio" name="avatar" value="${i}" aria-label="${label}" ${selected===i?'checked':''}>${monkey(i)}</label>`).join('')}</div></fieldset>`;
   let googleScript,ticket;
+  function loadGoogle(){
+    if(!googleScript)googleScript=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='https://accounts.google.com/gsi/client';
+      script.async=true;
+      const timeout=setTimeout(()=>reject(Error('Timeout')),12000);
+      script.onload=()=>{clearTimeout(timeout);resolve();};
+      script.onerror=()=>{clearTimeout(timeout);reject(Error('Unavailable'));};
+      document.head.append(script);
+    }).catch(error=>{googleScript=null;throw error;});
+    return googleScript;
+  }
   function googlePanel(label){
     return `<div class="pm-google-box"><p>${label}</p><div id="pm-google" role="status">Opening Google sign-in…</div>
       ${btn(data.me?'settings':'profile','Back','','pm-link')}</div>`;
@@ -27,16 +39,7 @@
   function showGoogle({clientId,nonce},purpose){
     const box=$('#pm-google');
     if(!box)return;
-    if(!googleScript)googleScript=new Promise((resolve,reject)=>{
-      const script=document.createElement('script');
-      script.src='https://accounts.google.com/gsi/client';
-      script.async=true;
-      const timeout=setTimeout(()=>reject(Error('Timeout')),12000);
-      script.onload=()=>{clearTimeout(timeout);resolve();};
-      script.onerror=()=>{clearTimeout(timeout);reject(Error('Unavailable'));};
-      document.head.append(script);
-    });
-    googleScript.then(()=>{
+    loadGoogle().then(()=>{
       if(!box.isConnected || !modal.open)return;
       const gis=window.google.accounts.id;
       gis.initialize({client_id:clientId,nonce,auto_select:false,ux_mode:'popup',
@@ -81,6 +84,7 @@
         ${btn(create?'profile':'register',create?'Already registered? Sign in':'Create an account','','pm-link')}
         <p>You can play as a guest. Sign in before joining a room to save match results. Sessions last up to seven days. <a href="/privacy/#accounts" target="_blank" rel="noopener">Account privacy</a></p>`;
     }
+    if(page==='cloud' && data.me.cloud)return '<div id="pm-cloud"></div>';
     if(page==='googleLink'||page==='googleUnlink'){
       const link=page==='googleLink';
       return `<h3>${link?'Link Google':'Unlink Google'}</h3>
@@ -99,12 +103,13 @@
         data.googleEnabled?`<div class="pm-row"><strong>Sign in faster</strong>${btn('googleLink','Link Google')}</div>`:''}
       <p>Signing out pauses access to your seat. Sign back in and refresh the match tab to resume.</p>
       <div class="pm-row">${btn('logout','Sign out')}${btn('deletePage','Delete account','','pm-danger')}</div>`;
-    if(page==='deletePage')return `<h3>Delete your account?</h3><p>This permanently removes your profile, sessions, friendships and results. Room messages and reports keep their usual expiry. Browser saves stay here.</p>
+    if(page==='deletePage')return `<h3>Delete your account?</h3><p>This permanently removes your profile, sessions, friendships and results. Room messages and reports keep their usual expiry. Browser saves stay here. Delete any Drive save first under Profile → Google Drive.</p>
       ${data.me.googleOnly?`${btn('verifyDelete','Confirm with Google','','pm-danger')}${btn('settings','Cancel','','pm-link')}`:
       `<form method="post" data-action="delete">${pass(false)}<button class="pm-danger">Permanently delete</button>${btn('settings','Cancel')}</form>`}`;
     return `<div class="pm-stats"><div><b>${data.stats.played}</b>Played</div><div><b>${data.stats.wins}</b>Wins</div><div><b>${data.friends.filter(f=>f.accepted).length}</b>Friends</div></div>
       ${data.me.googleLinked?'<p class="pm-linked">Google account linked</p>':
         data.googleEnabled?`<div class="pm-row pm-connect"><strong>Sign in with Google</strong>${btn('googleLink','Link Google','','pm-main')}</div>`:''}
+      ${data.me.cloud?'<div class="pm-row pm-drive-row"><strong>Cloud saves</strong>'+btn('cloud','Google Drive')+'</div>':''}
       <div class="pm-row"><h3>Recent matches</h3>${btn('settings','Edit profile')}</div>
       ${data.history.map(r=>`<a class="pm-row" href="/games/${r.game}/"><span>${gameName(r.game)}<small>${new Date(r.ended).toLocaleDateString()}</small></span><b class="${r.outcome==='Win'?'pm-win':''}">${r.outcome}</b></a>`).join('')||'<p>Finish a match with signed-in players to see your results here. Games with withdrawals don’t count.</p>'}
       ${btn('logout','Sign out','','pm-link')}`;
@@ -140,10 +145,12 @@
         btn(key,label,'',(page==='friends'||page==='ranks'?page:'profile')===key?'pm-on':'')).join('')}</div>
       <div class="pm-content"><div id="pm-note" tabindex="-1" role="${page==='googleError'?'alert':'status'}"></div>${page==='friends'?friends():page==='ranks'?rankings():account()}
       <div class="pm-footer">${btn('local','My browser stats →','','pm-link')}</div></div></section>`;
+    if($('#pm-cloud'))window.pmCloud?.panel(loadGoogle);
     $('#pm-note').textContent=message;
     modal.scrollTop=0;
   }
   function badge(){
+    window.pmCloud?.player(data.me?.cloud);
     profile.innerHTML=monkey(data.me?.avatar??0)+'<span>'+(data.me?'My profile':'Sign in')+'</span>';
     profile.title=data.me?.name||'Player hub';
     profile.ariaLabel=data.me?'Player hub':'Sign in or open player hub';

@@ -140,7 +140,7 @@ try {
   const routes=Array.from(String((await call('/sitemap.xml')).body).matchAll(/<loc>([^<]+)<\/loc>/g),m=>new URL(m[1]));
   assert.equal(routes.length,120);
   const hubURLs=[];
-  for(const file of ['notices.js','players.js','players.css']){
+  for(const file of ['app.js','notices.js','progress.js','cloud.js','players.js','players.css']){
     const asset=await call('/'+file);
     const url='/'+file+'?v='+createHash('sha256').update(asset.body).digest('hex').slice(0,16);
     assert.deepEqual((await call(url)).body,asset.body);
@@ -153,7 +153,7 @@ try {
     assert.doesNotMatch(html,/noindex|googlesyndication|adsbygoogle|id="ad"|consent\.js|googletagmanager\.com/);
     assert.equal(html.match(/name="google-adsense-account"/g)?.length,1,url.pathname);
     assert.ok(html.split('</head>')[0].includes('<meta name="google-adsense-account" content="ca-pub-6895440200141381">'),url.pathname);
-    assert.match(html,/src="\/app\.js".*src="\/notices\.js\?v=.*src="\/players\.js\?v=/);
+    assert.match(html,/src="\/app\.js\?v=.*src="\/notices\.js\?v=.*src="\/players\.js\?v=/);
     for(const asset of hubURLs)assert.ok(html.includes('"'+asset+'"'),url.pathname+' needs '+asset);
     const ids=Array.from(html.matchAll(/src="\/analytics\.js" data-id="([^"]+)"/g),m=>m[1]);
     assert.deepEqual(ids,['G-ZKR4T4NXBG'],url.pathname);

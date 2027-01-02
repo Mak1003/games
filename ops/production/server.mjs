@@ -5,6 +5,7 @@ import {readdirSync,readFileSync} from 'node:fs';
 import {extname} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
+import {driveSaves} from './drive.mjs';
 import {configuredGoogle} from './google.mjs';
 import {sqliteStore} from '../../scripts/sqlite-store.mjs';
 import {handleRoom} from '../../server/rooms.mjs';
@@ -51,9 +52,10 @@ collect('/');
 if (!assets.get('/robots.txt')?.body.includes('Sitemap: '+origin+'/sitemap.xml') ||
     !assets.get('/')?.body.includes('rel="canonical" href="'+origin+'/"') || !assets.has('/404.html') ||
     !assets.get('/')?.body.includes('src="/players.js?v=') ||
-    !['/players.js','/notices.js','/players.css','/assets/monkey-call.mp3'].every(path=>assets.has(path)))
+    !['/players.js','/progress.js','/cloud.js','/notices.js','/players.css','/assets/monkey-call.mp3'].every(path=>assets.has(path)))
   throw Error('Build the playingmonkey.in release before starting the origin.');
-const store=sqliteStore({production:true,players:true,google:configuredGoogle()});
+const google=configuredGoogle();
+const store=sqliteStore({production:true,players:true,google,drive:driveSaves(google.clientId)});
 async function clean(){
   store.accounts.cleanup();
   await expire(store);
@@ -64,7 +66,7 @@ const cleanup=setInterval(()=>clean().catch(()=>console.error('Database cleanup 
 // Bound requests per address and keep expensive authentication separate from gameplay.
 // The edge overwrites CF-Connecting-IP. Missing/invalid values share one bucket.
 const clients=new Map();
-const limits={requests:300,creates:20,auth:10,google:24,registrations:4,social:15};
+const limits={requests:300,creates:20,auth:10,google:24,cloud:30,registrations:4,social:15};
 function allow(ip,kind='requests') {
   const key=isIP(ip)?ip:'local', now=Date.now();
   let bucket=clients.get(key);
@@ -130,9 +132,11 @@ async function serve(req,res) {
     try { data=JSON.parse(body.toString()); }
     catch { return size>2048 ? error(413,'Message too large.') : error(400,'Invalid message.'); }
     if (players) {
-      if (size>2048 && data?.action!=='googleFinish') return error(413,'Message too large.');
+      if (size>2048 && !['googleFinish','cloudConnect','cloudSync'].includes(data?.action)) return error(413,'Message too large.');
       if (['googleStart','googleFinish','googleDelete'].includes(data?.action) && !allow(ip,'google'))
         return error(429,'Too many Google attempts. Please wait a minute.');
+      if (['cloudConnect','cloudSync','cloudErase'].includes(data?.action) && !allow(ip,'cloud'))
+        return error(429,'Too many sync requests. Try again in a minute.');
       const passwordCheck=['register','login','delete','googleUnlink'].includes(data?.action) ||
         (data?.action==='googleStart' && data.purpose==='link');
       if (passwordCheck && !allow(ip,'auth'))
