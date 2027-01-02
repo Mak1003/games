@@ -139,7 +139,9 @@ try {
     assert.equal(url.origin,origin);
     const html=String((await call(url.pathname)).body);
     assert.ok(html.includes('rel="canonical" href="'+url.href+'"'),url.pathname);
-    assert.doesNotMatch(html,/noindex|googlesyndication|google-adsense-account|googletagmanager\.com/);
+    assert.doesNotMatch(html,/noindex|googlesyndication|adsbygoogle|id="ad"|consent\.js|googletagmanager\.com/);
+    assert.equal(html.match(/name="google-adsense-account"/g)?.length,1,url.pathname);
+    assert.ok(html.split('</head>')[0].includes('<meta name="google-adsense-account" content="ca-pub-6895440200141381">'),url.pathname);
     assert.match(html,/src="\/app\.js".*src="\/notices\.js".*src="\/players\.js"/);
     assert.ok(html.includes('href="/players.css"'));
     const ids=Array.from(html.matchAll(/src="\/analytics\.js" data-id="([^"]+)"/g),m=>m[1]);
@@ -149,7 +151,10 @@ try {
     assert.equal((await call(new URL(image).pathname)).headers['content-type'],'image/jpeg');
   }
   assert.match((await call('/analytics.js')).headers['content-type'],/javascript/);
-  assert.doesNotMatch(String((await call('/missing/',404)).body),/analytics\.js|analyticsPrompt/);
+  assert.doesNotMatch(String((await call('/missing/',404)).body),/analytics\.js|analyticsPrompt|google-adsense-account/);
+  const sellers=await call('/ads.txt');
+  assert.match(sellers.headers['content-type'],/^text\/plain/);
+  assert.equal(String(sellers.body).trim(),'google.com, pub-6895440200141381, DIRECT, f08c47fec0942fa0');
   const wasm=await call('/vendor/sgt/net.wasm');
   assert.equal(wasm.headers['content-type'],'application/wasm');
   assert.ok(WebAssembly.validate(wasm.body));
@@ -167,7 +172,7 @@ try {
   }
   for (const path of ['/players.js','/players.css','/notices.js','/assets/monkey-call.mp3'])await call(path);
   assert.match(String((await call('/privacy/')).body),/Optional player accounts/);
-  for (const path of ['/.env','/../package.json','/rooms.sqlite','/_headers','/ads.txt','/missing/'])
+  for (const path of ['/.env','/../package.json','/rooms.sqlite','/_headers','/missing/'])
     assert.match(String((await call(path,404)).body),/Page not found/);
   await call('/api/rooms',405);
   await call('/api/rooms',403,{},'{}');

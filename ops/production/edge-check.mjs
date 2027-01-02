@@ -14,6 +14,14 @@ const checks={
     assert.equal(home.headers.get('x-frame-options'),'SAMEORIGIN');
     assert.ok(home.headers.get('cf-ray'),'Missing Cloudflare response ID');
   },
+  async publisher(){
+    const html=await (await request('/')).text();
+    assert.ok(html.split('</head>')[0].includes('<meta name="google-adsense-account" content="ca-pub-6895440200141381">'),'Missing AdSense verification tag');
+    assert.doesNotMatch(html,/googlesyndication|adsbygoogle|id="ad"|consent\.js/);
+    const sellers=await request('/ads.txt');
+    assert.match(sellers.headers.get('content-type')||'',/^text\/plain/);
+    assert.equal((await sellers.text()).trim(),'google.com, pub-6895440200141381, DIRECT, f08c47fec0942fa0');
+  },
   async redirects(){
     const path='/games/chess/?play';
     for (const domain of ['playingmonkey.in','www.playingmonkey.in']) {
