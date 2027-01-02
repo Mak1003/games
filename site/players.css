@@ -97,3 +97,12 @@
 .pm-google-box{text-align:center;padding:6px 0}
 #pm-google{display:flex;justify-content:center;min-height:44px;margin:18px auto 8px;font-size:14px}
 #pm-google iframe{color-scheme:light}
+
+.pm .pm-connect{padding:12px 0;border-bottom:1px solid #373948}
+.pm .pm-connect strong{color:#fff;font-size:14px}
+.pm .pm-linked{color:var(--lime);margin:16px 0 0}
+@media(max-width:1280px){
+  #profile.pm-guest{flex-direction:column;gap:1px;justify-content:center}
+  #profile.pm-guest .pm-monkey{width:32px;height:32px}
+  #profile.pm-guest span{display:block;font-size:11px;line-height:13px;color:var(--lime)}
+}

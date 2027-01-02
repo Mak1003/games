@@ -112,7 +112,9 @@ try{
     });
     await p.goto(base+'/games/four-in-a-row/');
     if(release)await act(p,'#analyticsNo');
+    if(release)await p.locator('#profile.pm-guest span').waitFor();
     await act(p,'#profile');
+    if(release)await p.getByRole('button',{name:'Sign in with Google',exact:true}).waitFor();
     await menu(p,'local');
     await p.getByText('Saved in this browser').waitFor();
     await act(p,'#modal .close');
@@ -136,12 +138,13 @@ try{
       assert.equal(await p.evaluate(()=>document.cookie.includes('pm_session')),false);
     }
     if(release && p===host){
-      await menu(p,'settings');
       await menu(p,'googleLink');
       await p.fill('.pm [name=password]','Test account in memory');
       await act(p,'form[data-action=googleLink] .pm-main');
       await act(p,'#fixture-google');
-      await p.getByText('Google account linked.').waitFor();
+      await p.getByText('Google account linked.',{exact:true}).waitFor();
+      await p.locator('.pm-linked').waitFor();
+      assert.equal(await p.locator('[data-do=googleLink]').count(),0);
     }
     if(release){
       await menu(p,'logout');

@@ -17,7 +17,7 @@ action=${1:-install}
 url=http://127.0.0.1:8181
 probe() { curl -sS --noproxy '*' --max-time 4 -H 'Host: playingmonkey.in' "$@"; }
 players_ready() {
-  if grep -q 'src="/players.js"' "$base/current/site/index.html"; then
+  if grep -Eq 'src="/players[.]js([?]v=[0-9a-f]+)?"' "$base/current/site/index.html"; then
     [[ "$(probe -o /dev/null -w '%{http_code}' -H 'Origin: https://playingmonkey.in' -H 'Content-Type: application/json' -d '{"action":"session"}' "$url/api/players")" == 200 ]]
   else
     # Earlier releases have no player API.
@@ -37,7 +37,7 @@ status() {
     ctl is-enabled --quiet "$monitor" && ctl is-active --quiet "$monitor" || die 'Check the local monitoring timer.'
   fi
   echo "Release $(basename "$(readlink -f "$base/current")")"
-  if grep -q 'src="/players.js"' "$base/current/site/index.html"; then
+  if grep -Eq 'src="/players[.]js([?]v=[0-9a-f]+)?"' "$base/current/site/index.html"; then
     echo 'Player hub and account API enabled.'
   fi
   echo 'Origin and guest rooms OK on 127.0.0.1:8181. Automatic startup and backup timer enabled.'

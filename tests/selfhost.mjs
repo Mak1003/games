@@ -1,4 +1,5 @@
 // Run the release itself using only disposable files and ephemeral loopback ports.
+import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {assess,backupReadable,newestBackup} from '../ops/production/monitor.mjs';
@@ -138,6 +139,13 @@ try {
   assert.match(String((await call('/contact/')).body),/mak.services2002@gmail.com/);
   const routes=Array.from(String((await call('/sitemap.xml')).body).matchAll(/<loc>([^<]+)<\/loc>/g),m=>new URL(m[1]));
   assert.equal(routes.length,120);
+  const hubURLs=[];
+  for(const file of ['notices.js','players.js','players.css']){
+    const asset=await call('/'+file);
+    const url='/'+file+'?v='+createHash('sha256').update(asset.body).digest('hex').slice(0,16);
+    assert.deepEqual((await call(url)).body,asset.body);
+    hubURLs.push(url);
+  }
   for (const url of routes) {
     assert.equal(url.origin,origin);
     const html=String((await call(url.pathname)).body);
@@ -145,8 +153,8 @@ try {
     assert.doesNotMatch(html,/noindex|googlesyndication|adsbygoogle|id="ad"|consent\.js|googletagmanager\.com/);
     assert.equal(html.match(/name="google-adsense-account"/g)?.length,1,url.pathname);
     assert.ok(html.split('</head>')[0].includes('<meta name="google-adsense-account" content="ca-pub-6895440200141381">'),url.pathname);
-    assert.match(html,/src="\/app\.js".*src="\/notices\.js".*src="\/players\.js"/);
-    assert.ok(html.includes('href="/players.css"'));
+    assert.match(html,/src="\/app\.js".*src="\/notices\.js\?v=.*src="\/players\.js\?v=/);
+    for(const asset of hubURLs)assert.ok(html.includes('"'+asset+'"'),url.pathname+' needs '+asset);
     const ids=Array.from(html.matchAll(/src="\/analytics\.js" data-id="([^"]+)"/g),m=>m[1]);
     assert.deepEqual(ids,['G-ZKR4T4NXBG'],url.pathname);
     assert.equal(html.includes('id="analyticsPrompt"'),url.pathname!=='/privacy/',url.pathname);

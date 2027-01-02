@@ -50,7 +50,7 @@ function collect(dir) {
 collect('/');
 if (!assets.get('/robots.txt')?.body.includes('Sitemap: '+origin+'/sitemap.xml') ||
     !assets.get('/')?.body.includes('rel="canonical" href="'+origin+'/"') || !assets.has('/404.html') ||
-    !assets.get('/')?.body.includes('src="/players.js"') ||
+    !assets.get('/')?.body.includes('src="/players.js?v=') ||
     !['/players.js','/notices.js','/players.css','/assets/monkey-call.mp3'].every(path=>assets.has(path)))
   throw Error('Build the playingmonkey.in release before starting the origin.');
 const store=sqliteStore({production:true,players:true,google:configuredGoogle()});

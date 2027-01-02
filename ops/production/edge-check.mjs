@@ -1,4 +1,5 @@
 // Read-only checks from the caller's network, without signing in to Cloudflare.
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const origin='https://playingmonkey.in';
 async function request(path,status=200) {
@@ -46,7 +47,12 @@ const checks={
     assert.doesNotMatch(response.headers.get('cf-cache-status')||'',/HIT|STALE|REVALIDATED/i);
     assert.equal(response.headers.has('set-cookie'),false);
     assert.deepEqual(await response.json(),{board:[],googleEnabled:true});
-    assert.match(await (await request('/')).text(),/src="\/players\.js"/);
+    const html=await (await request('/')).text();
+    const match=html.match(/src="(\/players\.js\?v=([a-f0-9]{16}))"/);
+    assert.ok(match,'Homepage has an outdated player script URL');
+    const client=await (await request(match[1])).text();
+    assert.equal(createHash('sha256').update(client).digest('hex').slice(0,16),match[2],'Stale player script');
+    assert.ok(client.includes('data-do="googleLogin"'),'Google login control is missing');
   },
   async health(){
     const health=await request('/healthz');

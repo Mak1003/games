@@ -60,7 +60,7 @@
     if(!data.me){
       const create=page==='register';
       return `<h3>${create?'Create your player':'Welcome back'}</h3>
-        ${data.googleEnabled?`<button type="button" class="pm-google-choice" data-do="googleLogin">Use a Google account</button>
+        ${data.googleEnabled?`<button type="button" class="pm-google-choice" data-do="googleLogin">Sign in with Google</button>
         <div class="pm-divider">or use a password</div>`:''}
         ${create?'<p>Choose a nickname and a unique password of 12–128 characters. Save it somewhere safe. There’s no password reset.</p>':
           data.googleEnabled?'<p>Already have a player name? Sign in below and link Google in Edit profile to keep your progress.</p>':''}
@@ -91,6 +91,8 @@
       ${data.me.googleOnly?`${btn('verifyDelete','Confirm with Google','','pm-danger')}${btn('settings','Cancel','','pm-link')}`:
       `<form method="post" data-action="delete">${pass(false)}<button class="pm-danger">Permanently delete</button>${btn('settings','Cancel')}</form>`}`;
     return `<div class="pm-stats"><div><b>${data.stats.played}</b>Played</div><div><b>${data.stats.wins}</b>Wins</div><div><b>${data.friends.filter(f=>f.accepted).length}</b>Friends</div></div>
+      ${data.me.googleLinked?'<p class="pm-linked">Google account linked</p>':
+        data.googleEnabled?`<div class="pm-row pm-connect"><strong>Sign in with Google</strong>${btn('googleLink','Link Google','','pm-main')}</div>`:''}
       <div class="pm-row"><h3>Recent matches</h3>${btn('settings','Edit profile')}</div>
       ${data.history.map(r=>`<a class="pm-row" href="/games/${r.game}/"><span>${gameName(r.game)}<small>${new Date(r.ended).toLocaleDateString()}</small></span><b class="${r.outcome==='Win'?'pm-win':''}">${r.outcome}</b></a>`).join('')||'<p>Finish a match with signed-in players to see your results here. Games with withdrawals don’t count.</p>'}
       ${btn('logout','Sign out','','pm-link')}`;
@@ -132,7 +134,8 @@
   function badge(){
     profile.innerHTML=monkey(data.me?.avatar??0)+'<span>'+(data.me?'My profile':'Sign in')+'</span>';
     profile.title=data.me?.name||'Player hub';
-    profile.ariaLabel='Player hub';
+    profile.ariaLabel=data.me?'Player hub':'Sign in or open player hub';
+    profile.classList.toggle('pm-guest',!data.me);
   }
   function updateSocial(){
     notices(data);

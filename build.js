@@ -54,6 +54,13 @@ const {SPONSOR_NAME:sponsor, SPONSOR_URL:landing}=preview ? {} : process.env;
 const domain=preview ? '' : SITE_URL;
 const origin=domain?new URL(domain).origin:'';
 const accounts=origin==='https://playingmonkey.in' && !preview && process.env.PLAYERS_ENABLED==='true';
+// Cloudflare can cache scripts and styles for hours after a deployment.
+// Give each player asset a new URL whenever its contents change.
+const hubFiles=new Map();
+if(accounts)for(const file of ['players.js','notices.js','players.css']){
+  const revision=crypto.createHash('sha256').update(fs.readFileSync('site/'+file)).digest('hex').slice(0,16);
+  hubFiles.set(file,file+'?v='+revision);
+}
 if(domain && (!origin.startsWith('https://')||origin!==domain.replace(/\/$/,'')))throw Error('Use the HTTPS origin without a path');
 // Only public identifiers are allowed. Never put account credentials into HTML.
 function identifier(key, pattern) {
@@ -127,9 +134,9 @@ ${pub && indexable?`<meta name="google-adsense-account" content="${pub}">`:''}
 ${analytics && indexable?`<script defer src="/analytics.js" data-id="${analytics}"></script>`:''}
 <link rel="icon" href="/assets/playing-monkey.svg"><link rel="preload" as="font" href="/assets/dm-sans.woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/russo-one.woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">${hub?'<link rel="stylesheet" href="/players.css">':''}${css}${g?.duel?'<link rel="stylesheet" href="/classics/chat.css">':''}${g?.engine==='party'?'<link rel="stylesheet" href="/classics/party.css">':''}${player?'<link rel="stylesheet" href="/screen.css">':''}${modules.map(m=>`<link rel="modulepreload" href="/classics/${m}.js">`).join('')}
+<link rel="stylesheet" href="/style.css">${hub?`<link rel="stylesheet" href="/${hubFiles.get('players.css')}">`:''}${css}${g?.duel?'<link rel="stylesheet" href="/classics/chat.css">':''}${g?.engine==='party'?'<link rel="stylesheet" href="/classics/party.css">':''}${player?'<link rel="stylesheet" href="/screen.css">':''}${modules.map(m=>`<link rel="modulepreload" href="/classics/${m}.js">`).join('')}
 <script type="application/ld+json">${JSON.stringify(schema)}</script>
-${['catalog','app',...(hub?['notices','players']:[]),...(player?['screen']:[]),...scripts].map(file=>`<script defer src="/${file}.js"></script>`).join('')}
+${['catalog','app',...(hub?['notices','players']:[]),...(player?['screen']:[]),...scripts].map(file=>`<script defer src="/${hubFiles.get(file+'.js')||file+'.js'}"></script>`).join('')}
 </head><body>
 <header><div class="shell top">${brand}<nav>${navigation.map(([link,icon,text])=>`<a href="${link}" ${link===path?'aria-current="page"':''}>${ico(icon,19)}${text}</a>`).join('')}</nav>
 <div class="tools"><label class="search">${ico('search')}<input type="search" id="search" placeholder="Search games..." aria-label="Search games" maxlength="70" autocomplete="off"><kbd>/</kbd></label><button id="searchBtn" aria-label="Search games">${ico('search')}</button><button id="sound" aria-label="Mute sound">${ico('sound',22)}</button><button id="profile" aria-label="Player stats"><img width="40" height="40" src="/assets/avatar.webp" alt=""></button></div>
