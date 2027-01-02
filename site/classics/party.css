@@ -1,5 +1,5 @@
 #table.party{background:radial-gradient(ellipse at 16% 0%,#36306e,transparent 68%),linear-gradient(130deg,#1c223d,#161621)}
-#table.party .panel>img,.partyActions:empty{display:none}
+.partyActions:empty{display:none}
 #table.party #tools{gap:12px}
 #table.party .choices{grid-template-columns:1.12fr 1.15fr .8fr}
 #table.party .choices button{padding:0 2px;font-size:13px}

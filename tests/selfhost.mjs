@@ -1,4 +1,5 @@
 // Run the release itself using only disposable files and ephemeral loopback ports.
+import {gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {assess,backupReadable,newestBackup} from '../ops/production/monitor.mjs';
 import {execFileSync,spawn} from 'node:child_process';
@@ -93,6 +94,18 @@ try {
   const wasm=await call('/vendor/sgt/net.wasm');
   assert.equal(wasm.headers['content-type'],'application/wasm');
   assert.ok(WebAssembly.validate(wasm.body));
+  for (const [path,raw] of [['/',root],['/vendor/sgt/net.wasm',wasm],['/minis/play.js',await call('/minis/play.js')]]) {
+    const headers={'accept-encoding':'br, gzip;q=0.8'};
+    const packed=await call(path,200,{...headers,'if-none-match':raw.headers.etag});
+    assert.equal(packed.headers.vary,'Accept-Encoding');
+    assert.equal(packed.headers['content-encoding'],'gzip');
+    assert.ok(packed.body.length<raw.body.length);
+    assert.deepEqual(gunzipSync(packed.body),raw.body);
+    await call(path,304,{...headers,'if-none-match':packed.headers.etag});
+    assert.equal((await call(path,200,headers,undefined,'HEAD')).headers['content-length'],String(packed.body.length));
+    assert.deepEqual((await call(path,200,{'accept-encoding':'gzip;q=0, br'})).body,raw.body);
+    console.log(path,raw.body.length,'bytes to',packed.body.length,'with gzip.');
+  }
   for (const path of ['/players.js','/api/players','/.env','/../package.json','/rooms.sqlite','/_headers','/ads.txt','/missing/'])
     assert.match(String((await call(path,404)).body),/Page not found/);
   await call('/api/rooms',405);

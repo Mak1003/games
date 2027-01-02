@@ -61,7 +61,6 @@
 
 /* Online rooms use the same board and control panel as local play. */
 #table:has(#onlinePanel) .choices{grid-template-columns:1.18fr 1.08fr .9fr}
-#table.online .panel>img{display:none}
 #table.online #tools:empty,#table.online:has(#lobby:not([hidden])) .readout,
 #table.online:has(#match:not([hidden]) #invite:not([hidden])) .readout{display:none}
 
@@ -151,7 +150,7 @@
   grid-template-columns:minmax(0,1fr) clamp(296px,27vw,340px);padding:clamp(18px,2.4vw,34px)}
 #board{position:relative;max-width:min(660px,max(505px,calc(100dvh - 254px)));isolation:isolate}
 #table .panel{position:relative}
-#table .panel>img{aspect-ratio:2.65;border:1px solid #ffffff26}
+#table .panel picture img{aspect-ratio:2.65;border:1px solid #ffffff26}
 #table .panel>.readout{gap:6px}
 #table .readout strong{line-height:1.15}
 #table #board button:focus-visible{outline:3px solid white;outline-offset:-5px;z-index:4}
@@ -218,12 +217,6 @@
 #table[data-title=four-in-a-row] #board{max-width:min(705px,max(520px,calc(105dvh - 260px)))}
 #board .drop{animation:drop .45s cubic-bezier(.38,.03,.72,.66)}
 #board i.line{box-shadow:inset 0 -.8cqw #0002,0 0 2cqw #fefcae}
-body.bigBoard{overflow:hidden}
-.bigBoard .game:has(#table){position:fixed;inset:0;z-index:80;overflow:auto;max-width:none;margin:0;padding:12px 3vw;background:#10111a}
-.bigBoard .game .heading{position:sticky;top:0;z-index:3;background:#10111af7;margin:0 auto 9px;max-width:1500px}
-.bigBoard .game h1{font-size:25px}
-.bigBoard .game .copy{display:none}
-.bigBoard #expandBoard{color:#171920;background:var(--lime)}
 .bigBoard #table{max-width:1500px;margin:auto;padding:14px}
 .bigBoard #table #board{max-width:calc(100dvh - 115px)}
 @media(max-width:800px){
@@ -231,7 +224,6 @@ body.bigBoard{overflow:hidden}
  #table,.bigBoard #table{grid-template-columns:100%;padding:10px;gap:19px;max-width:none}
  #board,#table[data-title=four-in-a-row] #board,.bigBoard #table #board{max-width:none}
  .side{padding:7px 10px}
- .bigBoard .game:has(#table){padding:6px}
  .bigBoard #table{padding:4px;border:none;background:none}
  .panel .choices{grid-row:1}
 }

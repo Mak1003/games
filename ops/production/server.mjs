@@ -3,6 +3,7 @@ import {createServer} from 'node:http';
 import {isIP} from 'node:net';
 import {readdirSync,readFileSync} from 'node:fs';
 import {extname} from 'node:path';
+import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {sqliteStore} from '../../scripts/sqlite-store.mjs';
 import {handleRoom} from '../../server/rooms.mjs';
@@ -18,6 +19,17 @@ const types=new Map(Object.entries({
 }));
 // Build a fixed asset map. No request path is ever passed to the filesystem.
 const assets=new Map();
+function representation(body) {
+  return {body,etag:'"'+createHash('sha256').update(body).digest('base64url')+'"'};
+}
+// Cloudflare can request gzip from the tunnel. Compress public files once at
+// startup. Each encoding gets its own validator and byte count.
+function acceptsGzip(header='') {
+  return header.split(',').some(item=>{
+    const match=/^\s*gzip\s*(?:;\s*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/i.exec(item);
+    return match && (match[1]===undefined || Number(match[1])>0);
+  });
+}
 function collect(dir) {
   for (const entry of readdirSync('site'+dir,{withFileTypes:true})) {
     const path=dir+entry.name;
@@ -26,8 +38,12 @@ function collect(dir) {
     const type=types.get(extname(path));
     if (!entry.isFile() || !type) continue;
     const body=readFileSync('site'+path);
-    const etag='"'+createHash('sha256').update(body).digest('base64url')+'"';
-    assets.set(path.replace(/\/index\.html$/,'/'),{body,type,etag});
+    const asset={type,...representation(body)};
+    if (body.length>=1024 && /\.(html|js|css|svg|json|wasm|txt|xml)$/.test(path)) {
+      const gzip=gzipSync(body,{level:4});
+      if (gzip.length<body.length) asset.gzip=representation(gzip);
+    }
+    assets.set(path.replace(/\/index\.html$/,'/'),asset);
   }
 }
 collect('/');
@@ -115,7 +131,12 @@ async function serve(req,res) {
   const target=canonical===path ? path+'/' : canonical;
   if (assets.has(target)) return res.writeHead(308,{Location:origin+target+req.url.slice(path.length)}).end();
   const found=assets.get(path);
-  const {type,body,etag}=found||assets.get('/404.html');
+  const asset=found||assets.get('/404.html');
+  const {type}=asset;
+  const gzip=found?.gzip && acceptsGzip(req.headers['accept-encoding']);
+  const {body,etag}=gzip?asset.gzip:asset;
+  if (found?.gzip) res.setHeader('Vary','Accept-Encoding');
+  if (gzip) res.setHeader('Content-Encoding','gzip');
   if (found) {
     res.setHeader('ETag',etag);
     res.setHeader('Cache-Control','public, max-age=0, must-revalidate');

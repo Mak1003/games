@@ -128,31 +128,27 @@ function stageDuration() {
 function outOfTime() {
   return mix ? time >= 20 : timedStage() && time - levelStarted >= stageDuration();
 }
+// Keep the status nodes stable between changes, including for assistive technology.
+const hudNodes = new Map();
+function setHud(selector, value) {
+  if (!hudNodes.has(selector)) hudNodes.set(selector, $(selector));
+  const node = hudNodes.get(selector);
+  if (node.textContent !== value) node.textContent = value;
+}
 function missionHud() {
   if (mix) return;
-  const label = $('#objective b');
-  label.textContent = 'LV ' + runLevel();
-  $('#objective span').textContent = runner
-    ? progress + ' / ' + goal + ' m'
-    : progress + ' / ' + goal + ' ' + missions[game.i][0];
-  $('#objective em').textContent =
-    game.i === 1
-      ? remaining + ' moves'
-      : game.i === 9
-        ? hp + ' misses'
-        : runner
-          ? (logic.speed() / 340).toFixed(2) + '×'
-          : '';
+  setHud('#objective b', 'LV ' + runLevel());
+  const targetLabel = progress + ' / ' + goal + ' ' + (runner ? 'm' : missions[game.i][0]);
+  setHud('#objective span', announcement <= 0 ? targetLabel : lap
+    ? 'Endless · Keep going!' : '↑ ' + difficulties[tier] + ' · Faster!');
+  setHud('#objective em', game.i === 1 ? remaining + ' moves' : game.i === 9
+    ? hp + ' misses' : runner ? (logic.speed() / 340).toFixed(2) + '×' : '');
   $('#objective i').style.width = Math.min(100, (100 * progress) / goal) + '%';
   $('#stage').classList.toggle(
     'danger',
     (timedStage() && stageDuration() - time + levelStarted < 6) || (!runner && hp === 1) || remaining <= 3,
   );
   $('#objective').classList.toggle('levelUp', announcement > 0);
-  if (announcement > 0)
-    $('#objective span').textContent = lap
-      ? 'Endless · Keep going!'
-      : '↑ ' + difficulties[tier] + ' · Faster!';
 }
 function saveMilestone(won) {
   if (won && tier <= stageRecord.cleared) stageRecord.cleared = Math.max(tier + 1, stageRecord.cleared);

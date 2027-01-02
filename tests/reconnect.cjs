@@ -46,9 +46,27 @@ async function check(){
     const cell=board.indexOf(null);
     return [cell,solve(board).board[cell]];
   });
+  const writes=[];
+  let polls=0;
+  b.on('request',r=>{
+    if (r.url().endsWith('/api/rooms')) {
+      const action=r.postDataJSON().action;
+      if(action==='sync') polls++; else writes.push(action);
+    }
+  });
+  await b.context().setOffline(true);
+  await wait(b,'roomNote','offline');
+  const before=polls;
   await a.locator('#board button').nth(i).click();
   await a.keyboard.press(String(n));
+  await wait(a,'turn','Mint 1');
+  await b.waitForTimeout(2000);
+  assert.equal(polls,before);
+  await b.context().setOffline(false);
   await wait(b,'turn','Mint 1');
+  assert.deepEqual(writes,[]);
+  assert.equal(b.url(),link);
+  console.log('Phone offline polling stopped and reconnect restored the missed move without writing.');
   const board=await b.locator('#board button').allTextContents();
   const restored=async(p,turn)=>{
     await wait(p,'connection',turn);

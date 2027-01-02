@@ -33,7 +33,7 @@ let track = [];
 const encodedLimit = 180;
 const encoded = params.get('pace') || '';
 const samples = /^[a-z0-9.]{1,1260}$/.test(encoded) ? encoded.split('.').map((v) => parseInt(v, 36)) : [];
-let frameId;
+let frameId, steeringPointer = null;
 let rival =
   (mix ? samples.length === 60 : samples.length > 0 && samples.length <= encodedLimit) &&
   samples.at(-1) === target &&
@@ -176,6 +176,7 @@ function prepare() {
   game = catalog[ids[round]];
   if (!game.i && !runner)
     game = { ...game, controls: 'Hold either side or use ← and → to steer. Bounce up for coins.' };
+  steeringPointer = null;
   mode = 'waiting';
   points = time = hurt = held = 0;
   resetMission();
@@ -229,6 +230,7 @@ function resume() {
 }
 function pauseGame() {
   if (mode !== 'playing') return;
+  steeringPointer = null;
   mode = 'paused';
   cancelAnimationFrame(frameId);
   held = 0;
@@ -243,7 +245,7 @@ function pauseGame() {
 }
 function exitGame() {
   mode = 'ready';
-  stage.classList.remove('expanded');
+  playScreen.exit();
   if (!mix) {
     let count = attempts;
     selectLevel(startTier, true);
@@ -251,7 +253,6 @@ function exitGame() {
   }
   stage.hidden = true;
   (mix || $('#solo')).hidden = false;
-  if (document.fullscreenElement) document.exitFullscreen();
 }
 function finish() {
   mode = 'ended';
@@ -318,11 +319,12 @@ function render() {
   ctx.restore();
   art.effectsLayer();
   missionHud();
-  $('#points').textContent =
+  const scoreLabel =
     points +
     total +
     (runner ? ' m' : ' pts') +
     (lifeMode ? '   ' + '♥'.repeat(Math.max(0, hp)) : mix && game.i === 9 ? ' · ' + hp + ' misses' : '');
+  setHud('#points', scoreLabel);
   let seconds = Math.min(mix ? 20 : encodedLimit, Math.floor(time + 1e-7));
   while (track.length < round * 20 + seconds) track.push(total + points);
   let pace = $('#pace');
@@ -331,17 +333,17 @@ function render() {
     const sampleIndex = round * 20 + seconds - 1;
     const ourScore = sampleIndex < 0 ? 0 : track[sampleIndex];
     let delta = ourScore - (rival[Math.min(rival.length - 1, sampleIndex)] || 0);
-    pace.hidden = false;
-    pace.textContent = 'Pace ' + (delta >= 0 ? '+' : '') + delta;
+    setHud('#pace', 'Pace ' + (delta >= 0 ? '+' : '') + delta);
     pace.style.color = delta < 0 ? '#ff93ae' : '#85e5ff';
   }
-  $('#remain').textContent = mix
+  const remainingLabel = mix
     ? round + 1 + '/3 · ' + Math.max(0, Math.ceil(20 - time)) + 's'
     : runner
       ? 'HI ' + Math.max(points, stageRecord.longest || 0)
       : timedStage()
         ? Math.max(0, Math.ceil(stageDuration() - time + levelStarted)) + 's'
         : Math.floor(time) + 's';
+  setHud('#remain', remainingLabel);
 }
 function simulationStep() {
   const dt = 1 / 60;
@@ -366,6 +368,11 @@ function loop(now) {
   if (mode !== 'playing') return;
   bank += Math.min(0.15, (now - last) / 1000);
   last = now;
+  // High-refresh screens may present multiple frames per simulation tick.
+  if (bank < 1 / 60) {
+    frameId = requestAnimationFrame(loop);
+    return;
+  }
   while (bank >= 1 / 60 && hp > 0 && !outOfTime() && !reason) {
     bank -= 1 / 60;
     simulationStep();
@@ -376,14 +383,7 @@ function loop(now) {
 }
 $('#go').onclick = start;
 $('#pause').onclick = pauseGame;
-$('#full').onclick = async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await stage.requestFullscreen();
-  } catch {
-    stage.classList.toggle('expanded');
-  }
-};
+$('#go').disabled = false;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseGame();
 });
@@ -392,6 +392,8 @@ canvas.onpointerdown = (e) => {
   if (mode !== 'playing' || hp <= 0 || cleared() || reason) return;
   e.preventDefault();
   canvas.focus({ preventScroll: true });
+  if (steeringPointer !== null) return;
+  steeringPointer = e.pointerId;
   canvas.setPointerCapture(e.pointerId);
   let r = canvas.getBoundingClientRect(),
     x = ((e.clientX - r.left) * 720) / r.width,
@@ -400,22 +402,37 @@ canvas.onpointerdown = (e) => {
   if (runner) logic.touchJump(true);
   else logic.press?.(x, y);
 };
-canvas.onpointerup = canvas.onpointercancel = () => {
+canvas.onpointermove = (e) => {
+  if (mode !== 'playing' || e.pointerId !== steeringPointer || runner || ![0,6].includes(game.i)) return;
+  const r = canvas.getBoundingClientRect();
+  held = e.clientX < r.left + r.width / 2 ? -1 : 1;
+};
+canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+  if (e.pointerId !== steeringPointer) return;
+  steeringPointer = null;
   held = 0;
   logic?.touchJump?.(false);
 };
 if (runner) {
   for (let btn of all('#runButtons button')) {
     const jump = btn.id === 'jump';
+    let finger = null;
     btn.onpointerdown = (e) => {
       e.preventDefault();
       if (mode === 'waiting') resume();
       if (mode !== 'playing') return;
-      btn.setPointerCapture(e.pointerId);
+      if (finger !== null) return;
+      finger = e.pointerId;
+      btn.setPointerCapture(finger);
       if (jump) logic.touchJump(true);
       else logic.duck();
     };
-    btn.onpointerup = btn.onpointercancel = () => (jump ? logic.touchJump(false) : logic.releaseDuck());
+    btn.onpointerup = btn.onpointercancel = btn.onlostpointercapture = (e) => {
+      if (finger !== e.pointerId) return;
+      finger = null;
+      if (jump) logic.touchJump(false);
+      else logic.releaseDuck();
+    };
     btn.onclick = (e) => {
       if (e.detail === 0 && mode === 'playing') {
         if (jump) logic.press();

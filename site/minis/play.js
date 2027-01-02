@@ -976,6 +976,7 @@ function miniGame(id, paint, sound, random = Math.random) {
         if((p.life-=dt)<0)fx.splice(i,1);
       }
     },
+    animating(){return !!mode.tick || (!paint.reduced && fx.length>0);},
     paint(){
       mode.draw();
       if(!paint.reduced)for(const p of fx)dot(p.x,p.y,10*p.life,p.color);
@@ -998,8 +999,15 @@ else (() => {
     line(color,width,...pts){c.beginPath();for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.lineWidth=width;c.strokeStyle=color;c.stroke();},
     label(t,x,y,size,color){c.font='800 '+size+'px DM,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;c.fillText(t,x,y);}
   };
+  const best=$('#miniBest');
+  let scale=1;
+  function resize(width){
+    if(!width)return;
+    // Avoid reading layout inside the frame loop. Cap resolution at 2x.
+    scale=Math.min(2,Math.max(1,Math.ceil(width*devicePixelRatio/360)/2));
+    if(mode==='playing')wake();else if(game)draw();
+  }
   function draw(){
-    const scale=canvas.clientWidth*devicePixelRatio>750?2:1;
     if(canvas.width!==720*scale){canvas.width=720*scale;canvas.height=480*scale;}
     c.setTransform(scale,0,0,scale,0,0);
     c.lineCap=c.lineJoin='round';
@@ -1012,8 +1020,10 @@ else (() => {
       const {x,y}=cursor;
       art.dot(x,y,10,'#131526');art.line('white',3,x-10,y,x+10,y);art.line('white',3,x,y-10,x,y+10);
     }
-    info.textContent=game.score+' pts'+(game.lives===null?'':' · '+Math.max(0,game.lives)+' ♥')+(game.message?' · '+game.message:'');
-    $('#miniBest').textContent='Best '+Math.max(game.score,state.best[g.i]||0);
+    const label=game.score+' pts'+(game.lives===null?'':' · '+Math.max(0,game.lives)+' ♥')+(game.message?' · '+game.message:'');
+    const record='Best '+Math.max(game.score,state.best[g.i]||0);
+    if(info.textContent!==label)info.textContent=label;
+    if(best.textContent!==record)best.textContent=record;
   }
   function saveScore(){
     if(game.score>(state.best[g.i]||0)){state.best[g.i]=game.score;save();}
@@ -1022,7 +1032,7 @@ else (() => {
     if(mode!=='playing')return;
     cancelAnimationFrame(frame);
     mode=done?'ended':'paused';
-    game.keys.clear();pointer=null;holding=false;
+    game.keys.clear();releasePad();pointer=null;holding=false;
     if(g.id==='tide-surfer'||g.id==='fruit-flick')game.up();
     if(done)state.rounds++;
     saveScore();
@@ -1034,15 +1044,25 @@ else (() => {
     play.textContent=done?'Play again':'Resume';
     play.focus({preventScroll:true});
   }
+  // Turn-based puzzles sleep between inputs once their last spark fades.
+  function wake(){
+    if(mode!=='playing'||frame!=null)return;
+    prev=performance.now();
+    bank=1/60;
+    frame=requestAnimationFrame(loop);
+  }
   function loop(now){
     if(mode!=='playing')return;
     bank+=Math.min(.15,(now-prev)/1000);prev=now;
+    if(bank<1/60){frame=requestAnimationFrame(loop);return;}
     while(bank>=1/60){game.advance(1/60);bank-=1/60;}
     draw();
-    if(game.over)stop(true);else frame=requestAnimationFrame(loop);
+    frame=null;
+    if(game.over)stop(true);else if(game.animating())frame=requestAnimationFrame(loop);
   }
   function start(reset){
     if(mode==='playing')cancelAnimationFrame(frame);
+    releasePad();
     if(reset){saveScore();game=templates();keyboard=false;pointer=null;holding=false;bank=0;cursor={x:360,y:240};}
     mode='playing';cover.hidden=true;pause.disabled=false;
     canvas.focus({preventScroll:true});
@@ -1052,6 +1072,9 @@ else (() => {
     const r=canvas.getBoundingClientRect();
     return {x:(e.clientX-r.left)*720/r.width,y:(e.clientY-r.top)*480/r.height};
   }
+  for(const event of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','keydown','keyup']){
+    canvas.addEventListener(event,e=>{if(event!=='pointermove'||e.pointerId===pointer)wake();});
+  }
   canvas.onpointerdown=e=>{
     if(mode!=='playing'||pointer!==null||game.over)return;
     e.preventDefault();canvas.focus({preventScroll:true});
@@ -1059,7 +1082,7 @@ else (() => {
     game.down?.(locate(e));
   };
   canvas.onpointermove=e=>{if(mode==='playing'&&!game.over&&pointer===e.pointerId)game.move?.(locate(e));};
-  canvas.onpointerup=canvas.onpointercancel=e=>{
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(pointer!==e.pointerId)return;
     pointer=null;if(mode==='playing'&&!game.over)game.up?.(locate(e));
   };
@@ -1089,7 +1112,55 @@ else (() => {
     if(e.key==='Enter'&&holding){holding=false;game.up?.(cursor);}
     if(e.key===' '&&g.id==='tide-surfer')game.up();
   };
-  canvas.onblur=()=>{game.keys.clear();holding=false;};
+  // Thumb controls use the same directions as the keyboard without dispatching
+  // synthetic key events. Two different fingers can steer diagonally.
+  const pad=document.createElement('div');
+  pad.className='thumbPad';
+  pad.setAttribute('role','group');
+  pad.setAttribute('aria-label','Direction controls');
+  const directions=['coil-garden','river-relay','nova-survivor','tile-forge','lantern-maze','cargo-cove'].includes(g.id)
+    ? ['Left','Up','Down','Right']
+    : ['prism-break','star-patrol','rain-catcher','orbit-guard'].includes(g.id)?['Left','Right']
+    : g.id==='volley-wall'?['Up','Down']:[];
+  const pressed=new Map();
+  function release(id){
+    const control=pressed.get(id);
+    if(!control)return;
+    pressed.delete(id);
+    game.keys.delete(control.value);
+    control.classList.remove('pressed');
+  }
+  function releasePad(){for(const id of pressed.keys())release(id);}
+  for(const direction of directions){
+    const control=document.createElement('button');
+    control.value='Arrow'+direction;
+    control.setAttribute('aria-label',direction);
+    control.textContent={Left:'←',Right:'→',Up:'↑',Down:'↓'}[direction];
+    control.onpointerdown=e=>{
+      if(mode!=='playing'||game.over||control.classList.contains('pressed'))return;
+      e.preventDefault();
+      control.setPointerCapture(e.pointerId);
+      pressed.set(e.pointerId,control);
+      control.classList.add('pressed');
+      game.keys.add(control.value);
+      game.key?.(control.value);
+      wake();
+    };
+    control.onpointerup=control.onpointercancel=control.onlostpointercapture=e=>release(e.pointerId);
+    control.onclick=e=>{
+      if(e.detail || mode!=='playing'||game.over)return;
+      game.key?.(control.value);
+      if(!game.key){
+        game.keys.add(control.value);
+        const current=game;
+        setTimeout(()=>current.keys.delete(control.value),125);
+      }
+      wake();
+    };
+    pad.append(control);
+  }
+  if(directions.length)stage.append(pad);
+  canvas.onblur=()=>{game.keys.clear();releasePad();holding=false;};
   window.pauseGame=()=>stop(false);
   window.addEventListener('blur',window.pauseGame);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop(false);});
@@ -1097,6 +1168,9 @@ else (() => {
   play.onclick=()=>start(mode==='ended');
   pause.onclick=()=>stop(false);
   $('#miniRestart').onclick=()=>start(true);
-  game=templates();draw();
+  game=templates();
+  resize(canvas.clientWidth);
+  if(window.ResizeObserver)new ResizeObserver(([entry])=>resize(entry.contentRect.width)).observe(canvas);
+  play.disabled=$('#miniRestart').disabled=false;
   if(new URLSearchParams(location.search).has('play'))start(false);
 })();

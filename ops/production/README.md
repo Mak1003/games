@@ -97,3 +97,15 @@ The [GitHub Actions workflow](https://github.com/Mak1003/games/actions/workflows
 In [GitHub notification settings](https://github.com/settings/notifications), enable Actions email notifications for the account associated with the schedule. Select failed workflow runs only. Check the verified destination email and confirm the schedule is running on the Actions page. GitHub may delay or skip jobs and can disable scheduled runs on public repositories after 60 days without activity. A disabled schedule cannot report an outage.
 
 The read-only edge check tests HTTPS redirection, www forwarding, the Cloudflare response, browser security headers and cache behavior. In Cloudflare keep Always Use HTTPS enabled and bypass the cache for /healthz and /api/* if custom cache rules are in use. Keep the tunnel on loopback and never expose service ports directly. The origin sets a one-day Strict-Transport-Security policy without preload or subdomain coverage. The installer leaves account-level Cloudflare settings unchanged.
+
+## Phase 3B mobile play
+
+The screen button keeps the current canvas, embedded frame or game board mounted during rotation. If native fullscreen is unavailable, the game fills the browser viewport. Use the × control or Escape to leave this view. OpenFront still opens separately. Embedded game hosts control their own gameplay and are contacted only on launch.
+
+In portrait on touch devices, eleven directional mini games show thumb controls during play. Nine turn-based mini games stop scheduling frames between actions once effects finish. Continuous games retain their existing 60 Hz simulation. To try the changes, turn a phone sideways during Sky Hop, check the Ludo board alongside its controls and use the direction buttons in Tile Forge.
+
+The production server precompresses eligible public HTML, JavaScript, CSS, SVG, XML, text, JSON and WebAssembly files at startup. Clients that advertise gzip get that representation when smaller. Health and room responses remain private and uncached.
+
+For a local regression run, use Node 24, Playwright and Chromium. Run `npm run build` and `npm test` in a development checkout. With `npm start` running in a separate terminal, run `npm run test:mobile` and `npm run test:browser`. The mobile suite uses a placeholder external frame. Run `npm run test:reconnect` separately for the disposable SQLite test. It simulates a phone losing its connection while a second player moves. Only a sync is sent when the connection returns. A closed or expired room cannot be restored.
+
+The normal server installer runs `node tests/selfhost.mjs` before switching releases. After installing, verify `node ops/production/monitor.mjs` and `node ops/production/edge-check.mjs`. If needed, the previous release is available with `bash ops/production/install.sh rollback`.

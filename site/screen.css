@@ -1,0 +1,111 @@
+/* Game surfaces share the same expandable viewport, including on mobile Safari. */
+body.inGame{overflow:hidden}
+.playFocus:is(#stage,#mini,#session),.bigBoard .game.playFocus{
+  position:fixed;inset:0;z-index:80;margin:0;max-width:none;width:100%;height:100vh;height:100dvh;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border:0;border-radius:0;background:#0c0d17;overscroll-behavior:contain
+}
+.playFocus:is(#stage,#mini,#session){display:flex;flex-direction:column}
+#stage .hud button,#mini .miniHud button,.game #expandBoard{min-width:44px;min-height:44px}
+#miniFull{padding:0;justify-content:center}
+:is(#miniFull,#full,#expandGuest)[aria-pressed=true],#expandBoard[aria-pressed=true]{color:#101119;background:var(--lime);border-radius:12px}
+:is(#miniFull,#full,#expandBoard)[aria-pressed=true] svg{display:none}
+:is(#miniFull,#full,#expandBoard)[aria-pressed=true]:before{content:'×';font:26px/1 DM,sans-serif}
+#stage #full{position:relative;z-index:2}
+#stage #overlay{padding-block:48px;justify-content:safe center}
+#stage #overlay>*{flex-shrink:0}
+.playFocus :is(.arcadeScreen,.miniScreen),#session.playFocus #viewport{
+  width:100%;max-width:none;min-height:0;flex:1;margin:0;position:relative
+}
+.playFocus :is(.arcadeScreen,.miniScreen){container-type:size;display:grid;place-items:center}
+#stage.playFocus canvas,#mini.playFocus canvas{
+  position:absolute;max-width:100%;max-height:100%;object-fit:contain;
+  /* The element itself must match the painted area for accurate tap coordinates. */
+  width:min(100cqw,180cqh);height:auto;aspect-ratio:1.8
+}
+#mini.playFocus canvas{width:min(100cqw,150cqh);aspect-ratio:1.5}
+#mini.playFocus #miniCover{z-index:1}
+#mini .miniHud{flex-shrink:0}
+#miniInfo{min-width:0}
+#miniBest{font-variant-numeric:tabular-nums}
+#miniCover>div{max-width:min(100%,425px)}
+#miniCover{align-items:safe center}
+#session.playFocus .guestBar{padding-block:0;background:#191a27}
+#session.playFocus #expandGuest{padding-inline:12px}
+#table.online .panel>picture,.bigBoard .game.playFocus .copy,.bigBoard .panel>picture{display:none}
+.bigBoard .game.playFocus{overflow:auto;padding:8px max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left))}
+.bigBoard .game.playFocus .heading{position:sticky;top:0;z-index:4;background:#0c0d17;margin:0 auto 8px;max-width:1500px}
+.bigBoard .game.playFocus h1{font-size:clamp(18px,4vw,25px)}
+.bigBoard #table .boardArea iframe{height:min(77vw,calc(100dvh - 142px))}
+@media(max-width:800px){
+  .panel>picture{display:none}
+  .bigBoard #table .boardArea iframe{height:min(94vw,65dvh)}
+  .bigBoard .game.playFocus #table{padding:4px;border:0}
+  #table .panel fieldset button,.choices button{min-height:44px}
+  #stage .hud{gap:4px;padding:2px 6px}
+  #stage .hud button{justify-content:center}
+  #mini .miniHud{padding:5px;gap:4px}
+  #mini .miniHud button:not(#miniFull){padding-inline:10px}
+}
+@media(orientation:landscape) and (max-height:540px){
+  #stage.playFocus #hint,.bigBoard .panel .instructions{display:none}
+  #stage.playFocus .hud,#mini.playFocus .miniHud{padding:0 8px;font-size:13px;gap:6px}
+  #stage.playFocus #objective{padding:4px 10px;font-size:12px}
+  #mini.playFocus #miniInfo{flex:1}
+  #stage.playFocus #runButtons{padding:2px 6px}
+  #stage.playFocus #runButtons button{height:44px}
+  #stage.playFocus #overlay{gap:6px;padding:36px 62px 10px;font-size:13px}
+  #stage.playFocus #overlay h2{font-size:24px}
+  #stage.playFocus #overlay p{font-size:13px;line-height:1.3}
+  #stage.playFocus #overlay button{height:44px}
+  .bigBoard .game.playFocus{padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
+  .bigBoard .game.playFocus .heading{margin-bottom:0}
+  .bigBoard .game.playFocus #table{
+    grid-template-columns:minmax(0,1fr) minmax(245px,39%);grid-template-rows:minmax(0,1fr);gap:12px;
+    padding:6px;max-width:none;height:calc(100% - 45px);align-items:center
+  }
+  .bigBoard #table .panel{display:flex;flex-direction:column;align-items:stretch;max-height:100%;overflow:auto;gap:8px;padding-inline:3px}
+  .bigBoard #table .panel>*{flex-shrink:0}
+  .bigBoard #table #board{max-width:calc(100dvh - 66px)}
+  .bigBoard #table .boardArea iframe{height:calc(100dvh - 95px)}
+  .bigBoard #table .panel fieldset{grid-template-columns:1fr}
+  .bigBoard #table .panel #tools .digits{grid-template-columns:repeat(5,1fr)}
+}
+@media(max-width:360px){
+  #miniBest{font-size:12px}
+  #mini .miniHud button:not(#miniFull){padding-inline:6px}
+  #stage .hud{font-size:12px}
+}
+/* Only animate while the actual game is loading. */
+#loader:before,#board:empty:before,#go:disabled:before,#miniStart:disabled:before,#viewport.loading:before{
+  content:'';display:block;width:58px;height:58px;margin:0 auto 8px;
+  background:center/contain no-repeat url(/assets/playing-monkey.svg);
+  animation:monkeyHop .68s ease-in-out infinite alternate
+}
+#board:empty:before,#viewport.loading:before{position:absolute;inset:0;margin:auto}
+#board:empty{position:relative}
+#table:has(#reset:enabled) #board:empty:before{display:none}
+#go:disabled:before,#miniStart:disabled:before{width:26px;height:26px;margin:0}
+#miniStart:disabled svg{display:none}
+@keyframes monkeyHop{
+  0%{transform:translateY(2px) scale(1.06,.91)}
+  60%{transform:translateY(-7px) rotate(-10deg)}
+  100%{transform:translateY(-5px) rotate(9deg)}
+}
+@media(prefers-reduced-motion:reduce){
+  #loader:before,#board:empty:before,#go:disabled:before,#miniStart:disabled:before,#viewport.loading:before{animation:none}
+}
+.thumbPad{display:none}
+@media (pointer:coarse) and (orientation:portrait){
+  #mini:has(#miniCover[hidden]) .thumbPad{
+    display:flex;flex:none;gap:8px;padding:10px 8px 14px;justify-content:center;
+    background:linear-gradient(180deg,#22243a,#141526)
+  }
+  .thumbPad button{
+    flex:1;max-width:140px;height:clamp(52px,8dvh,74px);touch-action:none;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    border:1px solid #4a4d68;border-radius:16px;box-shadow:0 4px #090a15;
+    background:linear-gradient(#383b57,#23253b);font:700 26px DM,sans-serif
+  }
+  .thumbPad button.pressed{color:#121621;background:var(--lime);box-shadow:none;transform:translateY(3px)}
+}

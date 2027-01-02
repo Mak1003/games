@@ -391,7 +391,6 @@ function mines({Board,generateMineArray,BoardStateEnum}){
 }
 async function boot(){
   fx=await import('./effects.js');
-  fx.expand();
   const id=$('#table').dataset.title;
   switch(id){
     case 'coconut-bank':case 'market-mix':case 'island-rush':case 'last-lantern':case 'ludo':case 'snakes-and-ladders':case 'memory-match':case 'crazy-eights':{

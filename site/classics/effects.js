@@ -91,19 +91,3 @@ export function opening(board){
     ],330,(i%8)*24+Math.floor(i/8)*32));
   }else animate(board,[{opacity:.65,transform:'scale(.978)'},{opacity:1,transform:'none'}],340);
 }
-export function expand(){
-  const control=document.querySelector('#expandBoard'),game=control.closest('.game');
-  function toggle(){
-    const on=document.body.classList.toggle('bigBoard');
-    control.setAttribute('aria-pressed',on);
-    control.title=control.ariaLabel=on?'Exit expanded board':'Expand board';
-    const rest=document.querySelectorAll('header,footer,#content>.collection,.game>.copy');
-    rest.forEach(el=>el.inert=on);
-    if(on)game.scrollTop=0;
-    else control.focus({preventScroll:true});
-  }
-  control.onclick=toggle;
-  document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&document.body.classList.contains('bigBoard'))toggle();
-  });
-}

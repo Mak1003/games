@@ -43,6 +43,9 @@ for (const [i,g] of allGames.entries()) {
   assert.equal(g.i, i<58 ? i : i+8, 'Preserve existing save IDs');
   assert.equal(gamesByNumber.get(g.i),g);
   const page = read(g.url+'index.html');
+  assert.ok(page.includes('src="/screen.js"') && page.includes('href="/screen.css"'),g.id);
+  const screenButton=g.partner?'expandGuest':g.mini?'miniFull':g.group||g.duel?'expandBoard':'full';
+  assert.equal(page.includes('id="'+screenButton+'"'),g.id!=='openfront',g.id);
   assert.match(page,/id="practice"[^]*<details class="answer">/);
   assert.ok(page.includes(lessons[g.id][0]) && page.includes(lessons[g.id][2]),g.id);
   if(i<12) assert.equal(page.match(/<th scope="row">/g).length,5);

@@ -104,6 +104,9 @@ function page(path,title,description,body,g,article){
     itemListElement:list.map((game,i)=>({'@type':'ListItem',position:i+1,name:game.name,url:origin+game.url}))};
   const scripts=g?.partner?['partners/play']:g?.mini?['minis/play']:g?.group?['boards/play']:g?.engine?['classics/play']:g||path==='/daily-run/'?['motion','runner','levels','engine']:[];
   const css=g?.partner||g?.mini||g?.group||g?.engine?`<link rel="stylesheet" href="/${scripts[0]}.css">`:'';
+  // Discover the first shared modules in parallel with the game script.
+  const modules=g?.duel?['effects','online','colours',...(g.engine==='party'?['party-board']:g.engine==='strategy'?['arena']:[])]:[];
+  const player=scripts.length>0;
   const placement=path==='/' ? partner : '';
   const missing=path==='/404.html';
   const indexable=!preview && !g?.replacement && !missing && path!=='/favorites/';
@@ -122,9 +125,9 @@ ${pub && indexable?`<meta name="google-adsense-account" content="${pub}">`:''}
 ${analytics && indexable?`<script defer src="/analytics.js" data-id="${analytics}"></script>`:''}
 <link rel="icon" href="/assets/playing-monkey.svg"><link rel="preload" as="font" href="/assets/dm-sans.woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/russo-one.woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">${css}${g?.duel?'<link rel="stylesheet" href="/classics/chat.css">':''}${g?.engine==='party'?'<link rel="stylesheet" href="/classics/party.css">':''}
+<link rel="stylesheet" href="/style.css">${css}${g?.duel?'<link rel="stylesheet" href="/classics/chat.css">':''}${g?.engine==='party'?'<link rel="stylesheet" href="/classics/party.css">':''}${player?'<link rel="stylesheet" href="/screen.css">':''}${modules.map(m=>`<link rel="modulepreload" href="/classics/${m}.js">`).join('')}
 <script type="application/ld+json">${JSON.stringify(schema)}</script>
-${['catalog','app',...scripts].map(file=>`<script defer src="/${file}.js"></script>`).join('')}
+${['catalog','app',...(player?['screen']:[]),...scripts].map(file=>`<script defer src="/${file}.js"></script>`).join('')}
 </head><body>
 <header><div class="shell top">${brand}<nav>${navigation.map(([link,icon,text])=>`<a href="${link}" ${link===path?'aria-current="page"':''}>${ico(icon,19)}${text}</a>`).join('')}</nav>
 <div class="tools"><label class="search">${ico('search')}<input type="search" id="search" placeholder="Search games..." aria-label="Search games" maxlength="70" autocomplete="off"><kbd>/</kbd></label><button id="searchBtn" aria-label="Search games">${ico('search')}</button><button id="sound" aria-label="Mute sound">${ico('sound',22)}</button><button id="profile" aria-label="Player stats"><img width="40" height="40" src="/assets/avatar.webp" alt=""></button></div>
@@ -196,7 +199,7 @@ for(const cat of categories.slice(1)){
 }
 page('/favorites/','Favorites','Return to your favorite games saved in this browser.',section('Favorites',[],'heart','saved'));
 const stage=`<div id="stage" hidden><div class="hud"><strong id="points"></strong><span hidden id="pace"></span><span id="remain"></span><button id="pause" aria-label="Pause">${ico('pause')}</button><button id="full" aria-label="Full screen">${ico('expand')}</button></div>
-<div id="objective"><b></b><span></span><em></em><i></i></div><canvas width="720" height="400" tabindex="0" aria-label="Game area"></canvas><div id="overlay" hidden></div>
+<div id="objective"><b></b><span></span><em></em><i></i></div><div class="arcadeScreen"><canvas width="720" height="400" tabindex="0" aria-label="Game area"></canvas></div><div id="overlay" hidden></div>
 <div id="runButtons" hidden><button id="duck">↓ Hold to duck</button><button id="jump">↑ Jump</button></div><div id="hint"></div></div>`;
 const share=`<button class="circle share" aria-label="Share challenge">${ico('share')}</button>`;
 const archived=g=> {
@@ -204,9 +207,9 @@ const archived=g=> {
  const updated=partners.find(x=>x.id===g.replacement);
  return `<p class="libraryNote">Archived game · <a href="${updated.url}">Try ${updated.name} →</a></p>`;
 };
-const heading=g=>`<div class="heading"><h1>${g.name}</h1>${g.duel?'<button id="expandBoard" class="circle" aria-label="Expand board" title="Expand board" aria-pressed="false">'+ico('expand')+'</button>':''}${fav(g)}${g.i<12?share:''}</div>${archived(g)}`;
+const heading=g=>`<div class="heading"><h1>${g.name}</h1>${(g.duel||g.group)?'<button id="expandBoard" class="circle" aria-label="Expand board" title="Expand board" aria-pressed="false">'+ico('expand')+'</button>':''}${fav(g)}${g.i<12?share:''}</div>${archived(g)}`;
 page('/daily-run/','Daily Run – Three Games in One Minute','Play three 20-second arcade rounds. Share your score or pick your own games for a custom challenge.',
- `<div class="game"><div class="heading"><h1>Daily Run</h1>${share}</div><section id="mix"><p></p><div id="lineup"></div><div class="actions"><button id="go" class="primary">Start run</button><button class="secondary" id="edit">Build your own</button></div></section>${stage}
+ `<div class="game"><div class="heading"><h1>Daily Run</h1>${share}</div><section id="mix"><p></p><div id="lineup"></div><div class="actions"><button id="go" class="primary" disabled>Start run</button><button class="secondary" id="edit">Build your own</button></div></section>${stage}
  <div class="copy"><h2>How the run works</h2><p>Everyone gets the same trio until midnight UTC. Each round lasts up to 20 seconds. Lose all your hearts and the next game starts early. Your points carry over.</p><h2>Race a friend</h2><p>Pick three games with Build your own. Share the lineup or finish a run and copy your challenge. A positive pace means you’re ahead of the other player.</p></div></div>`);
 function next(g,pool){
  const list=pool.filter(x=>x!==g).sort((a,b)=>Number(b.cat===g.cat)+Number(b.group===g.group)-Number(a.cat===g.cat)-Number(a.group===g.group)).slice(0,4);
@@ -214,7 +217,7 @@ function next(g,pool){
 }
 for(const g of catalog)page(g.url,gameTitle(g),gameDescription(g),`<div class="game" data-game="${g.i}">${heading(g)}
 ${g.i===0?'<nav class="skyTabs" aria-label="Sky Hop modes"><a href="/games/sky-hop/">Endless run</a><a href="/games/sky-hop/?mode=climb">Vertical climb</a></nav>':''}
-<div id="solo"><div class="splash" style="--art:url('${g.pic}')"><div class="eyebrow">${g.cat} · Continuous play</div><h2>${g.desc}</h2><div id="mission"></div><div id="target"></div><button id="go" class="primary">Play now</button></div><div id="levels" aria-label="Level select"></div></div>
+<div id="solo"><div class="splash" style="--art:url('${g.pic}')"><div class="eyebrow">${g.cat} · Continuous play</div><h2>${g.desc}</h2><div id="mission"></div><div id="target"></div><button id="go" class="primary" disabled>Play now</button></div><div id="levels" aria-label="Level select"></div></div>
 ${stage}<div class="copy"><h2>How to play ${g.name}</h2><p id="how">${g.controls}</p><h2>Scoring tips</h2><p id="strategy">${g.tips}</p>
 ${practice(g,esc)}${milestones(g)}
 <h2>Challenge a friend</h2><p>Copy your challenge after a round. Friends get the same course and can compare their pace with yours.</p><a href="/daily-run/">Try a Daily Run →</a>${gameGuide(g)}</div></div>`+next(g,catalog.filter(x=>!x.replacement)),g);
@@ -245,12 +248,12 @@ ${external?'':`<div id="session" hidden>
 for(const g of minis)page(g.url,gameTitle(g),gameDescription(g),`<div class="game">${heading(g)}
 <section id="mini" data-id="${g.i}" aria-label="${g.name} game">
   <div class="miniHud"><strong id="miniInfo"></strong><span id="miniBest"></span>
-    <button id="miniPause" disabled>Pause</button><button id="miniRestart">Restart</button>
+    <button id="miniPause" disabled>Pause</button><button id="miniRestart" disabled>Restart</button><button id="miniFull" aria-label="Full screen">${ico('expand')}</button>
   </div>
   <div class="miniScreen">
     <canvas width="720" height="480" tabindex="0" aria-label="${g.name} play area" aria-describedby="miniControls"></canvas>
     <div id="miniCover"><div><h2 id="miniTitle">${g.name}</h2><p id="miniDesc">${esc(g.controls)}</p>
-      <button id="miniStart" class="primary">${ico('play',18)} Play now</button>
+      <button id="miniStart" class="primary" disabled>${ico('play',18)} Play now</button>
     </div></div>
   </div>
 </section>
@@ -270,7 +273,7 @@ function lobbyArt(g) {
     sudoku:'Take turns scoring one point per correct digit.',
     minesweeper:'Claim safe tiles. Hit a mine and lose the round.'
   };
-  return `<div class="lobbyArt"><img src="${g.pic}" alt=""><div><small>${ico('Strategy',17)} ${g.engine==='party'?'2–4 PLAYERS':'ONLINE DUEL'}</small><strong>${g.name}</strong><span>${g.tagline||caption[g.id]}</span></div></div>`;
+  return `<div class="lobbyArt"><img loading="lazy" src="${g.pic}" alt=""><div><small>${ico('Strategy',17)} ${g.engine==='party'?'2–4 PLAYERS':'ONLINE DUEL'}</small><strong>${g.name}</strong><span>${g.tagline||caption[g.id]}</span></div></div>`;
 }
 const puzzleCredit=`<p>From <a href="https://www.chiark.greenend.org.uk/~sgtatham/puzzles/">Simon Tatham’s Portable Puzzle Collection</a>. <a href="/vendor/sgt/LICENSE.txt">MIT license and contributors</a> · <a href="/vendor/sgt/EMSCRIPTEN-LICENSE.txt">Emscripten</a> · <a href="/vendor/sgt/MUSL-COPYRIGHT.txt">musl</a></p>`;
 for(const g of allGames.filter(g=>g.engine||g.group)){
@@ -293,7 +296,7 @@ ${g.keypad?`<div class="pad">${[1,2,3,4,5,6,7,8,9,'Erase'].map(n=>`<button data-
 <select id="preset" aria-label="Board size and difficulty" hidden></select><button class="primary" data-command="new">New game</button></fieldset>`:
  `<div class="readout"><strong id="turn" role="status">Loading…</strong><span id="detail"></span></div><div id="tools"></div><button id="reset" class="primary" disabled>New game</button>`;
  page(g.url,gameTitle(g),gameDescription(g),`<div class="game">${heading(g)}
-<section id="table" data-title="${g.id}">${board}${g.duel?lobbyArt(g):''}<div class="panel"><img src="${g.pic}" alt="">${tools}${g.duel?roomPanel(g.engine==='party'):''}</div></section>
+<section id="table" data-title="${g.id}">${board}${g.duel?lobbyArt(g):''}<div class="panel">${g.engine==='party'?'':`<picture><source media="(max-width:800px)" srcset="/assets/playing-monkey.svg"><img loading="lazy" src="${g.pic}" alt=""></picture>`}${tools}${g.duel?roomPanel(g.engine==='party'):''}</div></section>
 <div class="copy"><h2>How to play ${g.name}</h2><p>${g.desc} ${g.controls}</p><p>${g.tips}</p>
 ${practice(g,esc)}${g.duel?onlineGuide(g):''}${g.group?'<p>Restart restores the starting position. Press N for a new board or U to undo a move. Use the board picker to try other variations where available.</p>':''}
 ${gameGuide(g)}<h2>Game credits</h2>${g.group?puzzleCredit:credit(g)}</div></div>`+next(g,g.group?puzzles:[...classics,catalog[2]]),g);

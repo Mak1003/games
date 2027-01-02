@@ -5,13 +5,9 @@
   const intro = link.closest('.launch');
   const session = document.querySelector('#session');
   const viewport = document.querySelector('#viewport');
-  const expand = document.querySelector('#expandGuest');
-  expand.hidden = !document.fullscreenEnabled;
-  expand.onclick = async () => {
-    try { await viewport.requestFullscreen(); }
-    catch { expand.hidden = true; }
-  };
   function closeGame() {
+    playScreen.exit();
+    viewport.classList.remove('loading');
     viewport.replaceChildren();
     session.hidden = true;
     intro.hidden = false;
@@ -27,6 +23,10 @@
     frame.allow = 'fullscreen; gamepad';
     frame.referrerPolicy = 'strict-origin';
     frame.sandbox = 'allow-scripts allow-same-origin allow-pointer-lock allow-orientation-lock';
+    viewport.classList.add('loading');
+    frame.onload = () => {
+      if (frame.parentElement === viewport) viewport.classList.remove('loading');
+    };
     frame.src = link.href;
     intro.hidden = true;
     session.hidden = false;

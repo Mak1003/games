@@ -19,6 +19,7 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
   let restoring=valid(initial) && !!saved(initial);
   const codeInput=el('roomCode'), note=el('roomNote');
   let activity=Date.now(), pulseAt=0, peer='';
+  let pendingRead;
   let active=false, room=null, token, timer, sending=false, polling=false;
   let generation=0, offline=false, failures=0, lastChat, confirmation, confirmTimer, muted=false, reportId;
   const turn=()=>room?.joined && !room.done && !room.closed && (room.party?.turn??room.strategy?.turn??room.moves.length%2)===room.seat;
@@ -76,6 +77,7 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
   }
   function setActive(value) {
     generation++;
+    pendingRead?.abort();
     clearTimeout(timer);
     cancelConfirm();
     if (!value && restoring) {
@@ -241,8 +243,17 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
     failures=0;
     render();
   }
+  function disconnected() {
+    clearTimeout(timer);
+    pendingRead?.abort();
+    if (room?.closed || !(room || restoring)) return;
+    offline=true;
+    if (room) render();
+    note.textContent='You’re offline. Keep this tab open to reconnect automatically.';
+  }
   function schedule() {
     clearTimeout(timer);
+    if (!navigator.onLine) return disconnected();
     if (document.hidden) return;
     if (restoring) {
       timer=setTimeout(resume,Math.min(15000,1000*2**failures));
@@ -263,8 +274,19 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
   async function request(action,extra={}) {
     const sync=action==='sync', resumeSeat=action==='resume';
     if (sending || (sync && (polling || !room || room.closed))) return;
+    if (!navigator.onLine) {
+      if (room || restoring) disconnected();
+      else note.textContent='You’re offline. Connect before joining a game.';
+      return;
+    }
     const submitted=action==='chat' && extra.text!=null ? draft.value : null;
     const ticket=++generation;
+    // Supersede stale reads only. Never replay a move, message or other write
+    // after a lost response. The next sync reconciles the authoritative state.
+    pendingRead?.abort();
+    const controller=new AbortController();
+    pendingRead=sync || resumeSeat ? controller : null;
+    const deadline=setTimeout(()=>controller.abort(),12000);
     clearTimeout(timer);
     polling=sync;
     sending=!sync;
@@ -273,11 +295,11 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
     try {
       const response=await fetch('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({game,token,action:resumeSeat?'sync':action,code:room?.code,revision:room?.revision,round:room?.round,
-          pulse:Date.now()-pulseAt>=15000,...extra}),signal:AbortSignal.timeout(12000)});
+          pulse:Date.now()-pulseAt>=15000,...extra}),signal:controller.signal});
       const data=await response.json();
       if (ticket!==generation) return;
       if (!response.ok) {
-        if (response.status>=500 || (resumeSeat && response.status===429)) throw Error('Disconnected');
+        if (response.status>=500 || ((sync || resumeSeat) && response.status===429)) throw Error('Disconnected');
         if (resumeSeat) {
           restoring=false;
           if ([403,404].includes(response.status)) {
@@ -314,6 +336,8 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
         note.textContent='Connection lost. Keep this tab open to retry.';
       } else note.textContent='Couldn’t connect. Check your network and try again.';
     } finally {
+      clearTimeout(deadline);
+      if (pendingRead===controller) pendingRead=null;
       if (ticket===generation) {
         sending=polling=false;
         busy(restoring);
@@ -423,6 +447,7 @@ export function rooms({restart,colourPreference,apply,finish,toast}) {
   window.addEventListener('hashchange',()=>{
     if (location.hash.startsWith('#room=')) location.reload();
   });
+  window.addEventListener('offline',disconnected);
   window.addEventListener('online',refresh);
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh();});
   if(initial) {
