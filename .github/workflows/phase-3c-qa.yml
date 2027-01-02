@@ -1,0 +1,21 @@
+name: Phase 3C isolated checks
+on:
+  push:
+    branches: [phase-3c-qa]
+permissions:
+  contents: read
+jobs:
+  accounts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bash -n ops/production/install.sh && node tests/players.mjs && node tests/selfhost.mjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: CHROMIUM_PATH=/usr/bin/google-chrome node tests/player-ui.mjs

@@ -44,7 +44,7 @@ try{
     await act(p,'form[data-action=register] button');
     await p.waitForSelector('.pm-stats');
     await menu(p,'settings');
-    await act(p,'.pm-opt input');
+    await act(p,'.pm-opt input[name=listed]');
     await act(p,'form[data-action=profile] button');
     await p.waitForSelector('.pm-stats');
     assert.ok(await p.evaluate(()=>document.querySelector('#modal').scrollWidth<=document.querySelector('#modal').clientWidth));

@@ -39,6 +39,9 @@ try {
     copy.exec('PRAGMA secure_delete=ON');
     if (copy.prepare("SELECT 1 FROM snapshots WHERE json_type(body,'$.expires') IS NOT 'integer' LIMIT 1").get())
       throw Error('Invalid room expiry. Backup rejected.');
+    // Recovered accounts must sign in again. Never revive old session cookies or invitations.
+    if (name==='playingmonkey-prod' && copy.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='sessions'").get())
+      copy.exec('DELETE FROM sessions; DELETE FROM invites;');
     copy.prepare("DELETE FROM snapshots WHERE json_extract(body,'$.expires') <= ?").run(Date.now());
   } finally { copy.close(); }
 
@@ -47,6 +50,7 @@ try {
   try {
     if (check.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok')
       throw Error('SQLite integrity check failed.');
+    if (check.prepare('PRAGMA foreign_key_check').get()) throw Error('Broken account references in backup.');
     check.prepare('SELECT key,body FROM snapshots LIMIT 1').get();
   } finally { check.close(); }
   chmodSync(file, 0o600);

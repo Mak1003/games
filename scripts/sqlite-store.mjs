@@ -7,10 +7,10 @@ import {DatabaseSync} from 'node:sqlite';
 import {playerStore} from './players.mjs';
 
 export function sqliteStore({players=false,temporary=false,production=false}={}) {
-  if (production && (players || temporary)) throw Error('Guest rooms only in production.');
+  if (production && temporary) throw Error('Production requires persistent storage.');
   const dir = join(homedir(), '.local', 'state', production?'playingmonkey-prod':'playingmonkey');
   if(!temporary)mkdirSync(dir, {recursive:true, mode:0o700});
-  const db = new DatabaseSync(temporary?':memory:':join(dir,players?'pilot.sqlite':'rooms.sqlite'));
+  const db = new DatabaseSync(temporary?':memory:':join(dir,players&&!production?'pilot.sqlite':'rooms.sqlite'));
   db.exec(`
     PRAGMA busy_timeout=3000;
     PRAGMA secure_delete=ON;
