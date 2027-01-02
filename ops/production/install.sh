@@ -16,11 +16,19 @@ monitor=playingmonkey-monitor.timer
 action=${1:-install}
 url=http://127.0.0.1:8181
 probe() { curl -sS --noproxy '*' --max-time 4 -H 'Host: playingmonkey.in' "$@"; }
+players_ready() {
+  if grep -q 'src="/players.js"' "$base/current/site/index.html"; then
+    [[ "$(probe -o /dev/null -w '%{http_code}' -H 'Origin: https://playingmonkey.in' -H 'Content-Type: application/json' -d '{"action":"session"}' "$url/api/players")" == 200 ]]
+  else
+    # Earlier releases have no player API.
+    [[ "$(probe -o /dev/null -w '%{http_code}' "$url/api/players")" == 404 ]]
+  fi
+}
 healthy() {
   ctl is-active --quiet "$app" &&
     probe -f "$url/" | cmp -s - "$base/current/site/index.html" &&
     [[ "$(probe -o /dev/null -w '%{http_code}' -H 'Origin: https://playingmonkey.in' -H 'Content-Type: application/json' -d '{}' "$url/api/rooms")" == 400 ]] &&
-    [[ "$(probe -o /dev/null -w '%{http_code}' "$url/api/players")" == 404 ]]
+    players_ready
 }
 status() {
   healthy || die 'Origin check failed. Inspect journalctl --user -u playingmonkey-prod -n 25.'
@@ -29,6 +37,9 @@ status() {
     ctl is-enabled --quiet "$monitor" && ctl is-active --quiet "$monitor" || die 'Check the local monitoring timer.'
   fi
   echo "Release $(basename "$(readlink -f "$base/current")")"
+  if grep -q 'src="/players.js"' "$base/current/site/index.html"; then
+    echo 'Player hub and account API enabled.'
+  fi
   echo 'Origin and guest rooms OK on 127.0.0.1:8181. Automatic startup and backup timer enabled.'
   ctl list-timers "$timer" "$monitor" --no-pager
 }
@@ -86,7 +97,7 @@ if [[ "$action" == install ]]; then
   stage=$(mktemp -d "$base/stage.XXXXXXXX")
   trap 'rm -rf -- "$stage"' EXIT
   git archive HEAD | tar -x -C "$stage"
-  (cd "$stage" && node tests/selfhost.mjs && bash ops/production/build.sh)
+  (cd "$stage" && node tests/players.mjs && node tests/selfhost.mjs && bash ops/production/build.sh)
   if [[ -d "$release" ]]; then
     diff -qr "$stage" "$release" >/dev/null || die 'Existing release differs. Inspect the release before switching.'
   else

@@ -29,6 +29,17 @@ const checks={
     assert.doesNotMatch(response.headers.get('cf-cache-status')||'',/HIT|STALE|REVALIDATED/i);
     assert.equal((await response.json()).error,'Use POST.');
   },
+  async players(){
+    const response=await fetch(origin+'/api/players',{method:'POST',redirect:'manual',
+      headers:{origin,'Content-Type':'application/json'},body:'{"action":"session"}',
+      signal:AbortSignal.timeout(15000)});
+    assert.equal(response.status,200);
+    assert.match(response.headers.get('cache-control')||'',/no-store/);
+    assert.doesNotMatch(response.headers.get('cf-cache-status')||'',/HIT|STALE|REVALIDATED/i);
+    assert.equal(response.headers.has('set-cookie'),false);
+    assert.deepEqual(await response.json(),{board:[]});
+    assert.match(await (await request('/')).text(),/src="\/players\.js"/);
+  },
   async health(){
     const health=await request('/healthz');
     assert.match(health.headers.get('cache-control')||'',/no-store/);

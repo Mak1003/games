@@ -53,6 +53,7 @@ const preview=netlify;
 const {SPONSOR_NAME:sponsor, SPONSOR_URL:landing}=preview ? {} : process.env;
 const domain=preview ? '' : SITE_URL;
 const origin=domain?new URL(domain).origin:'';
+const accounts=origin==='https://playingmonkey.in' && !preview && process.env.PLAYERS_ENABLED==='true';
 if(domain && (!origin.startsWith('https://')||origin!==domain.replace(/\/$/,'')))throw Error('Use the HTTPS origin without a path');
 // Only public identifiers are allowed. Never put account credentials into HTML.
 function identifier(key, pattern) {
@@ -109,6 +110,7 @@ function page(path,title,description,body,g,article){
   const player=scripts.length>0;
   const placement=path==='/' ? partner : '';
   const missing=path==='/404.html';
+  const hub=accounts && !missing;
   const indexable=!preview && !g?.replacement && !missing && path!=='/favorites/';
   write(missing?path:path+'index.html',`<!doctype html>
 <html lang="en"><head>
@@ -125,9 +127,9 @@ ${pub && indexable?`<meta name="google-adsense-account" content="${pub}">`:''}
 ${analytics && indexable?`<script defer src="/analytics.js" data-id="${analytics}"></script>`:''}
 <link rel="icon" href="/assets/playing-monkey.svg"><link rel="preload" as="font" href="/assets/dm-sans.woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/russo-one.woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">${css}${g?.duel?'<link rel="stylesheet" href="/classics/chat.css">':''}${g?.engine==='party'?'<link rel="stylesheet" href="/classics/party.css">':''}${player?'<link rel="stylesheet" href="/screen.css">':''}${modules.map(m=>`<link rel="modulepreload" href="/classics/${m}.js">`).join('')}
+<link rel="stylesheet" href="/style.css">${hub?'<link rel="stylesheet" href="/players.css">':''}${css}${g?.duel?'<link rel="stylesheet" href="/classics/chat.css">':''}${g?.engine==='party'?'<link rel="stylesheet" href="/classics/party.css">':''}${player?'<link rel="stylesheet" href="/screen.css">':''}${modules.map(m=>`<link rel="modulepreload" href="/classics/${m}.js">`).join('')}
 <script type="application/ld+json">${JSON.stringify(schema)}</script>
-${['catalog','app',...(player?['screen']:[]),...scripts].map(file=>`<script defer src="/${file}.js"></script>`).join('')}
+${['catalog','app',...(hub?['notices','players']:[]),...(player?['screen']:[]),...scripts].map(file=>`<script defer src="/${file}.js"></script>`).join('')}
 </head><body>
 <header><div class="shell top">${brand}<nav>${navigation.map(([link,icon,text])=>`<a href="${link}" ${link===path?'aria-current="page"':''}>${ico(icon,19)}${text}</a>`).join('')}</nav>
 <div class="tools"><label class="search">${ico('search')}<input type="search" id="search" placeholder="Search games..." aria-label="Search games" maxlength="70" autocomplete="off"><kbd>/</kbd></label><button id="searchBtn" aria-label="Search games">${ico('search')}</button><button id="sound" aria-label="Mute sound">${ico('sound',22)}</button><button id="profile" aria-label="Player stats"><img width="40" height="40" src="/assets/avatar.webp" alt=""></button></div>
@@ -303,6 +305,7 @@ ${gameGuide(g)}<h2>Game credits</h2>${g.group?puzzleCredit:credit(g)}</div></div
 }
 publishGuides(page);
 page('/about/','About PlayingMonkey','Learn about our games, daily challenges, credits and licenses.',`<article class="game copy"><h1>About PlayingMonkey</h1><p><strong>Less work. More monkey business.</strong></p><p>Choose from ${library.length} free games with no account or download. Try a quick arcade run, share a challenge or take your time with a puzzle.</p>
+${accounts?'<h2>Play with friends</h2><p>Open the monkey icon to create an optional profile. Add a friend by their exact nickname, then create a private room and choose Invite friends. You can also keep playing as a guest. <a href="/privacy/#accounts">How accounts work</a></p>':''}
 <h2>Inside the arcade</h2><p>PlayingMonkey is an independent browser arcade operated from India. We built 12 arcade games, including Shadow Dash and Gem Rush, and 30 solo mini games. Sky Hop has two ways to play, a horizontal run and a vertical climb. The multiplayer tables and the portable puzzle collection have separate credits below.</p>
 <h2 id="editorial">How we write our game guides</h2><p>Our <a href="/guides/">guides</a> describe the rules in the versions you can play here. We use positions you can reason through before revealing an answer. Practice examples are illustrative. The screenshots of Ludo, Shadow Dash and Gem Rush come from the games on this site.</p>
 <p>The arcade target tables come from the same level settings as the games. The Shadow Dash guide explains timing from automated runs, so you can compare it with your own results. Strategies are suggestions. If a rule or position looks wrong, <a href="/contact/">send a correction</a> with the game, mode, level and move that led to it. Leave out private room codes.</p>
@@ -311,7 +314,7 @@ page('/about/','About PlayingMonkey','Learn about our games, daily challenges, c
 <h2 id="partners-info">Games from other hosts</h2><p>GameMonetize provides Splash Rivals, Bean Party Obby, Crash Courier, Iron Tank 3D, Drunk Basket and Rumble Trail through its <a href="https://gamemonetize.com/publishers">publisher service</a>. Max Bittker hosts Sandspiel. OpenFront opens on its own site. These games use separate servers and may have their own ads and data policies. <a href="/privacy/#game-hosts">How game hosts use data</a></p>
 <h2>34 portable puzzles</h2>${puzzleCredit}
 <h2>Typefaces</h2><p><a href="/assets/dm-sans-LICENSE.txt">DM Sans</a> · <a href="/assets/russo-one-LICENSE.txt">Russo One</a></p></article>`);
-informationPages(page,{email, advertising, sponsor, analytics,preview,tunnel:origin==='https://playingmonkey.in'});
+informationPages(page,{email, advertising, sponsor, analytics,preview,accounts,tunnel:origin==='https://playingmonkey.in'});
 // Include Netlify headers in the publish directory for both Git and manual deploys.
 write('/_headers',`/*
   X-Content-Type-Options: nosniff

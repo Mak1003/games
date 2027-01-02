@@ -12,7 +12,7 @@ cd ~/playingmonkey-production
 bash ops/production/install.sh install
 ```
 
-The installer tests an isolated copy, builds the committed release for https://playingmonkey.in and enables a user service and backup timer. It doesn't open a public route. The service loads the static site into memory and accepts guest room requests at /api/rooms. The pilot account API and site ads are disabled. The production build sets the public GA4 measurement ID in build.sh. Google Analytics loads only after opt-in. Visitors can withdraw consent at /privacy/#analytics, and Global Privacy Control blocks collection. Keep private credentials outside the checkout and site directory.
+The installer tests an isolated copy, builds the committed release for https://playingmonkey.in and enables a user service and backup timer. It doesn't open a public route. The service loads the static site into memory and accepts guest and signed-in room requests at /api/rooms. Phase 3C enables /api/players. Ads stay disabled. The production build sets the public GA4 measurement ID in build.sh. Google Analytics loads only after opt-in. Visitors can withdraw consent at /privacy/#analytics, and Global Privacy Control blocks collection. Keep private credentials outside the checkout and site directory.
 
 Run these checks after reboot. The Host header is required.
 
@@ -33,9 +33,9 @@ cd ~/playingmonkey-production
 git pull --ff-only && bash ops/production/install.sh install
 ```
 
-The installer switches releases under ~/.local/share/playingmonkey-prod and checks the service and backup. It tries to return to the last code if a new release fails. For a manual code rollback after a successful update, run `bash ops/production/install.sh rollback`. Both releases use the same guest database. After launch, deploying a release restarts the public service.
+The installer switches releases under ~/.local/share/playingmonkey-prod and checks the service and backup. It tries to return to the last code if a new release fails. For a manual code rollback after a successful update, run `bash ops/production/install.sh rollback`. Both releases use the same production database. After launch, deploying a release restarts the public service.
 
-Guest state lives in ~/.local/state/playingmonkey-prod. The database is separate from the private rooms and player pilot. Review unexpired abuse reports privately using `node scripts/reports.mjs --production`. The half-hourly job verifies SQLite copies in ~/.local/state/playingmonkey-prod-backups and removes copies aged three hours or more on the next run. They share the virtual disk and cannot protect against losing that disk.
+Room and account data live in ~/.local/state/playingmonkey-prod. The database is separate from the private rooms and player pilot. Review unexpired abuse reports privately using `node scripts/reports.mjs --production`. The half-hourly job verifies SQLite copies in ~/.local/state/playingmonkey-prod-backups and removes copies aged three hours or more on the next run. They share the virtual disk and cannot protect against losing that disk.
 
 For a real recovery, stop public access first. Stop the backup timer, backup service and origin. Check the timestamp of the chosen backup and its SQLite integrity. Move the current database and any matching journal, WAL and SHM files into a private recovery directory. Install the verified copy as rooms.sqlite with mode 600, start the origin, run the status checks after restarting the backup timer and confirm the recovered state before resuming traffic. Remove temporary copies securely within the retention period. To practice on disposable data use `node tests/selfhost.mjs`.
 
@@ -71,7 +71,7 @@ Check www redirects to the apex. On mobile data and a separate browser, join an 
 
 ## Phase 3A reliability
 
-All room data and backup files stay on the VM. There is no Google Drive integration, remote backup account or upload job. Local copies can help after database corruption but share the virtual disk's failure risk. Treat both the live database and backups as private. Never attach them to a GitHub issue.
+The room and account database and all backups stay on the VM. There is no Google Drive integration, remote backup account or upload job. Local copies can help after database corruption but share the virtual disk's failure risk. Treat both the live database and backups as private. Never attach them to a GitHub issue.
 
 After installing the server release, run these commands as the Ubuntu operator.
 
@@ -109,3 +109,18 @@ The production server precompresses eligible public HTML, JavaScript, CSS, SVG, 
 For a local regression run, use Node 24, Playwright and Chromium. Run `npm run build` and `npm test` in a development checkout. With `npm start` running in a separate terminal, run `npm run test:mobile` and `npm run test:browser`. The mobile suite uses a placeholder external frame. Run `npm run test:reconnect` separately for the disposable SQLite test. It simulates a phone losing its connection while a second player moves. Only a sync is sent when the connection returns. A closed or expired room cannot be restored.
 
 The normal server installer runs `node tests/selfhost.mjs` before switching releases. After installing, verify `node ops/production/monitor.mjs` and `node ops/production/edge-check.mjs`. If needed, the previous release is available with `bash ops/production/install.sh rollback`.
+
+## Phase 3C player accounts
+
+Installing this release on the connected VM makes registration available through the existing Cloudflare tunnel. Check the privacy notice and contact address before installing. Guest play stays available. Only the self-hosted build sets `PLAYERS_ENABLED=true` for https://playingmonkey.in. The local pilot and Netlify do not share production accounts.
+
+- The server adds account tables to `~/.local/state/playingmonkey-prod/rooms.sqlite`. Existing guest rooms keep their usual expiry. A secure, HTTP-only, same-site cookie identifies a signed-in browser for up to seven days. Passwords use salted scrypt hashes. No email collection or password recovery is provided for accounts.
+- Players can decline requests, remove friends and turn off new requests in Edit profile. The list holds up to 100 connections including pending requests. Invitations are for accepted friends and last up to 15 minutes. Room codes can be forwarded. Keep them private.
+- Open Edit profile to join the rankings. Only completed games between distinct signed-in accounts with no withdrawals count. The weekly list starts on Monday at 00:00 UTC. Browser scores and favorites remain on the device.
+- Keep /api/* uncached. The server uses the Cloudflare client address for one-minute limits. Shared networks share those limits. The app also limits simultaneous password checks to two. Review abuse reports privately, and never ask for passwords, session tokens, or copies of a player’s cookies.
+- The local backup job retains account data and match results, removes login sessions and invitations from the copy and verifies integrity. Sign in again after recovery. A restore can bring back accounts deleted since the snapshot. Review recent deletion requests before reopening access. Loss of the VM disk can still lose all accounts.
+- Rolling back to 3B hides the account features and leaves the added tables in place. That release does not enforce account ownership of seats or strip sessions from backups. If account access must be suspended, pause public traffic before rollback and review backups and stale sessions before bringing accounts back.
+
+The installer runs `node tests/players.mjs` and `node tests/selfhost.mjs` on disposable data before switching. For browser checks on a development machine with Node 24, Bash, Playwright and Chrome or Chromium installed, run `node tests/player-ui.mjs --production`. The browser routes requests to a disposable local copy. This never needs your credentials.
+
+After installation, run `node ops/production/monitor.mjs` and `node ops/production/edge-check.mjs`. Expect `OK players` with the new release. The older release has no player API, so use the active release’s checks if you roll back. Use two separate browser profiles to verify the invitation sound, match and rankings on your phone and desktop. Delete any test accounts via Edit profile.

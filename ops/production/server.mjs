@@ -33,7 +33,7 @@ function acceptsGzip(header='') {
 function collect(dir) {
   for (const entry of readdirSync('site'+dir,{withFileTypes:true})) {
     const path=dir+entry.name;
-    if (entry.name.startsWith('.') || ['/players.js','/players.css','/notices.js'].includes(path)) continue;
+    if (entry.name.startsWith('.')) continue;
     if (entry.isDirectory()) { collect(path+'/'); continue; }
     const type=types.get(extname(path));
     if (!entry.isFile() || !type) continue;
@@ -48,25 +48,32 @@ function collect(dir) {
 }
 collect('/');
 if (!assets.get('/robots.txt')?.body.includes('Sitemap: '+origin+'/sitemap.xml') ||
-    !assets.get('/')?.body.includes('rel="canonical" href="'+origin+'/"') || !assets.has('/404.html'))
+    !assets.get('/')?.body.includes('rel="canonical" href="'+origin+'/"') || !assets.has('/404.html') ||
+    !assets.get('/')?.body.includes('src="/players.js"') ||
+    !['/players.js','/notices.js','/players.css','/assets/monkey-call.mp3'].every(path=>assets.has(path)))
   throw Error('Build the playingmonkey.in release before starting the origin.');
-const store=sqliteStore({production:true});
-await expire(store);
-const cleanup=setInterval(()=>expire(store).catch(()=>console.error('Room cleanup failed.')),3600000);
+const store=sqliteStore({production:true,players:true});
+async function clean(){
+  store.accounts.cleanup();
+  await expire(store);
+}
+await clean();
+const cleanup=setInterval(()=>clean().catch(()=>console.error('Database cleanup failed.')),3600000);
 
-// Limit room traffic per address, including a smaller allowance for new rooms.
+// Bound requests per address and keep expensive authentication separate from gameplay.
 // The edge overwrites CF-Connecting-IP. Missing/invalid values share one bucket.
 const clients=new Map();
-function allow(ip,create=false) {
+const limits={requests:300,creates:20,auth:10,registrations:4,social:15};
+function allow(ip,kind='requests') {
   const key=isIP(ip)?ip:'local', now=Date.now();
   let bucket=clients.get(key);
-  if (!bucket) {
-    if (clients.size>=20000) return false;
-    bucket={start:now,requests:0,creates:0};
+  if (!bucket || now-bucket.start>=60000) {
+    if (!bucket && clients.size>=20000) return false;
+    bucket={start:now};
     clients.set(key,bucket);
   }
-  if (now-bucket.start>=60000) Object.assign(bucket,{start:now,requests:0,creates:0});
-  return create ? ++bucket.creates<=20 : ++bucket.requests<=300;
+  bucket[kind]=(bucket[kind]||0)+1;
+  return bucket[kind]<=limits[kind];
 }
 const sweep=setInterval(()=>{
   for (const [key,bucket] of clients) if (Date.now()-bucket.start>=60000) clients.delete(key);
@@ -99,13 +106,14 @@ async function serve(req,res) {
     return res.writeHead(ok?200:503,{'Content-Type':'text/plain; charset=utf-8'})
       .end(req.method==='HEAD'?undefined:ok?'playingmonkey-ok\n':'unavailable\n');
   }
-  if (path==='/api/rooms') {
+  const players=path==='/api/players';
+  if (players || path==='/api/rooms') {
     if (req.method!=='POST') return error(405,'Use POST.');
     if (req.headers.origin!==origin) return error(403,'Open PlayingMonkey to play.');
     if (req.headers['content-type']?.split(';')[0]!=='application/json') return error(415,'Use JSON.');
     const ip=req.headers['cf-connecting-ip'];
     if (!allow(ip)) return error(429,'Please wait a minute.');
-    const limit=1024;
+    const limit=players?2048:1024;
     if (+req.headers['content-length']>limit) return error(413,'Message too large.');
     const chunks=[];
     let size=0;
@@ -120,10 +128,22 @@ async function serve(req,res) {
     let data;
     try { data=JSON.parse(body.toString()); }
     catch { return error(400,'Invalid message.'); }
-    if (['create','find'].includes(data?.action) && !allow(ip,true))
+    if (players) {
+      if (['register','login','delete'].includes(data?.action) && !allow(ip,'auth'))
+        return error(429,'Too many attempts. Please wait a minute.');
+      if (data?.action==='register' && !allow(ip,'registrations'))
+        return error(429,'Too many registrations. Please wait a minute.');
+      if (['request','invite'].includes(data?.action) && !allow(ip,'social'))
+        return error(429,'Too many requests. Please wait a minute.');
+    } else if (['create','find'].includes(data?.action) && !allow(ip,'creates'))
       return error(429,'Too many new rooms. Please wait a minute.');
-    const request=new Request(origin+path,{method:'POST',headers:{origin,'content-type':'application/json'},body});
-    const result=await handleRoom(request,()=>store);
+    const request=new Request(origin+path,{method:'POST',headers:{
+      origin,'content-type':'application/json',cookie:req.headers.cookie||''
+    },body});
+    const result=players ? await store.accounts.api(request)
+      : await handleRoom(request,()=>store,store.accounts.identify(request)?.id);
+    const cookie=result.headers.get('set-cookie');
+    if (players && cookie) res.setHeader('Set-Cookie',cookie);
     return res.writeHead(result.status,{'Content-Type':'application/json'}).end(await result.text());
   }
   if (!read) return error(405,'Use GET or HEAD.');

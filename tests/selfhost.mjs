@@ -53,10 +53,67 @@ async function play(seat,action,extra={},status=200,ip='192.0.2.1'){
   assert.match(res.headers['cache-control'],/no-store/);
   return JSON.parse(res.body);
 }
+const cookies={};
+const password='Disposable local fixture';
+async function hub(who,action,fields={},status=200){
+  const res=await call('/api/players',status,{...json,cookie:cookies[who]||''},JSON.stringify({action,...fields}));
+  assert.match(res.headers['cache-control'],/no-store/);
+  assert.doesNotMatch(String(res.body),/"(salt|verifier|hash|accounts|token|password)":/);
+  const cookie=res.headers['set-cookie']?.[0];
+  if(cookie){
+    assert.match(cookie,/^__Host-pm_session=[a-f0-9]*; HttpOnly; Secure; Path=\/; SameSite=Strict; Max-Age=(604800|0)$/);
+    cookies[who]=cookie.split(';')[0];
+  }
+  return JSON.parse(res.body);
+}
+async function accounts(){
+  await call('/api/players',405);
+  await call('/api/players',403,{...json,origin:'https://other.example'},'{"action":"view"}');
+  await call('/api/players',413,json,'x'.repeat(2049));
+  await call('/api/players',415,{origin},'{}');
+  assert.deepEqual(await hub('guest','session'),{board:[]});
+  await hub('guest','profile',{id:1,avatar:2,listed:true},401);
+  for(const who of ['a','b']){
+    const view=await hub(who,'register',{name:'Player_'+who,password,avatar:2});
+    assert.equal(view.me.listed,0);
+    assert.ok(cookies[who]);
+  }
+  assert.notEqual(cookies.a,cookies.b);
+  await hub('a','request',{name:'Player_b'});
+  await hub('b','accept',{name:'Player_a'});
+  let match;
+  async function room(who,action,extra={},status=200){
+    const res=await call('/api/rooms',status,{...json,cookie:cookies[who]||''},
+      JSON.stringify({game:'four-in-a-row',action,token:who.repeat(48),code:match,...extra}));
+    assert.doesNotMatch(String(res.body),/"accounts":/);
+    return JSON.parse(res.body);
+  }
+  match=(await room('a','create')).code;
+  await hub('a','invite',{name:'Player_b',code:match});
+  assert.equal((await hub('b','inbox')).invites[0].code,match);
+  await room('c','sync',{token:'a'.repeat(48),account:1},409);
+  await room('b','join');
+  for(let ply=0;ply<7;ply++)await room( ply%2?'b':'a','move',{ply,move:ply%2});
+  assert.deepEqual((await hub('a','view')).stats,{wins:1,played:1});
+  assert.deepEqual((await hub('guest','view')).board,[]);
+  await hub('a','profile',{listed:true,avatar:3});
+  assert.equal((await hub('guest','view',{weekly:true})).board[0].name,'Player_a');
+  match=(await room('a','create')).code;
+  await hub('a','invite',{name:'Player_b',code:match});
+  const headers={...json,'cf-connecting-ip':'192.0.2.71'};
+  for(let i=0;i<11;i++)await call('/api/players',i===10?429:400,headers,'{"action":"login"}');
+}
 try {
   for (const path of ['site','scripts','server','ops','build.js','package.json'])
     cpSync(path,join(home,path),{recursive:true});
   execFileSync('bash',['ops/production/build.sh'],{cwd:home,env:{...env,NETLIFY:'true',ADSENSE_CLIENT:'invalid',GA4_ID:'G-UNEXPECTED'}});
+  // Upgrade a disposable guest-only database without dropping existing room data.
+  execFileSync(process.execPath,['--input-type=module','-e',`
+    import {sqliteStore} from './scripts/sqlite-store.mjs';
+    const db=sqliteStore({production:true});
+    await db.setJSON('ABCDEFGH23/0',{expires:Date.now()+3600000},{onlyIfNew:true});
+    db.close();
+  `],{cwd:home,env});
   await start();
   const root=await call('/');
   assert.equal(root.headers['x-content-type-options'],'nosniff');
@@ -82,7 +139,9 @@ try {
     assert.equal(url.origin,origin);
     const html=String((await call(url.pathname)).body);
     assert.ok(html.includes('rel="canonical" href="'+url.href+'"'),url.pathname);
-    assert.doesNotMatch(html,/noindex|googlesyndication|google-adsense-account|src="\/players\.js|googletagmanager\.com/);
+    assert.doesNotMatch(html,/noindex|googlesyndication|google-adsense-account|googletagmanager\.com/);
+    assert.match(html,/src="\/app\.js".*src="\/notices\.js".*src="\/players\.js"/);
+    assert.ok(html.includes('href="/players.css"'));
     const ids=Array.from(html.matchAll(/src="\/analytics\.js" data-id="([^"]+)"/g),m=>m[1]);
     assert.deepEqual(ids,['G-ZKR4T4NXBG'],url.pathname);
     assert.equal(html.includes('id="analyticsPrompt"'),url.pathname!=='/privacy/',url.pathname);
@@ -106,7 +165,9 @@ try {
     assert.deepEqual((await call(path,200,{'accept-encoding':'gzip;q=0, br'})).body,raw.body);
     console.log(path,raw.body.length,'bytes to',packed.body.length,'with gzip.');
   }
-  for (const path of ['/players.js','/api/players','/.env','/../package.json','/rooms.sqlite','/_headers','/ads.txt','/missing/'])
+  for (const path of ['/players.js','/players.css','/notices.js','/assets/monkey-call.mp3'])await call(path);
+  assert.match(String((await call('/privacy/')).body),/Optional player accounts/);
+  for (const path of ['/.env','/../package.json','/rooms.sqlite','/_headers','/ads.txt','/missing/'])
     assert.match(String((await call(path,404)).body),/Page not found/);
   await call('/api/rooms',405);
   await call('/api/rooms',403,{},'{}');
@@ -115,6 +176,7 @@ try {
   await call('/api/rooms',413,json,'a'.repeat(1025));
   await call('/api/rooms',413,json,['a'.repeat(1024),'a']);
   await call('/api/rooms',400,json,'{');
+  await accounts();
   code=(await play('a','create')).code;
   await play('b','join');
   await play('a','move',{move:'e2e4',ply:0});
@@ -122,6 +184,8 @@ try {
   await play('b','move',{move:'e7e5',ply:1});
   await stop();
   await start();
+  assert.equal((await hub('a','view')).me.name,'Player_a');
+  assert.equal((await hub('b','inbox')).invites.length,1);
   assert.deepEqual((await play('a','sync')).moves,['e2e4','e7e5']);
   await stop();
   const backups=state+'-backups';
@@ -138,10 +202,20 @@ try {
   renameSync(file,file+'.test');
   cpSync(backup,file);
   const db=new DatabaseSync(file);
-  db.prepare('INSERT INTO snapshots VALUES (?,?)').run('ABCDEFGH23/0','{"expires":1}');
+  assert.ok(db.prepare("SELECT 1 FROM snapshots WHERE key='ABCDEFGH23/0'").get());
+  db.prepare("UPDATE snapshots SET body=? WHERE key='ABCDEFGH23/0'").run('{"expires":1}');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM sessions').get().n,0);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM invites').get().n,0);
   db.close();
   await start();
   assert.deepEqual((await play('b','sync')).moves,['e2e4']);
+  await hub('a','inbox',{},401);
+  const restored=await hub('a','login',{name:'Player_a',password});
+  assert.equal(restored.stats.wins,1);
+  assert.equal(restored.friends[0].accepted,1);
+  await hub('a','delete',{password});
+  assert.deepEqual((await hub('guest','view')).board,[]);
+  console.log('Guest database upgrade, secure accounts, invitations, opt-in wins and recovery passed.');
   const check=new DatabaseSync(file,{readOnly:true});
   assert.equal(check.prepare("SELECT key FROM snapshots WHERE key='ABCDEFGH23/0'").get(),undefined);
   check.close();

@@ -1,4 +1,4 @@
-// Private, single-process SQLite pilot. Keep all identity lookups on the server.
+// Single-process SQLite account store. Keep all identity lookups on the server.
 import {createHash,randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 import catalog from '../site/catalog.js';
@@ -44,6 +44,10 @@ export function playerStore(db){
       match TEXT, player INTEGER REFERENCES players ON DELETE CASCADE,
       game TEXT, outcome TEXT, ended INTEGER, PRIMARY KEY(match,player)
     );
+    CREATE INDEX IF NOT EXISTS incoming_friends ON friends(recipient);
+    CREATE INDEX IF NOT EXISTS incoming_invites ON invites(recipient,expires);
+    CREATE INDEX IF NOT EXISTS room_invites ON invites(code);
+    CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
     CREATE INDEX IF NOT EXISTS player_history ON results(player,ended);
   `);
   const sql=q=>db.prepare(q);
@@ -53,7 +57,10 @@ export function playerStore(db){
   if(!sql('PRAGMA table_info(friends)').all().some(c=>c.name==='notice'))
     db.exec('ALTER TABLE friends ADD COLUMN notice TEXT');
   run('UPDATE friends SET notice=hex(randomblob(16)) WHERE notice IS NULL');
-  const cookieName=req=>'pm_session_'+(new URL(req.url).port||'local');
+  if(!sql('PRAGMA table_info(players)').all().some(c=>c.name==='requests'))
+    db.exec('ALTER TABLE players ADD COLUMN requests INTEGER NOT NULL DEFAULT 1');
+  const secure=req=>new URL(req.url).protocol==='https:';
+  const cookieName=req=>secure(req)?'__Host-pm_session':'pm_session_'+(new URL(req.url).port||'local');
   function identify(req){
     const cookie=(req.headers.get('cookie')||'').split(/;\s*/).find(c=>c.startsWith(cookieName(req)+'='));
     if(!cookie)return null;
@@ -99,7 +106,7 @@ export function playerStore(db){
     const board=sql(`SELECT p.name,p.avatar,count(*) AS wins FROM players p JOIN results r ON r.player=p.id
       WHERE listed=1 AND outcome='Win' AND ended>=? GROUP BY p.id ORDER BY wins DESC,p.name LIMIT 50`).all(weekly?monday:0);
     if(!id)return {board};
-    const me=get('SELECT name,avatar,listed FROM players WHERE id=?',id);
+    const me=get('SELECT name,avatar,listed,requests FROM players WHERE id=?',id);
     const stats=get("SELECT count(*) AS played,count(*) FILTER(WHERE outcome='Win') AS wins FROM results WHERE player=?",id);
     const history=sql('SELECT game,outcome,ended FROM results WHERE player=? ORDER BY ended DESC LIMIT 10').all(id).filter(r=>activeGames.has(r.game));
     return {me,stats,history,...social(id),board};
@@ -124,6 +131,12 @@ export function playerStore(db){
     const link=get('SELECT * FROM friends WHERE '+where,...pair);
     if(data.action==='request'){
       if(link)reject(409,'Already connected or waiting for a reply.');
+      if(!get('SELECT requests FROM players WHERE id=?',other).requests)
+        reject(403,'This player is not accepting requests.');
+      for(const player of [id,other]){
+        if(get('SELECT count(*) AS n FROM friends WHERE sender=? OR recipient=?',player,player).n>=100)
+          reject(409,'Friend list full. Pending requests count toward the limit of 100.');
+      }
       run('INSERT INTO friends(sender,recipient,notice) VALUES(?,?,hex(randomblob(16)))',id,other);
     }else if(data.action==='accept'){
       if(link?.recipient!==id || link.accepted)reject(403,'No incoming request.');
@@ -139,6 +152,8 @@ export function playerStore(db){
       if(!room || !activeGames.has(room.game) || room.closed || room.random || room.expires<=Date.now() ||
           !room.players.some(k=>k && room.accounts?.[k]===id) ||
           room.players.filter(Boolean).length===(room.party?.size??2))reject(409,'Create a private room with an open seat first.');
+      if(get('SELECT count(*) AS n FROM invites WHERE recipient=? AND expires>?',other,Date.now()).n>=50)
+        reject(409,'This player has too many open invitations.');
       run('INSERT OR IGNORE INTO invites VALUES(?,?,?,?,?)',id,other,data.code,room.game,Math.min(room.expires,Date.now()+15*60000));
     }else reject(400,'Unknown player action.');
   }
@@ -159,12 +174,13 @@ export function playerStore(db){
       const {action,name,password,avatar,weekly}=data;
       const session=identify(req);
       let id=session?.id;
-      const cookie=(token='')=>cookieName(req)+'='+token+'; HttpOnly; Path=/api; SameSite=Strict; Max-Age='+(token?604800:0);
+      const cookie=(token='')=>cookieName(req)+'='+token+'; HttpOnly; '+(secure(req)?'Secure; Path=/':'Path=/api')+'; SameSite=Strict; Max-Age='+(token?604800:0);
       if(action==='inbox'){
         if(!id)reject(401,'Sign in again to continue.');
         return reply({name:get('SELECT name FROM players WHERE id=?',id).name,...social(id)});
       }
-      if(action==='view')return reply(snapshot(id,weekly));
+      if(action==='session' && !id)return reply({board:[]});
+      if(action==='view' || action==='session')return reply(snapshot(id,weekly));
       if(action==='register'||action==='login'){
         if(id)reject(409,'Sign out first.');
         if(!validName(name))reject(400,'Start with a letter. Use 3–18 letters, digits or underscores.');
@@ -197,7 +213,9 @@ export function playerStore(db){
       }
       if(action==='profile'){
         if(!validAvatar(avatar)||typeof data.listed!=='boolean')reject(400,'Check your profile settings.');
-        run('UPDATE players SET avatar=?,listed=? WHERE id=?',avatar,Number(data.listed),id);
+        if(data.requests!==undefined && typeof data.requests!=='boolean')reject(400,'Check your friend settings.');
+        run('UPDATE players SET avatar=?,listed=?,requests=coalesce(?,requests) WHERE id=?',
+          avatar,Number(data.listed),data.requests===undefined?null:Number(data.requests),id);
       }else relationship(id,data);
       return reply(snapshot(id,weekly));
     }catch(error){

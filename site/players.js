@@ -1,4 +1,4 @@
-// Loaded only on the private player pilot. Guest stats stay in app.js.
+// Used by the production origin and the private pilot. Guest stats stay in app.js.
 (()=>{
   const profile=$('#profile'), modal=$('#modal'), body=$('#modalBody');
   const localStats=profile.onclick;
@@ -17,19 +17,20 @@
     if(!data.me){
       const create=page==='register';
       return `<h3>${create?'Create your player':'Welcome back'}</h3>
-        <p>Private server pilot. Use a nickname and a unique test password of at least 12 characters. There’s no password reset.</p>
-        <form data-action="${create?'register':'login'}">${nameField}${pass(create)}${create?avatars():''}
+        <p>Use a nickname without personal details and a unique password of 12–128 characters. Save it somewhere safe. There’s no password reset.</p>
+        <form method="post" data-action="${create?'register':'login'}">${nameField}${pass(create)}${create?avatars():''}
         <button class="pm-main">${create?'Create account':'Sign in'}</button></form>
         ${btn(create?'profile':'register',create?'Already registered? Sign in':'Create an account','','pm-link')}
-        <p>Guest play stays available. Sign in before joining a room. This server saves your profile, friends and results. Sessions last seven days.</p>`;
+        <p>Guest play stays available. Sign in before joining a room. This server saves your profile, friends and results. Sessions last up to seven days. <a href="/privacy/#accounts" target="_blank" rel="noopener">Account privacy</a></p>`;
     }
-    if(page==='settings')return `<h3>Player settings</h3><form data-action="profile">
+    if(page==='settings')return `<h3>Player settings</h3><form method="post" data-action="profile">
       ${avatars()}<label class="pm-opt"><input type="checkbox" name="listed" ${data.me.listed?'checked':''}>Show my name, avatar and wins on the leaderboard</label>
+      <label class="pm-opt"><input type="checkbox" name="requests" ${data.me.requests?'checked':''}>Allow new friend requests</label>
       <button class="pm-main">Save profile</button></form>
       <p>Signing out pauses access to your seat. Sign back in and refresh the match tab to resume.</p>
       <div class="pm-row">${btn('logout','Sign out')}${btn('deletePage','Delete account','','pm-danger')}</div>`;
     if(page==='deletePage')return `<h3>Delete your account?</h3><p>This permanently removes your profile, sessions, friendships and results. Room messages and reports keep their usual expiry. Browser saves stay here.</p>
-      <form data-action="delete">${pass(false)}<button class="pm-danger">Permanently delete</button>${btn('settings','Cancel')}</form>`;
+      <form method="post" data-action="delete">${pass(false)}<button class="pm-danger">Permanently delete</button>${btn('settings','Cancel')}</form>`;
     return `<div class="pm-stats"><div><b>${data.stats.played}</b>Played</div><div><b>${data.stats.wins}</b>Wins</div><div><b>${data.friends.filter(f=>f.accepted).length}</b>Friends</div></div>
       <div class="pm-row"><h3>Recent matches</h3>${btn('settings','Edit profile')}</div>
       ${data.history.map(r=>`<a class="pm-row" href="/games/${r.game}/"><span>${gameName(r.game)}<small>${new Date(r.ended).toLocaleDateString()}</small></span><b class="${r.outcome==='Win'?'pm-win':''}">${r.outcome}</b></a>`).join('')||'<p>Finish a match with signed-in players to see your results here. Games with withdrawals don’t count.</p>'}
@@ -37,7 +38,7 @@
   }
   function friends(){
     if(!data.me)return `<h3>Play with friends</h3><p>Sign in before creating a room to send invitations to your friends.</p>${btn('profile','Sign in','','pm-link')}`;
-    return `<h3>Add a friend</h3><form class="pm-add" data-action="request">${nameField.replace('username','off')}<button class="pm-main">Send request</button></form>
+    return `<h3>Add a friend</h3><form method="post" class="pm-add" data-action="request">${nameField.replace('username','off')}<button class="pm-main">Send request</button></form>
       <div id="pm-social">${socialList()}</div>`;
   }
   function socialList(){
@@ -169,7 +170,10 @@
     e.preventDefault();
     const fields=Object.fromEntries(new FormData(e.target));
     if('avatar' in fields)fields.avatar=Number(fields.avatar);
-    fields.listed=!!fields.listed;
+    if(e.target.dataset.action==='profile'){
+      fields.listed=!!fields.listed;
+      fields.requests=!!fields.requests;
+    }
     load(e.target.dataset.action,fields,e.target.dataset.action==='request'?'Request sent.':'');
   });
   body.addEventListener('click',e=>{
@@ -199,5 +203,5 @@
     $('#invite').append(invite);
   }
   badge();
-  load();
+  load('session');
 })();

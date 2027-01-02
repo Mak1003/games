@@ -1,14 +1,14 @@
 # PlayingMonkey
 
-[Set up the private production rehearsal for playingmonkey.in](ops/production/README.md)
+[Deploy and maintain the Ubuntu server for playingmonkey.in](ops/production/README.md)
 
-[Download the complete project](https://github.com/Mak1003/games/archive/refs/heads/phase-2c.zip) · [Browse game rules](site/catalog.js) · [Browser tests](tests/browser.cjs)
+[Download the complete project](https://github.com/Mak1003/games/archive/refs/heads/server/production.zip) · [Browse game rules](site/catalog.js) · [Browser tests](tests/browser.cjs)
 
 ![PlayingMonkey skyline and neon racing car](site/assets/hero.webp)
 
 PlayingMonkey is a browser arcade with **98 listed games**. The checked-in `site/` directory includes the HTML, artwork, fonts, game code and WebAssembly files. The catalog and covers are local. Eight games connect to external hosts only after launch. It uses browser storage for favorites and arcade progress.
 
-Ubuntu is the primary deployment target. Netlify is for testing only. The Phase 2C player pilot remains private over SSH. Browser saves and analytics choices belong to each web address. Players start fresh on the new address and need new invitations for multiplayer rooms. The internal `pixelrush` storage keys remain unchanged.
+Ubuntu is the primary deployment target. Netlify is for testing only. The self-hosted Phase 3C release includes optional player accounts. The Phase 2C pilot stays separate over SSH. Browser saves and analytics choices belong to each web address. Players start fresh on the new address and need new invitations for multiplayer rooms. The internal `pixelrush` storage keys remain unchanged.
 
 ## Play locally
 
@@ -45,7 +45,7 @@ Run `npm run build` and `npm test`. Commit the generated pages with their source
 
 ## Phase 2C private player pilot
 
-Use Node 24. Run `npm run pilot` for an in-memory server, or use the SSH command below for a separate persistent Ubuntu test. The normal site and the Netlify functions keep their existing guest-only behavior. The pilot binds to loopback, requires a matching browser origin and uses an HTTP-only session cookie. Only use it on your own machine or through SSH. Cookies on a hostname can reach other ports on that hostname. Use a dedicated browser profile and throwaway credentials.
+Use Node 24. Run `npm run pilot` for an in-memory server, or use the SSH command below for a separate persistent Ubuntu test. Default local builds and Netlify functions keep their existing guest-only behavior. The pilot binds to loopback, requires a matching browser origin and uses an HTTP-only session cookie. Only use it on your own machine or through SSH. Cookies on a hostname can reach other ports on that hostname. Use a dedicated browser profile and throwaway credentials.
 
 ### Try on the Ubuntu VM
 
@@ -69,7 +69,7 @@ A short original monkey call plays when sound is enabled and the browser has all
 
 The VM pilot uses `~/.local/state/playingmonkey/pilot.sqlite`, separate from the running Phase 2B server and its backups. It stores nicknames, salted scrypt password verifiers, selected avatars, hashed seven-day sessions, friend links, invites, results and private pilot rooms. Delete a profile from **Edit profile** with its password. Room snapshots retain numeric seat references until normal cleanup. Reports retain their seven-day expiry. There is no email or password recovery. The existing backup timer only covers Phase 2B.
 
-Run `npm run test:players` with Node 24 for isolated registration, session, access, restart, match, ranking and deletion checks. Run `npm run test:player-ui` with Playwright and Chromium for a desktop and mobile-sized match. Before public release, select shared account storage and HTTPS session settings, plan recovery, moderation and abuse controls, review the privacy notice, and verify backups and physical devices. The pilot does not detect collusion or multiple accounts held by one person.
+Run `npm run test:players` with Node 24 for isolated registration, session, access, restart, match, ranking and deletion checks. Run `npm run test:player-ui` with Playwright and Chromium for a desktop and mobile-sized match. For the release build, run `node tests/player-ui.mjs --production` on Linux. This uses a temporary database and intercepts HTTPS requests locally. See [Phase 3C operations](ops/production/README.md#phase-3c-player-accounts) for the public account settings, backup and rollback behavior. Rankings cannot detect collusion or multiple accounts held by one person.
 
 ## Phase 2B online play
 

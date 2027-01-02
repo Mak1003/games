@@ -1,16 +1,59 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {spawn} from 'node:child_process';
-import {existsSync} from 'node:fs';
+import {spawn,execFileSync} from 'node:child_process';
+import {existsSync,cpSync,mkdtempSync,rmSync} from 'node:fs';
+import {join as joinPath} from 'node:path';
+import {tmpdir} from 'node:os';
+import http from 'node:http';
 
-const server=spawn(process.execPath,['scripts/local.mjs','--players'],{
-  env:{...process.env,PORT:'0'},stdio:['ignore','pipe','inherit']});
-let browser;
+// In release mode browser DNS is disabled and all requests use this loopback
+// adapter. Chrome still enforces HTTPS cookie policy on the production origin.
+const release=process.argv.includes('--production');
+const origin='https://playingmonkey.in';
+const home=mkdtempSync(joinPath(tmpdir(),'pm-hub-'));
+async function intercept(route,port){
+  const request=route.request(),url=new URL(request.url());
+  if(url.origin!==origin)return route.abort();
+  const {origin:from,cookie,'content-type':type}=await request.allHeaders();
+  const headers={host:url.host};
+  if(from)headers.origin=from;
+  if(cookie)headers.cookie=cookie;
+  if(type)headers['content-type']=type;
+  const response=await new Promise((resolve,reject)=>{
+    const req=http.request({hostname:'127.0.0.1',port,method:request.method(),path:url.pathname+url.search,headers},res=>{
+      const parts=[];
+      res.on('data',chunk=>parts.push(chunk));
+      res.on('error',reject);
+      res.on('end',()=>{
+        const headers={...res.headers};
+        delete headers.connection;
+        delete headers['keep-alive'];
+        delete headers['transfer-encoding'];
+        if(headers['set-cookie'])headers['set-cookie']=headers['set-cookie'][0];
+        resolve({status:res.statusCode,headers,body:Buffer.concat(parts)});
+      });
+    });
+    req.on('error',reject);
+    req.end(request.postDataBuffer());
+  });
+  await route.fulfill(response);
+}
+
+let browser,server;
 try{
+  const env={HOME:home,PATH:process.env.PATH,PORT:'0'};
+  if(release){
+    for(const path of ['site','scripts','server','ops','build.js','package.json'])
+      cpSync(path,joinPath(home,path),{recursive:true});
+    execFileSync('bash',['ops/production/build.sh'],{cwd:home,env});
+  }
+  server=spawn(process.execPath,release?['ops/production/server.mjs']:['scripts/local.mjs','--players'],{
+    cwd:release?home:process.cwd(),env,stdio:['ignore','pipe','inherit']});
   const [line]=await once(server.stdout,'data',{signal:AbortSignal.timeout(15000)});
-  const base=String(line).match(/http:\/\/127\.0\.0\.1:\d+/)[0];
-  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined)});
+  const port=Number(String(line).match(/127\.0\.0\.1:(\d+)/)[1]);
+  const base=release?origin:'http://127.0.0.1:'+port;
+  browser=await chromium.launch({args:release?['--host-resolver-rules=MAP * ~NOTFOUND']:[],executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined)});
   const errors=[];
   const watch=p=>p.on('pageerror',e=>errors.push(e.message));
   const host=await browser.newPage({viewport:{width:1280,height:820}});
@@ -23,6 +66,7 @@ try{
   const menu=async(p,action)=>act(p,'.pm [data-do="'+action+'"]');
   for(const p of [host,guest]){
     watch(p);
+    if(release)await p.context().route('**/*',route=>intercept(route,port));
     await p.addInitScript(()=>{
       window.calls=0;
       const original=AudioBufferSourceNode.prototype.start;
@@ -32,6 +76,7 @@ try{
       };
     });
     await p.goto(base+'/games/four-in-a-row/');
+    if(release)await act(p,'#analyticsNo');
     await act(p,'#profile');
     await menu(p,'local');
     await p.getByText('Saved in this browser').waitFor();
@@ -43,8 +88,13 @@ try{
     await act(p,'.pm [value="2"]');
     await act(p,'form[data-action=register] button');
     await p.waitForSelector('.pm-stats');
+    if(release){
+      const cookie=(await p.context().cookies()).find(c=>c.name==='__Host-pm_session');
+      assert.ok(cookie?.httpOnly && cookie.secure && cookie.sameSite==='Strict' && cookie.path==='/');
+      assert.equal(await p.evaluate(()=>document.cookie.includes('pm_session')),false);
+    }
     await menu(p,'settings');
-    await act(p,'.pm-opt input');
+    await act(p,'.pm-opt input[name=listed]');
     await act(p,'form[data-action=profile] button');
     await p.waitForSelector('.pm-stats');
     assert.ok(await p.evaluate(()=>document.querySelector('#modal').scrollWidth<=document.querySelector('#modal').clientWidth));
@@ -125,5 +175,10 @@ try{
   console.log('Desktop and touch players registered, connected, opened an invitation, played a full match and checked both rankings.');
 }finally{
   await browser?.close();
-  server.kill();
+  if(server && server.exitCode===null){
+    const done=once(server,'exit');
+    server.kill();
+    await done;
+  }
+  rmSync(home,{recursive:true,force:true});
 }

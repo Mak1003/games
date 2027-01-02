@@ -48,6 +48,10 @@ try{
   assert.equal((await player('a','register',register)).me.listed,0);
   await player('b','register',{...register,name:'TIGER'},409);
   await player('b','register',{...register,name:'Peach'});
+  await player('b','profile',{avatar:1,listed:false,requests:false});
+  await player('a','request',{name:'Peach'},403);
+  assert.equal((await player('b','view')).me.requests,0);
+  await player('b','profile',{avatar:1,listed:false,requests:true});
   await player('a','request',{name:'Peach'});
   const inbox=await player('b','inbox');
   assert.deepEqual(Object.keys(inbox).sort(),['friends','invites','name']);
