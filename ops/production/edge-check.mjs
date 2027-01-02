@@ -45,7 +45,7 @@ const checks={
     assert.match(response.headers.get('cache-control')||'',/no-store/);
     assert.doesNotMatch(response.headers.get('cf-cache-status')||'',/HIT|STALE|REVALIDATED/i);
     assert.equal(response.headers.has('set-cookie'),false);
-    assert.deepEqual(await response.json(),{board:[]});
+    assert.deepEqual(await response.json(),{board:[],googleEnabled:true});
     assert.match(await (await request('/')).text(),/src="\/players\.js"/);
   },
   async health(){

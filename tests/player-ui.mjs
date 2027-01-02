@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {spawn,execFileSync} from 'node:child_process';
-import {existsSync,cpSync,mkdtempSync,rmSync} from 'node:fs';
+import {writeFileSync,existsSync,cpSync,mkdtempSync,rmSync} from 'node:fs';
 import {join as joinPath} from 'node:path';
 import {tmpdir} from 'node:os';
 import http from 'node:http';
@@ -40,15 +40,44 @@ async function intercept(route,port){
   await route.fulfill(response);
 }
 
-let browser,server;
+// Use an ephemeral issuer only in the disposable child. Production has no
+// key override or test authentication endpoint.
+let browser,server,fixture;
+const preload=[];
+let sdkLoads=0;
+async function browserRoute(route,port){
+  if(route.request().url()!=='https://accounts.google.com/gsi/client')return intercept(route,port);
+  sdkLoads++;
+  return route.fulfill({contentType:'application/javascript',body:`
+    let config;
+    window.google={accounts:{id:{
+      initialize(options){config=options;},
+      renderButton(container,options){
+        const button=document.createElement('button');
+        button.id='fixture-google';
+        button.textContent='Choose test account';
+        button.style.width=options.width+'px';
+        button.onclick=async()=>config.callback({credential:await window.testSign(config.client_id,config.nonce)});
+        container.append(button);
+      }
+    }}};
+  `});
+}
 try{
   const env={HOME:home,PATH:process.env.PATH,PORT:'0'};
   if(release){
+    fixture=await import('./google-fixture.mjs');
+    const mock=`globalThis.fetch=async url=>{
+      if(String(url)!=='https://www.googleapis.com/oauth2/v3/certs')throw Error('External test request');
+      return Response.json({keys:[${JSON.stringify(fixture.jwk)}]});
+    }`;
+    preload.push('--import','data:text/javascript,'+encodeURIComponent(mock));
     for(const path of ['site','scripts','server','ops','build.js','package.json'])
       cpSync(path,joinPath(home,path),{recursive:true});
+    writeFileSync(joinPath(home,'ops/production/google-client-id'),fixture.clientId);
     execFileSync('bash',['ops/production/build.sh'],{cwd:home,env});
   }
-  server=spawn(process.execPath,release?['ops/production/server.mjs']:['scripts/local.mjs','--players'],{
+  server=spawn(process.execPath,release?[...preload,'ops/production/server.mjs']:['scripts/local.mjs','--players'],{
     cwd:release?home:process.cwd(),env,stdio:['ignore','pipe','inherit']});
   const [line]=await once(server.stdout,'data',{signal:AbortSignal.timeout(15000)});
   const port=Number(String(line).match(/127\.0\.0\.1:(\d+)/)[1]);
@@ -66,7 +95,13 @@ try{
   const menu=async(p,action)=>act(p,'.pm [data-do="'+action+'"]');
   for(const p of [host,guest]){
     watch(p);
-    if(release)await p.context().route('**/*',route=>intercept(route,port));
+    if(release){
+      await p.context().route('**/*',route=>browserRoute(route,port));
+      await p.exposeFunction('testSign',(client,nonce)=>{
+        assert.equal(client,fixture.clientId);
+        return fixture.token(nonce,{sub:p===host?'host-google':'guest-google',picture:'x'.repeat(1700)});
+      });
+    }
     await p.addInitScript(()=>{
       window.calls=0;
       const original=AudioBufferSourceNode.prototype.start;
@@ -82,16 +117,38 @@ try{
     await p.getByText('Saved in this browser').waitFor();
     await act(p,'#modal .close');
     await act(p,'#profile');
-    await menu(p,'register');
+    if(release && p===guest){
+      const before=sdkLoads;
+      await p.waitForSelector('[data-do=googleLogin]');
+      assert.equal(sdkLoads,before);
+      await menu(p,'googleLogin');
+      await act(p,'#fixture-google');
+      await p.waitForSelector('form[data-action=googleRegister]');
+    }else await menu(p,'register');
     await p.fill('.pm [name=name]',p===host?'Lime_One':'Player_Two');
-    await p.fill('.pm [name=password]','Test account in memory');
+    if(!release||p===host)await p.fill('.pm [name=password]','Test account in memory');
     await act(p,'.pm [value="2"]');
-    await act(p,'form[data-action=register] button');
+    await act(p,'.pm form .pm-main');
     await p.waitForSelector('.pm-stats');
     if(release){
       const cookie=(await p.context().cookies()).find(c=>c.name==='__Host-pm_session');
       assert.ok(cookie?.httpOnly && cookie.secure && cookie.sameSite==='Strict' && cookie.path==='/');
       assert.equal(await p.evaluate(()=>document.cookie.includes('pm_session')),false);
+    }
+    if(release && p===host){
+      await menu(p,'settings');
+      await menu(p,'googleLink');
+      await p.fill('.pm [name=password]','Test account in memory');
+      await act(p,'form[data-action=googleLink] .pm-main');
+      await act(p,'#fixture-google');
+      await p.getByText('Google account linked.').waitFor();
+    }
+    if(release){
+      await menu(p,'logout');
+      await menu(p,'googleLogin');
+      await act(p,'#fixture-google');
+      await p.waitForSelector('.pm-stats');
+      assert.equal(await p.innerText('.pm-cover h2'),p===host?'Lime_One':'Player_Two');
     }
     await menu(p,'settings');
     await act(p,'.pm-opt input[name=listed]');
@@ -169,6 +226,26 @@ try{
     await menu(p,'all');
     await p.waitForSelector('[data-do=all].pm-on');
     await p.getByText('1 win',{exact:true}).waitFor();
+  }
+  if(release){
+    assert.equal(sdkLoads,2);
+    await menu(host,'profile');
+    await menu(host,'settings');
+    await menu(host,'googleUnlink');
+    await host.fill('.pm [name=password]','Test account in memory');
+    await act(host,'form[data-action=googleUnlink] .pm-main');
+    await host.waitForSelector('.pm-stats');
+    await menu(host,'settings');
+    await host.waitForSelector('[data-do=googleLink]');
+    await guest.bringToFront();
+    await act(guest,'#profile');
+    await menu(guest,'settings');
+    await menu(guest,'deletePage');
+    await menu(guest,'verifyDelete');
+    await act(guest,'#fixture-google');
+    await menu(guest,'confirmGoogleDelete');
+    await guest.waitForSelector('form[data-action=login]');
+    console.log('Simulated Google registration, linking, repeat login, unlink and confirmed deletion passed.');
   }
   assert.deepEqual(errors,[]);
   console.log('Automatic popups, monkey audio, mute, reduced motion, draft preservation and duplicate suppression passed.');

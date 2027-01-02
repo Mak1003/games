@@ -89,3 +89,11 @@
 @media(prefers-reduced-motion:reduce){
   #pm-notice,#pm-notice *{animation:none}
 }
+
+.pm .pm-google-choice,.pm .pm-google-choice:hover{width:100%;margin:16px 0;background:#fff;color:#191923;border-radius:24px;font-weight:700}
+.pm .pm-google-choice:hover{background:#eef4ff}
+.pm-divider{display:flex;align-items:center;gap:12px;font-size:13px;color:#c5c4d4}
+.pm-divider::before,.pm-divider::after{content:"";height:1px;flex:1;background:#414352}
+.pm-google-box{text-align:center;padding:6px 0}
+#pm-google{display:flex;justify-content:center;min-height:44px;margin:18px auto 8px;font-size:14px}
+#pm-google iframe{color-scheme:light}

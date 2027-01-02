@@ -71,7 +71,10 @@ async function accounts(){
   await call('/api/players',403,{...json,origin:'https://other.example'},'{"action":"view"}');
   await call('/api/players',413,json,'x'.repeat(2049));
   await call('/api/players',415,{origin},'{}');
-  assert.deepEqual(await hub('guest','session'),{board:[]});
+  assert.deepEqual(await hub('guest','session'),{board:[],googleEnabled:true});
+  const challenge=await call('/api/players',200,json,JSON.stringify({action:'googleStart',purpose:'login'}));
+  assert.equal(JSON.parse(challenge.body).clientId,'868511046823-6kmghpbbfr8ne91tel9dtrm4sh8pn0pi.apps.googleusercontent.com');
+  assert.match(challenge.headers['set-cookie'][0],/^__Host-pm_google=.*; HttpOnly; Secure; Path=\/; SameSite=Strict; Max-Age=300$/);
   await hub('guest','profile',{id:1,avatar:2,listed:true},401);
   for(const who of ['a','b']){
     const view=await hub(who,'register',{name:'Player_'+who,password,avatar:2});

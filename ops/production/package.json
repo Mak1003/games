@@ -1,0 +1,7 @@
+{
+  "name": "playingmonkey-origin",
+  "private": true,
+  "dependencies": {
+    "jose": "6.3.2"
+  }
+}

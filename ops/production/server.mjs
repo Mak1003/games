@@ -5,6 +5,7 @@ import {readdirSync,readFileSync} from 'node:fs';
 import {extname} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
+import {configuredGoogle} from './google.mjs';
 import {sqliteStore} from '../../scripts/sqlite-store.mjs';
 import {handleRoom} from '../../server/rooms.mjs';
 import {expire} from '../../server/snapshots.mjs';
@@ -52,7 +53,7 @@ if (!assets.get('/robots.txt')?.body.includes('Sitemap: '+origin+'/sitemap.xml')
     !assets.get('/')?.body.includes('src="/players.js"') ||
     !['/players.js','/notices.js','/players.css','/assets/monkey-call.mp3'].every(path=>assets.has(path)))
   throw Error('Build the playingmonkey.in release before starting the origin.');
-const store=sqliteStore({production:true,players:true});
+const store=sqliteStore({production:true,players:true,google:configuredGoogle()});
 async function clean(){
   store.accounts.cleanup();
   await expire(store);
@@ -63,7 +64,7 @@ const cleanup=setInterval(()=>clean().catch(()=>console.error('Database cleanup 
 // Bound requests per address and keep expensive authentication separate from gameplay.
 // The edge overwrites CF-Connecting-IP. Missing/invalid values share one bucket.
 const clients=new Map();
-const limits={requests:300,creates:20,auth:10,registrations:4,social:15};
+const limits={requests:300,creates:20,auth:10,google:24,registrations:4,social:15};
 function allow(ip,kind='requests') {
   const key=isIP(ip)?ip:'local', now=Date.now();
   let bucket=clients.get(key);
@@ -113,7 +114,7 @@ async function serve(req,res) {
     if (req.headers['content-type']?.split(';')[0]!=='application/json') return error(415,'Use JSON.');
     const ip=req.headers['cf-connecting-ip'];
     if (!allow(ip)) return error(429,'Please wait a minute.');
-    const limit=players?2048:1024;
+    const limit=players?8192:1024;
     if (+req.headers['content-length']>limit) return error(413,'Message too large.');
     const chunks=[];
     let size=0;
@@ -127,11 +128,16 @@ async function serve(req,res) {
     const body=Buffer.concat(chunks);
     let data;
     try { data=JSON.parse(body.toString()); }
-    catch { return error(400,'Invalid message.'); }
+    catch { return size>2048 ? error(413,'Message too large.') : error(400,'Invalid message.'); }
     if (players) {
-      if (['register','login','delete'].includes(data?.action) && !allow(ip,'auth'))
+      if (size>2048 && data?.action!=='googleFinish') return error(413,'Message too large.');
+      if (['googleStart','googleFinish','googleDelete'].includes(data?.action) && !allow(ip,'google'))
+        return error(429,'Too many Google attempts. Please wait a minute.');
+      const passwordCheck=['register','login','delete','googleUnlink'].includes(data?.action) ||
+        (data?.action==='googleStart' && data.purpose==='link');
+      if (passwordCheck && !allow(ip,'auth'))
         return error(429,'Too many attempts. Please wait a minute.');
-      if (data?.action==='register' && !allow(ip,'registrations'))
+      if (['register','googleRegister'].includes(data?.action) && !allow(ip,'registrations'))
         return error(429,'Too many registrations. Please wait a minute.');
       if (['request','invite'].includes(data?.action) && !allow(ip,'social'))
         return error(429,'Too many requests. Please wait a minute.');

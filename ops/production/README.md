@@ -114,7 +114,7 @@ The normal server installer runs `node tests/selfhost.mjs` before switching rele
 
 Installing this release on the connected VM makes registration available through the existing Cloudflare tunnel. Check the privacy notice and contact address before installing. Guest play stays available. Only the self-hosted build sets `PLAYERS_ENABLED=true` for https://playingmonkey.in. The local pilot and Netlify do not share production accounts.
 
-- The server adds account tables to `~/.local/state/playingmonkey-prod/rooms.sqlite`. Existing guest rooms keep their usual expiry. A secure, HTTP-only, same-site cookie identifies a signed-in browser for up to seven days. Passwords use salted scrypt hashes. No email collection or password recovery is provided for accounts.
+- The server adds account tables to `~/.local/state/playingmonkey-prod/rooms.sqlite`. Existing guest rooms keep their usual expiry. A secure, HTTP-only, same-site cookie identifies a signed-in browser for up to seven days. Passwords use salted scrypt hashes. Password accounts do not require email or support password resets.
 - Players can decline requests, remove friends and turn off new requests in Edit profile. The list holds up to 100 connections including pending requests. Invitations are for accepted friends and last up to 15 minutes. Room codes can be forwarded. Keep them private.
 - Open Edit profile to join the rankings. Only completed games between distinct signed-in accounts with no withdrawals count. The weekly list starts on Monday at 00:00 UTC. Browser scores and favorites remain on the device.
 - Keep /api/* uncached. The server uses the Cloudflare client address for one-minute limits. Shared networks share those limits. The app also limits simultaneous password checks to two. Review abuse reports privately, and never ask for passwords, session tokens, or copies of a player’s cookies.
@@ -124,3 +124,17 @@ Installing this release on the connected VM makes registration available through
 The installer runs `node tests/players.mjs` and `node tests/selfhost.mjs` on disposable data before switching. For browser checks on a development machine with Node 24, Bash, Playwright and Chrome or Chromium installed, run `node tests/player-ui.mjs --production`. The browser routes requests to a disposable local copy. This never needs your credentials.
 
 After installation, run `node ops/production/monitor.mjs` and `node ops/production/edge-check.mjs`. Expect `OK players` with the new release. The older release has no player API, so use the active release’s checks if you roll back. Use two separate browser profiles to verify the invitation sound, match and rankings on your phone and desktop. Delete any test accounts via Edit profile.
+
+## Phase 3D.1 Google sign-in
+
+Guest play and password sign-in stay available. Google login is enabled only on the self-hosted origin. The public Web client ID lives in `ops/production/google-client-id`. Keep client secrets out of the repository and the VM. The installer uses npm to install the locked JOSE dependency in the staged release before running tests. The running server needs outbound HTTPS to www.googleapis.com for the signing keys.
+
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients) open the Web application that matches the public ID. Set the authorized JavaScript origin to `https://playingmonkey.in`. The button uses a popup and a JavaScript callback. No redirect URI is needed for this flow.
+2. Check your app name, support email, homepage, privacy and terms links in Branding. Check Audience and test with an eligible account. Use External and publish when ready for public users. Never request Gmail or Drive access for this sign-in.
+3. Follow the normal install procedure. Run `node ops/production/edge-check.mjs`. The players check confirms that the sign-in option is enabled. It cannot check the Cloud Console settings.
+4. For an existing player, sign in with the password, then choose **Edit profile → Link Google**. Confirm the password, select Google and sign out. Use **Use a Google account** and confirm that the same nickname, friends and results return. Unlink with the password in Edit profile. Unlinking signs out other sessions.
+5. A new Google user picks a nickname and avatar. No account is created until they confirm. Only one Google account can link to a given player and vice versa. A Google-only player needs access to Google to sign in or confirm deletion. Rolling back to Phase 3C hides this option until a compatible release is restored.
+
+Google's client loads only after the player selects it. The server verifies the signed identity, issuer, audience, timestamps and single-use nonce. It saves a hash of the Google subject ID in SQLite. Existing backups include these links. Sign-in challenges expire in five minutes and stay in memory. Keep /api/* uncached. Avoid logging request bodies or cookies.
+
+To run isolated tests on a development machine with Node 24, use `npm ci --prefix ops/production --ignore-scripts`, `node tests/google.mjs` and `node tests/selfhost.mjs`. With the root development dependencies and Chromium installed, `node tests/player-ui.mjs --production` also tests registration, account linking, unlinking and deletion with a simulated identity provider and disposable database.

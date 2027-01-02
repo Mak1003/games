@@ -20,12 +20,17 @@ function reply(body,status=200,cookie){
   return Response.json(body,{status,headers});
 }
 
-export function playerStore(db){
+export function playerStore(db,google=null){
   db.exec(`
     PRAGMA foreign_keys=ON;
     CREATE TABLE IF NOT EXISTS players(
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
       salt TEXT NOT NULL, verifier BLOB NOT NULL, avatar INTEGER NOT NULL, listed INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS google_links(
+      subject TEXT PRIMARY KEY,
+      player INTEGER NOT NULL UNIQUE REFERENCES players ON DELETE CASCADE,
+      google_only INTEGER NOT NULL CHECK(google_only IN (0,1))
     );
     CREATE TABLE IF NOT EXISTS sessions(
       hash TEXT PRIMARY KEY, player INTEGER REFERENCES players ON DELETE CASCADE, expires INTEGER NOT NULL
@@ -68,6 +73,7 @@ export function playerStore(db){
     return get('SELECT player AS id,hash FROM sessions WHERE hash=? AND expires>?',hash,Date.now());
   }
   function cleanup(){
+    google?.cleanup();
     run('DELETE FROM sessions WHERE expires<=?',Date.now());
     run('DELETE FROM invites WHERE expires<=?',Date.now());
   }
@@ -105,11 +111,14 @@ export function playerStore(db){
     const monday=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()-(now.getUTCDay()+6)%7);
     const board=sql(`SELECT p.name,p.avatar,count(*) AS wins FROM players p JOIN results r ON r.player=p.id
       WHERE listed=1 AND outcome='Win' AND ended>=? GROUP BY p.id ORDER BY wins DESC,p.name LIMIT 50`).all(weekly?monday:0);
-    if(!id)return {board};
+    if(!id)return google?{board,googleEnabled:true}:{board};
     const me=get('SELECT name,avatar,listed,requests FROM players WHERE id=?',id);
+    const link=get('SELECT google_only FROM google_links WHERE player=?',id);
+    me.googleLinked=!!link;
+    me.googleOnly=!!link?.google_only;
     const stats=get("SELECT count(*) AS played,count(*) FILTER(WHERE outcome='Win') AS wins FROM results WHERE player=?",id);
     const history=sql('SELECT game,outcome,ended FROM results WHERE player=? ORDER BY ended DESC LIMIT 10').all(id).filter(r=>activeGames.has(r.game));
-    return {me,stats,history,...social(id),board};
+    return {me,stats,history,...social(id),board,googleEnabled:!!google};
   }
   // Bound the CPU and memory used by sign-in attempts on this private VM.
   let active=0;
@@ -157,15 +166,21 @@ export function playerStore(db){
       run('INSERT OR IGNORE INTO invites VALUES(?,?,?,?,?)',id,other,data.code,room.game,Math.min(room.expires,Date.now()+15*60000));
     }else reject(400,'Unknown player action.');
   }
+  const googleLink=id=>get('SELECT subject,google_only FROM google_links WHERE player=?',id);
+  async function checkPassword(req,session,password){
+    const row=get('SELECT salt,verifier FROM players WHERE id=?',session.id);
+    if(googleLink(session.id)?.google_only || !timingSafeEqual(await verify(password,row.salt),row.verifier) ||
+       identify(req)?.hash!==session.hash)reject(403,'Check your password.');
+  }
   async function api(req){
     try{
       if(req.method!=='POST' || req.headers.get('origin')!==new URL(req.url).origin ||
           req.headers.get('content-type')!=='application/json')return reply({error:'Use this server’s player menu.'},403);
-      if(Number(req.headers.get('content-length'))>2048)return reply({error:'Request too large.'},413);
+      if(Number(req.headers.get('content-length'))>8192)return reply({error:'Request too large.'},413);
       let size=0,parts=[];
       for await(const part of req.body||[]){
         size+=part.length;
-        if(size>2048)return reply({error:'Request too large.'},413);
+        if(size>8192)return reply({error:'Request too large.'},413);
         parts.push(part);
       }
       let data;
@@ -175,11 +190,82 @@ export function playerStore(db){
       const session=identify(req);
       let id=session?.id;
       const cookie=(token='')=>cookieName(req)+'='+token+'; HttpOnly; '+(secure(req)?'Secure; Path=/':'Path=/api')+'; SameSite=Strict; Max-Age='+(token?604800:0);
+      function signIn(player){
+        const token=random();
+        run('INSERT INTO sessions VALUES(?,?,?)',digest(token),player,Date.now()+7*day);
+        return reply(snapshot(player,weekly),200,cookie(token));
+      }
+      if(action.startsWith('google')){
+        const {purpose,credential,ticket}=data;
+        if(!secure(req))reject(403,'Use a secure connection.');
+        if(action==='googleUnlink'){
+          if(!session)reject(401,'Sign in first.');
+          await checkPassword(req,session,password);
+          if(!googleLink(id))reject(409,'No Google account linked.');
+          run('DELETE FROM google_links WHERE player=?',id);
+          run('DELETE FROM sessions WHERE player=? AND hash<>?',id,session.hash);
+          return reply(snapshot(id,weekly));
+        }
+        if(!google)reject(503,'Google sign-in is unavailable.');
+        if(action==='googleStart'||action==='googleFinish'){
+          if(!['login','link','delete'].includes(purpose))reject(400,'Choose a sign-in action.');
+          if(purpose==='login' && id)reject(409,'Sign out first.');
+          if(purpose!=='login' && !id)reject(401,'Sign in again.');
+          if(purpose==='link' && googleLink(id))reject(409,'Google is already linked.');
+          if(purpose==='delete' && !googleLink(id)?.google_only)reject(403,'Use your password to delete this account.');
+          if(action==='googleStart'){
+            if(purpose==='link')await checkPassword(req,session,password);
+            const challenge=google.start(req,purpose,session?.hash);
+            return reply(challenge.config,200,challenge.cookie);
+          }
+          const subject=await google.authenticate(req,purpose,session?.hash,credential);
+          if(session && identify(req)?.hash!==session.hash)reject(401,'Sign in again.');
+          const owner=get('SELECT player FROM google_links WHERE subject=?',subject)?.player;
+          if(purpose==='link'){
+            if(owner || googleLink(id))reject(409,'That Google account or player is already linked.');
+            run('INSERT INTO google_links VALUES(?,?,0)',subject,id);
+            return reply(snapshot(id,weekly));
+          }
+          if(purpose==='delete'){
+            if(owner!==id)reject(403,'Choose the Google account linked to this player.');
+            return reply({next:'googleDelete',ticket:google.defer(req,'googleDelete',session.hash,subject)});
+          }
+          if(owner)return signIn(owner);
+          return reply({next:'googleRegister',ticket:google.defer(req,'googleRegister',undefined,subject)});
+        }
+        if(action==='googleRegister'){
+          if(id)reject(409,'Sign out first.');
+          if(!validName(name)||!validAvatar(avatar))reject(400,'Choose a monkey and a nickname of 3–18 letters, digits or underscores starting with a letter.');
+          if(get('SELECT id FROM players WHERE name=?',name))reject(409,'That name is taken. Choose another nickname.');
+          const subject=google.confirm(req,action,undefined,ticket);
+          if(get('SELECT player FROM google_links WHERE subject=?',subject))reject(409,'Already linked. Sign in again.');
+          db.exec('BEGIN IMMEDIATE');
+          try{
+            // The original schema requires a verifier. This random placeholder
+            // cannot be used for password login, including on an older release.
+            id=run('INSERT INTO players(name,salt,verifier,avatar) VALUES(?,?,?,?)',
+              name,random(),randomBytes(64),avatar).lastInsertRowid;
+            run('INSERT INTO google_links VALUES(?,?,1)',subject,id);
+            const result=signIn(id);
+            db.exec('COMMIT');
+            return result;
+          }catch(error){db.exec('ROLLBACK');throw error;}
+        }
+        if(action==='googleDelete'){
+          if(!session)reject(401,'Sign in again.');
+          const subject=google.confirm(req,action,session.hash,ticket);
+          const link=googleLink(id);
+          if(!link?.google_only || link.subject!==subject)reject(403,'Check the linked account.');
+          run('DELETE FROM players WHERE id=?',id);
+          return reply(snapshot(null,weekly),200,cookie());
+        }
+        reject(400,'Unknown sign-in action.');
+      }
       if(action==='inbox'){
         if(!id)reject(401,'Sign in again to continue.');
         return reply({name:get('SELECT name FROM players WHERE id=?',id).name,...social(id)});
       }
-      if(action==='session' && !id)return reply({board:[]});
+      if(action==='session' && !id)return reply(google?{board:[],googleEnabled:true}:{board:[]});
       if(action==='view' || action==='session')return reply(snapshot(id,weekly));
       if(action==='register'||action==='login'){
         if(id)reject(409,'Sign out first.');
@@ -193,20 +279,16 @@ export function playerStore(db){
           if(!result.changes)reject(409,'That name is taken.');
           id=result.lastInsertRowid;
         }else{
-          if(!existing || !timingSafeEqual(key,existing.verifier) || !get('SELECT id FROM players WHERE id=?',existing.id))
+          if(!existing || googleLink(existing.id)?.google_only || !timingSafeEqual(key,existing.verifier) || !get('SELECT id FROM players WHERE id=?',existing.id))
             reject(401,'Check your name and password.');
           id=existing.id;
         }
-        const token=random();
-        run('INSERT INTO sessions VALUES(?,?,?)',digest(token),id,Date.now()+7*day);
-        return reply(snapshot(id,weekly),200,cookie(token));
+        return signIn(id);
       }
       if(!id)reject(401,'Sign in again to continue.');
       if(action==='logout'||action==='delete'){
         if(action==='delete'){
-          const row=get('SELECT salt,verifier FROM players WHERE id=?',id);
-          if(!timingSafeEqual(await verify(password,row.salt),row.verifier)||identify(req)?.id!==id)
-            reject(403,'Check your password.');
+          await checkPassword(req,session,password);
           run('DELETE FROM players WHERE id=?',id);
         }else run('DELETE FROM sessions WHERE hash=?',session.hash);
         return reply(snapshot(null,weekly),200,cookie());
