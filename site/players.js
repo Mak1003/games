@@ -18,6 +18,12 @@
     return `<div class="pm-google-box"><p>${label}</p><div id="pm-google" role="status">Opening Google sign-in…</div>
       ${btn(data.me?'settings':'profile','Back','','pm-link')}</div>`;
   }
+  function googleProblem(message){
+    ticket=undefined;
+    page='googleError';
+    render(message||'Google sign-in was interrupted. Please try again.');
+    $('#pm-note').focus({preventScroll:true});
+  }
   function showGoogle({clientId,nonce},purpose){
     const box=$('#pm-google');
     if(!box)return;
@@ -34,8 +40,11 @@
       if(!box.isConnected || !modal.open)return;
       const gis=window.google.accounts.id;
       gis.initialize({client_id:clientId,nonce,auto_select:false,ux_mode:'popup',
-        callback:({credential})=>{
-          if(!box.isConnected || !modal.open || busy)return;
+        callback:response=>{
+          if(!box.isConnected || !modal.open || busy || box.dataset.verifying)return;
+          const credential=response?.credential;
+          if(!credential)return googleProblem('Google did not return a sign-in. Choose your account again.');
+          box.dataset.verifying='true';
           box.textContent='Verifying your Google account…';
           load('googleFinish',{purpose,credential},purpose==='link'?'Google account linked.':'');
         }});
@@ -44,14 +53,17 @@
         text:'continue_with',width:Math.min(340,Math.floor(box.clientWidth))});
     }).catch(()=>{
       googleScript=null;
-      if(box.isConnected)box.textContent='Google is unavailable. Go back and try again.';
+      if(box.isConnected && modal.open)googleProblem('Could not open Google. Check your connection and allow accounts.google.com.');
     });
   }
   function account(){
+    if(page==='googleError')return `<div class="pm-google-error">
+      ${btn(!data.me?'googleLogin':data.me.googleOnly?'verifyDelete':'googleLink','Try Google again','','pm-main')}
+      ${btn(data.me?'settings':'profile',data.me?'Back to settings':'Other sign-in options','','pm-link')}</div>`;
     if(page==='googleVerify')return googlePanel(data.me?.googleOnly?'Verify the linked Google account to continue with deletion.':
       data.me?'Choose the Google account to link to '+data.me.name+'.':'Sign in to your player profile or choose a nickname to create one.');
     if(page==='googleRegister' && !data.me)return `<h3>Choose your player name</h3>
-      <p>Use a nickname without personal details. Friends will see this name and your monkey.</p>
+      <p>Google verified your account. Choose a public nickname and monkey to finish. No password needed.</p>
       <form method="post" data-action="googleRegister">${nameField.replace('username','off')}${avatars()}
         <button class="pm-main">Create Google profile</button></form>
       <p>Already play here? Sign in with your password and choose Link Google in Edit profile to keep your progress.</p>
@@ -126,7 +138,7 @@
       <div class="pm-cover">${monkey(data.me?.avatar??0)}<div><small>PLAYINGMONKEY</small><h2>${name}</h2></div></div>
       <div class="pm-tabs">${[['profile','Profile'],['friends','Friends'+(count?' ('+count+')':'')],['ranks','Rankings']].map(([key,label])=>
         btn(key,label,'',(page==='friends'||page==='ranks'?page:'profile')===key?'pm-on':'')).join('')}</div>
-      <div class="pm-content"><div id="pm-note" role="status"></div>${page==='friends'?friends():page==='ranks'?rankings():account()}
+      <div class="pm-content"><div id="pm-note" tabindex="-1" role="${page==='googleError'?'alert':'status'}"></div>${page==='friends'?friends():page==='ranks'?rankings():account()}
       <div class="pm-footer">${btn('local','My browser stats →','','pm-link')}</div></div></section>`;
     $('#pm-note').textContent=message;
     modal.scrollTop=0;
@@ -183,17 +195,60 @@
     pendingPoll=null;
   }
   document.addEventListener('visibilitychange',()=>document.hidden?cancelPoll():schedule(0));
+  async function requestPlayer(action,extra={}){
+    const response=await fetch('/api/players',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action,weekly,...extra}),signal:AbortSignal.timeout(12000)});
+    const result=await response.json().catch(()=>null);
+    if(!response.ok || !result || typeof result!=='object'){
+      throw Object.assign(Error(result?.error || 'The player server did not respond as expected. Please try again.'),{
+        expired:response.status===401 && action!=='login',status:response.status,field:result?.field
+      });
+    }
+    return result;
+  }
+  async function googleSignIn(action,extra){
+    // The session cookie may have arrived even if the response body was lost.
+    // Read the session once instead of replaying the single-use Google credential.
+    let result;
+    try{
+      result=await requestPlayer(action,extra);
+      if(action==='googleFinish' && result.next==='googleRegister' && result.ticket)return result;
+    }catch(error){
+      if(error.status>=400 && error.status<500)throw error;
+      const recovered=await requestPlayer('session').catch(()=>null);
+      if(recovered?.me?.googleLinked)return recovered;
+      throw error;
+    }
+    if(!result.me?.googleLinked)throw Error('PlayingMonkey could not confirm your Google sign-in. Try again.');
+    const session=await requestPlayer('session');
+    if(!session.me?.googleLinked || session.me.name!==result.me.name)
+      throw Error('Your browser did not keep the player session. Allow cookies for playingmonkey.in and try again.');
+    return session;
+  }
   async function load(action='view',extra={},message='',quick=false){
     if(busy)return;
     cancelPoll();
     busy=true;
     modal.setAttribute('aria-busy','true');
     try{
-      const response=await fetch('/api/players',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action,weekly,...extra}),signal:AbortSignal.timeout(12000)});
-      const result=await response.json();
-      if(!response.ok)throw Object.assign(Error(result.error),{expired:response.status===401 && action!=='login'});
+      // A retry can follow a lost session check. Recover an already signed-in
+      // player before asking Google for another account.
+      if(action==='googleStart' && page==='googleError' && extra.purpose==='login'){
+        const session=await requestPlayer('session');
+        if(session.me){
+          data=session;
+          page='profile';
+          selected=data.me.avatar;
+          badge();
+          notices(data);
+          if(modal.open && modal.classList.contains('pm-open'))render();
+          return true;
+        }
+      }
+      const signingIn=action==='googleRegister'||(action==='googleFinish' && extra.purpose==='login');
+      const result=await (signingIn?googleSignIn(action,extra):requestPlayer(action,extra));
       if(action==='googleStart'){
+        if(!result.nonce || !result.clientId)throw Error('Could not start Google sign-in. Please try again.');
         page='googleVerify';
         if(modal.open && modal.classList.contains('pm-open')){
           render();
@@ -222,12 +277,15 @@
       return true;
     }catch(error){
       const note=$('#pm-note');
-      if(error.expired){data={board:[],googleEnabled:data.googleEnabled};badge();notices(data);page='profile';if(note)render(error.message);return;}
-      if(action==='googleFinish' && modal.open && modal.classList.contains('pm-open')){
-        page=data.me?'settings':'profile';
-        render(error.message);
+      if(error.expired){data={board:[],googleEnabled:data.googleEnabled};badge();notices(data);}
+      if(action==='googleFinish' || action==='googleStart' ||
+         (action==='googleRegister' && error.field!=='name' && ![400,429].includes(error.status))){
+        if(modal.open && modal.classList.contains('pm-open'))
+          googleProblem(error instanceof TypeError || error.name==='TimeoutError'
+            ? 'Connection lost during Google sign-in. Please try again.' : error.message);
         return;
       }
+      if(error.expired){page='profile';if(note)render(error.message);return;}
       if(note){
         note.textContent=error.message||'Unable to connect. Try again.';
         modal.scrollTop=0;
@@ -286,7 +344,10 @@
       render();
     }
   });
-  window.addEventListener('pageshow',e=>{if(e.persisted)load();});
+  window.addEventListener('pageshow',e=>{
+    // Restoring the tab must not replace the Google button or discard a pending nickname ticket.
+    if(e.persisted && !(modal.open && page.startsWith('google')))load();
+  });
   if($('#invite')){
     const invite=document.createElement('button');
     invite.id='pm-invite';

@@ -69,6 +69,7 @@ try{
     fixture=await import('./google-fixture.mjs');
     const mock=`globalThis.fetch=async url=>{
       if(String(url)!=='https://www.googleapis.com/oauth2/v3/certs')throw Error('External test request');
+      if(!globalThis.retried){globalThis.retried=true;return new Response(null,{status:503});}
       return Response.json({keys:[${JSON.stringify(fixture.jwk)}]});
     }`;
     preload.push('--import','data:text/javascript,'+encodeURIComponent(mock));
@@ -124,8 +125,22 @@ try{
       await p.waitForSelector('[data-do=googleLogin]');
       assert.equal(sdkLoads,before);
       await menu(p,'googleLogin');
+      // Block the challenge cookie as a browser privacy setting might.
+      await p.waitForSelector('#fixture-google');
+      await p.context().clearCookies({name:'__Host-pm_google'});
+      await act(p,'#fixture-google');
+      await p.waitForSelector('.pm-google-error',{timeout:4000});
+      assert.match(await p.innerText('#pm-note'),/cookie/i);
+      assert.equal(await p.locator('.pm input[type=password]').count(),0);
+      await menu(p,'googleLogin');
       await act(p,'#fixture-google');
       await p.waitForSelector('form[data-action=googleRegister]');
+      assert.equal(await p.locator('.pm input[type=password]').count(),0);
+      await p.fill('.pm [name=name]','Lime_One');
+      await act(p,'.pm form .pm-main');
+      await p.getByText('That name is taken. Choose another nickname.').waitFor();
+      await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+      assert.equal(await p.inputValue('.pm [name=name]'),'Lime_One');
     }else await menu(p,'register');
     await p.fill('.pm [name=name]',p===host?'Lime_One':'Player_Two');
     if(!release||p===host)await p.fill('.pm [name=password]','Test account in memory');
@@ -149,7 +164,34 @@ try{
     if(release){
       await menu(p,'logout');
       await menu(p,'googleLogin');
+      if(p===host){
+        // An intermediary returned a guest response with HTTP 200.
+        await p.route('**/api/players',route=>route.fulfill({json:{board:[],googleEnabled:true}}),{times:1});
+        await act(p,'#fixture-google');
+        await p.waitForSelector('.pm-google-error');
+        assert.equal(await p.locator('[name=password]').count(),0);
+        await menu(p,'googleLogin');
+      }else{
+        // Lose the response body after the browser received its session cookie.
+        await p.waitForSelector('#fixture-google');
+        await p.evaluate(()=>{
+          const fetch=window.fetch;
+          window.fetch=async(...args)=>{
+            const res=await fetch(...args);
+            if(args[0]==='/api/players' && JSON.parse(args[1].body).action==='googleFinish'){
+              window.fetch=fetch;
+              throw new TypeError('Connection interrupted');
+            }
+            return res;
+          };
+        });
+      }
       await act(p,'#fixture-google');
+      await p.waitForSelector('.pm-stats');
+      assert.equal(await p.innerText('.pm-cover h2'),p===host?'Lime_One':'Player_Two');
+      await p.reload();
+      await p.waitForSelector('#profile:not(.pm-guest) .pm-monkey');
+      await act(p,'#profile');
       await p.waitForSelector('.pm-stats');
       assert.equal(await p.innerText('.pm-cover h2'),p===host?'Lime_One':'Player_Two');
     }

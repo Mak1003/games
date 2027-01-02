@@ -106,3 +106,6 @@
   #profile.pm-guest .pm-monkey{width:32px;height:32px}
   #profile.pm-guest span{display:block;font-size:11px;line-height:13px;color:var(--lime)}
 }
+
+#pm-note[role=alert]{padding:14px 16px;border:1px solid #785352;border-radius:12px;background:#36252b;color:#ffdbcc;line-height:1.5}
+.pm-google-error{display:grid;gap:4px;margin-top:16px}

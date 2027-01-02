@@ -236,7 +236,7 @@ export function playerStore(db,google=null){
         if(action==='googleRegister'){
           if(id)reject(409,'Sign out first.');
           if(!validName(name)||!validAvatar(avatar))reject(400,'Choose a monkey and a nickname of 3–18 letters, digits or underscores starting with a letter.');
-          if(get('SELECT id FROM players WHERE name=?',name))reject(409,'That name is taken. Choose another nickname.');
+          if(get('SELECT id FROM players WHERE name=?',name))return reply({field:'name',error:'That name is taken. Choose another nickname.'},409);
           const subject=google.confirm(req,action,undefined,ticket);
           if(get('SELECT player FROM google_links WHERE subject=?',subject))reject(409,'Already linked. Sign in again.');
           db.exec('BEGIN IMMEDIATE');
