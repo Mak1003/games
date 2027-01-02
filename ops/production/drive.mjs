@@ -33,6 +33,35 @@ async function read(res){
   return Buffer.concat(chunks);
 }
 
+// A 403 can mean project configuration, a Workspace policy, storage, rate
+// limits or the user's grant. Keep upstream messages and identifiers private.
+async function denied(res,operation,disconnect){
+  let error;
+  try{error=JSON.parse((await read(res)).toString()).error;}catch{}
+  const codes=new Set();
+  for(const entries of [error?.details,error?.errors]){
+    if(Array.isArray(entries))for(const row of entries)codes.add(row?.reason);
+  }
+  const has=(...items)=>items.some(item=>codes.has(item));
+  const blocked=message=>fail(424,message);
+  if(has('SERVICE_DISABLED','accessNotConfigured','serviceDisabled'))
+    blocked('The Google Drive API is disabled for PlayingMonkey. After it is enabled, wait a few minutes and retry.');
+  if(has('storageQuotaExceeded','STORAGE_QUOTA_EXCEEDED'))
+    blocked('Google Drive is full. Free up space in your Drive, then retry.');
+  if(has('domainPolicy','adminPolicyEnforced','ORG_RESTRICTION_VIOLATION','ACCESS_BLOCKED_BY_ADMIN'))
+    blocked('Your organization blocks Drive access. Ask your Google Workspace administrator about PlayingMonkey.');
+  if(has('rateLimitExceeded','userRateLimitExceeded','RATE_LIMIT_EXCEEDED','quotaExceeded','dailyLimitExceeded'))
+    fail(429,'Google Drive has limited requests. Please try again later.');
+  if(has('ACCESS_TOKEN_SCOPE_INSUFFICIENT','insufficientPermissions')||
+      res.headers.get('www-authenticate')?.includes('insufficient_scope')){
+    disconnect();
+    fail(403,'Reconnect Google Drive and allow PlayingMonkey to manage its own app data.');
+  }
+  if(has('appNotAuthorizedToFile','insufficientFilePermissions'))
+    blocked('Google Drive denied access to this save. Check the app permissions on your linked Google account.');
+  blocked('Google Drive denied the '+operation+' request (403). Check that Drive is enabled for this account and PlayingMonkey.');
+}
+
 export function driveSaves(clientId,transport=fetch){
   const grants=new Map(),locks=new Set();
   function remove(key){
@@ -50,7 +79,7 @@ export function driveSaves(clientId,transport=fetch){
   }
   function info(session,subject){
     const grant=current(session,subject);
-    return {clientId,slot:slot(session.id,subject),grant:grant?.key,until:grant?.until};
+    return {clientId,slot:slot(session.id,subject),grant:grant?.key,until:grant?.until,serverTime:Date.now()};
   }
   async function run(session,subject,data,stillLinked){
     const {hash:key,id}=session;
@@ -75,8 +104,14 @@ export function driveSaves(clientId,transport=fetch){
         if(type)headers['Content-Type']=type;
         const res=await transport(url,{method,body,headers,redirect:'error',cache:'no-store',
           signal:AbortSignal.any([g.controller.signal,deadline])});
-        if(res.status===401){if(grants.get(key)===g)remove(key);reconnect();}
-        if(res.status===403)fail(403,'Drive access was denied. Check app data permission and the Drive API.');
+        const disconnect=()=>{if(grants.get(key)===g)remove(key);};
+        if(res.status===401){disconnect();reconnect();}
+        if(res.status===403){
+          const operation=connect?'account check':method==='DELETE'?'delete':method!=='GET'?'upload':
+            url.startsWith(files+'?')?'file list':'download';
+          await denied(res,operation,disconnect);
+        }
+        if(res.status===429)fail(429,'Google Drive is busy. Please try again later.');
         if(!res.ok)unavailable();
         return res;
       }

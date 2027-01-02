@@ -1,5 +1,5 @@
 // The browser and origin share this allowlist. No account, room or leaderboard fields.
-function progressRules(games){
+function progressRules(games,now=Date.now){
   const ids=games.map(g=>String(g.i));
   const scores=games.filter(g=>g.i<12||g.mini).map(g=>String(g.i)).concat('climb');
   const arcade=games.filter(g=>g.i<12).map(g=>String(g.i)).concat('climb');
@@ -11,7 +11,7 @@ function progressRules(games){
     const out={version:1,best:{},levels:{},hearts:{}};
     for(const id of ids){
       const x=a.hearts?.[id],y=b.hearts?.[id];
-      const stamp=v=>Number.isSafeInteger(v)&&Math.abs(v)<=Date.now()+300000?v:0;
+      const stamp=v=>Number.isSafeInteger(v)&&Math.abs(v)<=now()+300000?v:0;
       const left=stamp(x),right=stamp(y);
       const value=Math.abs(left)===Math.abs(right)?Math.min(left,right):Math.abs(left)>Math.abs(right)?left:right;
       if(value)out.hearts[id]=value;
@@ -33,7 +33,7 @@ function progressRules(games){
     }
     for(const record of [a,b]){
       const day=record.runDay;
-      if(!valid(day)||day>Math.floor(Date.now()/86400000)+1||!valid(record.runBest))continue;
+      if(!valid(day)||day>Math.floor(now()/86400000)+1||!valid(record.runBest))continue;
       if(day>(out.runDay??-1)){out.runDay=day;out.runBest=record.runBest;}
       else if(day===out.runDay)out.runBest=Math.max(out.runBest,record.runBest);
     }

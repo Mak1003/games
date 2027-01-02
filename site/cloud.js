@@ -1,11 +1,14 @@
 // Loaded only on the self-hosted arcade. A linked player opts in explicitly.
 // The browser stores ordinary game data, never the Google access token.
 window.pmCloud=(()=>{
-  const {merge,favoritesOf}=progressRules(allGames);
+  // Use server time for the grant and favorite changes even on a device with a skewed clock.
+  let offset=0;
+  const nowMs=()=>Math.round(performance.now()+offset);
+  const {merge,favoritesOf}=progressRules(allGames,nowMs);
   const scope='https://www.googleapis.com/auth/drive.appdata';
   let player,key,record,base=[],timer,poll,working=false,status='',ready=false,confirm=false;
-  let revision=0,dirty=false;
-  const connected=()=>player?.grant && player.until>Date.now();
+  let revision=0,dirty=false,blocked=false;
+  const connected=()=>player?.grant && player.until>nowMs();
   const read=k=>{try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};
   const button=(id,label,cls='')=>`<button type="button" class="${cls}" data-cloud="${id}">${label}</button>`;
   function draw(){
@@ -15,10 +18,10 @@ window.pmCloud=(()=>{
     const importing=box.querySelector('#pm-import')?.checked;
     box.innerHTML=`<div class="pm-sky">
       <svg viewBox="0 0 40 40" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 29H9a7 7 0 0 1 0-14 11 11 0 0 1 21-1 8 8 0 0 1 1 15h-3M20 34V17m-6 6 6-6 6 6"/></svg>
-      <div><h3>Google Drive</h3><small>${active?'Auto-sync on':key?'Sync paused':'Optional cloud saves'}</small></div></div>
+      <div><h3>Google Drive</h3><small>${active?(blocked?'Sync needs attention':'Auto-sync on'):key?'Sync paused':'Optional cloud saves'}</small></div></div>
       <div class="pm-cloud-status" role="status"></div>
       ${active?`<p>Best scores, level progress, Daily Run best and favorites sync as you play. Reconnect when Google permission expires.</p>
-        <div class="pm-row">${button('sync','Sync now','pm-main')}${button('pause','Pause sync')}</div>
+        <div class="pm-row">${button('sync',blocked?'Retry sync':'Sync now','pm-main')}${button('pause','Pause sync')}</div>
         ${confirm?`<p>Delete the cloud copy and stop sync on all devices? Browser copies will stay. Reconnecting can upload them again.</p>
         <div class="pm-row">${button('erase','Delete Drive save','pm-danger')}${button('cancel','Cancel')}</div>`:button('confirm','Delete cloud copy','pm-link')}`:
         `<p>Connect the same Google account you use here. We’ll merge favorites, level progress and best scores with a compressed save in PlayingMonkey’s private Drive folder.</p>
@@ -83,10 +86,14 @@ window.pmCloud=(()=>{
       else if(!document.hidden&&!working&&!confirm)sync();
     },90000);
   }
+  function setClock(next){
+    offset=(next?.serverTime||Date.now())-performance.now();
+  }
   function playerChanged(next){
+    setClock(next);
     if(player?.slot===next?.slot && player?.grant===next?.grant)return;
     revision++;
-    working=confirm=false;
+    working=confirm=blocked=false;
     status='';
     clearTimeout(timer);
     const same=player && player.slot===next?.slot;
@@ -105,9 +112,14 @@ window.pmCloud=(()=>{
     return result;
   }
   function problem(error){
-    if([401,403].includes(error.status))player.grant=undefined;
+    blocked=true;
+    if([401,403].includes(error.status)){
+      player.grant=undefined;
+      clearInterval(poll);
+      clearTimeout(timer);
+    }
     status=error.status?error.message:'Could not sync. Your browser copy is unchanged.';
-    if(!error.status||error.status===429||error.status>=500)schedule(20000);
+    if(!error.status||error.status>=500)schedule(20000);
   }
   async function sync(){
     if(!connected()||!key||working||confirm)return;
@@ -123,6 +135,7 @@ window.pmCloud=(()=>{
       dirty=JSON.stringify(record)!==JSON.stringify(progress);
       apply(record);
       persist();
+      blocked=false;
       status='Synced at '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
       if(dirty)schedule();
     }catch(e){if(old===revision)problem(e);}
@@ -130,7 +143,7 @@ window.pmCloud=(()=>{
   }
   function save(){
     if(!key)return false;
-    const now=Date.now();
+    const now=nowMs();
     const latest=merge(record,read(key)?.progress||{});
     const update=merge(latest,state);
     for(const id of new Set([...state.saved,...base])){
@@ -165,7 +178,9 @@ window.pmCloud=(()=>{
           try{
             const next=await call('cloudConnect',{access:result.access_token,expires:Number(result.expires_in)});
             if(old!==revision)return;
+            setClock(next);
             player=next;
+            blocked=false;
             if(!key)select(player.slot,importGuest);
             working=false;
             monitor();
@@ -173,7 +188,7 @@ window.pmCloud=(()=>{
           }catch(e){if(old===revision){working=false;problem(e);draw();}}
         }
       });
-      client.requestAccessToken({prompt:'select_account'});
+      client.requestAccessToken({prompt:blocked?'select_account consent':'select_account'});
     }catch{cancel('Google Drive is unavailable. Reload and try again.');}
   }
   function panel(loader){
@@ -199,6 +214,7 @@ window.pmCloud=(()=>{
         await call(action==='pause'?'cloudPause':'cloudErase',{confirm});
         if(old!==revision)return;
         player.grant=undefined;
+        blocked=false;
         clearTimeout(timer);
         clearInterval(poll);
         status=action==='erase'?'Cloud copy deleted. Local saves remain.':'Paused on this session. Your saves are still here.';

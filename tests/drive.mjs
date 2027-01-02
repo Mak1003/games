@@ -10,7 +10,7 @@ import progressRules from '../site/progress.js';
 
 const {merge,favoritesOf}=progressRules(catalog.allGames);
 const db=new DatabaseSync(':memory:');
-let file,writes=0,wait,release;
+let file,writes=0,wait,release,denial;
 const secret='disposable-test-access-key';
 const drive=driveSaves(clientId,async(url,{method,headers,body,redirect})=>{
   assert.equal(redirect,'error');
@@ -21,6 +21,7 @@ const drive=driveSaves(clientId,async(url,{method,headers,body,redirect})=>{
   const u=new URL(url);
   assert.equal(u.origin,'https://www.googleapis.com');
   if(method==='GET'&&u.searchParams.has('spaces')){
+    if(denial)return Response.json({error:{message:'DO_NOT_COPY',...denial}},{status:403});
     if(wait){wait();await new Promise(r=>release=r);}
     assert.equal(u.searchParams.get('spaces'),'appDataFolder');
     return Response.json({files:file?[{id:'file_one'}]:[]});
@@ -72,7 +73,26 @@ try{
   const auth={slot:a.slot,access:secret,expires:3600};
   await post('a','cloudConnect',{...auth,access:'wrong-account'},403);
   assert.equal(writes,0);
+  const initial=await post('a','cloudConnect',auth);
+  denial={details:[{reason:'ACCESS_TOKEN_SCOPE_INSUFFICIENT'}]};
+  assert.match((await post('a','cloudSync',{...initial,progress:merge()},403)).error,/allow/);
+  assert.equal((await post('a','session')).me.cloud.grant,undefined);
   const one=await post('a','cloudConnect',auth);
+  assert.ok(one.until-one.serverTime>3500000);
+  for(const [issue,code,expected] of [
+    [{details:[{reason:'SERVICE_DISABLED'}]},424,/API is disabled/],
+    [{errors:[{reason:'accessNotConfigured'}]},424,/API is disabled/],
+    [{errors:[{reason:'storageQuotaExceeded'}]},424,/Drive is full/],
+    [{errors:[{reason:'domainPolicy'}]},424,/organization/],
+    [{errors:[{reason:'userRateLimitExceeded'}]},429,/limited requests/],
+    [{},424,/file list request/]
+  ]){
+    denial=issue;
+    assert.match((await post('a','cloudSync',{...one,progress:merge()},code)).error,expected);
+    assert.equal((await post('a','session')).me.cloud.grant,one.grant);
+    assert.equal(writes,0);
+  }
+  denial=null;
   const two=await post('b','cloudConnect',auth);
   assert.notEqual(one.grant,two.grant);
   assert.equal((await post('a','session')).me.cloud.grant,one.grant);

@@ -74,10 +74,16 @@ try{
   const env={HOME:home,PATH:process.env.PATH,PORT:'0'};
   if(release){
     fixture=await import('./google-fixture.mjs');
-    const mock=`let file;
+    const mock=`let file,disableDrive=true;
     globalThis.fetch=async (url,opts)=>{
       if(url==='https://openidconnect.googleapis.com/v1/userinfo')return Response.json({sub:'guest-google'});
-      if(url.startsWith('https://www.googleapis.com/drive/v3/files?'))return Response.json({files:file?[{id:'test'}]:[]});
+      if(url.startsWith('https://www.googleapis.com/drive/v3/files?')){
+        if(disableDrive){
+          disableDrive=false;
+          return Response.json({error:{details:[{reason:'SERVICE_DISABLED'}]}},{status:403});
+        }
+        return Response.json({files:file?[{id:'test'}]:[]});
+      }
       if(url.endsWith('uploadType=multipart')){
         const start=opts.body.indexOf(Buffer.from([31,139]));
         file=opts.body.subarray(start,opts.body.indexOf('\\r\\n--',start));
@@ -184,7 +190,13 @@ try{
         await p.evaluate(()=>{state.saved=[1];state.best[1]=110;save();});
         await menu(p,'cloud');
         await p.check('#pm-import');
+        await p.evaluate(()=>{
+          window.realNow=Date.now;
+          Date.now=()=>window.realNow()+7200000;
+        });
         await act(p,'[data-cloud=connect]');
+        await p.getByText(/Drive API is disabled/).waitFor({timeout:8000});
+        await p.getByRole('button',{name:'Retry sync'}).click();
         await p.getByText(/Synced at/).waitFor({timeout:8000});
         assert.ok(await p.evaluate(()=>window.pmCloud.active()));
         assert.ok(await p.evaluate(()=>!JSON.stringify(localStorage).includes('fake-drive-permission')));
@@ -194,6 +206,7 @@ try{
         await p.evaluate(()=>{state.best[1]=160;save();});
         await p.waitForResponse(r=>r.request().postData()?.includes('cloudSync') && r.request().postDataJSON().progress.best[1]===160,{timeout:6000});
         await p.locator('[data-cloud=sync]:enabled').waitFor();
+        await p.evaluate(()=>{Date.now=window.realNow;});
         await act(p,'[data-cloud=pause]');
         await p.locator('[data-cloud=connect]').waitFor();
         await menu(p,'profile');
