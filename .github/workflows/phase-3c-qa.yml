@@ -18,4 +18,4 @@ jobs:
       - run: bash -n ops/production/install.sh && node tests/players.mjs && node tests/selfhost.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
-      - run: CHROMIUM_PATH=/usr/bin/google-chrome node tests/player-ui.mjs
+      - run: CHROMIUM_PATH=/usr/bin/google-chrome node tests/player-ui.mjs --production
